@@ -21,13 +21,14 @@ import { resolveSharedBirimPortalEnv } from "../apps/configurator/src/lib/birim-
 
 describe("V13 Faz 1 — P0 Güvenlik, İzolasyon, SSRF ve Embed Sertleştirmesi", () => {
   it("1. Üretim modunda MODUL_SAAS_REQUIRE_AUTH=false unutulsa dahi oturumsuz istekleri 401 ile reddeder", () => {
-    const prevNodeEnv = process.env.NODE_ENV;
-    const prevReqAuth = process.env.MODUL_SAAS_REQUIRE_AUTH;
-    const prevSecret = process.env.MODUL_SAAS_SESSION_SECRET;
+    const env = process.env as Record<string, string | undefined>;
+    const prevNodeEnv = env.NODE_ENV;
+    const prevReqAuth = env.MODUL_SAAS_REQUIRE_AUTH;
+    const prevSecret = env.MODUL_SAAS_SESSION_SECRET;
     try {
-      process.env.NODE_ENV = "production";
-      process.env.MODUL_SAAS_REQUIRE_AUTH = "false";
-      process.env.MODUL_SAAS_SESSION_SECRET = "prod-test-secret-minimum-32-chars-long!!";
+      env.NODE_ENV = "production";
+      env.MODUL_SAAS_REQUIRE_AUTH = "false";
+      env.MODUL_SAAS_SESSION_SECRET = "prod-test-secret-minimum-32-chars-long!!";
 
       const unauthReq = new Request("https://app.modul.studio/api/quotes", {
         method: "POST",
@@ -36,11 +37,12 @@ describe("V13 Faz 1 — P0 Güvenlik, İzolasyon, SSRF ve Embed Sertleştirmesi"
         resolveTenantRequestContext(unauthReq, { sessionRole: "owner" })
       ).toThrow(TenantSecurityError);
     } finally {
-      process.env.NODE_ENV = prevNodeEnv;
-      if (prevReqAuth === undefined) delete process.env.MODUL_SAAS_REQUIRE_AUTH;
-      else process.env.MODUL_SAAS_REQUIRE_AUTH = prevReqAuth;
-      if (prevSecret === undefined) delete process.env.MODUL_SAAS_SESSION_SECRET;
-      else process.env.MODUL_SAAS_SESSION_SECRET = prevSecret;
+      if (prevNodeEnv === undefined) delete env.NODE_ENV;
+      else env.NODE_ENV = prevNodeEnv;
+      if (prevReqAuth === undefined) delete env.MODUL_SAAS_REQUIRE_AUTH;
+      else env.MODUL_SAAS_REQUIRE_AUTH = prevReqAuth;
+      if (prevSecret === undefined) delete env.MODUL_SAAS_SESSION_SECRET;
+      else env.MODUL_SAAS_SESSION_SECRET = prevSecret;
     }
   });
 
@@ -137,16 +139,18 @@ describe("V13 Faz 1 — P0 Güvenlik, İzolasyon, SSRF ve Embed Sertleştirmesi"
   });
 
   it("6. Üretim modunda kardeş dizin .env.local okumasını varsayılan olarak kilitler", () => {
-    const prevNodeEnv = process.env.NODE_ENV;
+    const env = process.env as Record<string, string | undefined>;
+    const prevNodeEnv = env.NODE_ENV;
     try {
-      process.env.NODE_ENV = "production";
+      env.NODE_ENV = "production";
       const res = resolveSharedBirimPortalEnv({
         portalEnvPath: "/etc/passwd",
         tenantId: TENANT_BIRIM_ENTERPRISE.tenantId,
       });
       expect(res.portalEnvFilePath).toBeNull();
     } finally {
-      process.env.NODE_ENV = prevNodeEnv;
+      if (prevNodeEnv === undefined) delete env.NODE_ENV;
+      else env.NODE_ENV = prevNodeEnv;
     }
   });
 });

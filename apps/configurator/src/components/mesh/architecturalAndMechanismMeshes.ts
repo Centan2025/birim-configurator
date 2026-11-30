@@ -106,26 +106,30 @@ export function tryBuildArchitecturalOrMechanismMesh(ctx: ComponentMeshBuildCont
     tagSubMesh(rubberStrip, userData, comp);
     group.add(rubberStrip);
 
-    // Center Vertical Chrome Support Bracket (Orta Askı Ayağı) for wide spans >= 850 mm (matches 2D Elevation!)
+    // Wide-span (>= 850 mm) center support collar + vertical rod connected FLUSH to the ceiling or shelf directly above
     if (w >= 850) {
       const collar = new THREE.Mesh(cylinderY, chromeHardwareMat);
       collar.rotation.z = Math.PI / 2;
-      collar.scale.set(33, 18, 22);
+      collar.scale.set(31, 20, 20);
       collar.position.set(cx, cy, cz);
       tagSubMesh(collar, userData, comp);
       group.add(collar);
 
-      const stem = new THREE.Mesh(cylinderY, chromeHardwareMat);
-      stem.scale.set(9, 44, 9);
-      stem.position.set(cx, cy + 35, cz);
-      tagSubMesh(stem, userData, comp);
-      group.add(stem);
+      const overheadDist = typeof comp.supportStemHeightMm === "number" ? comp.supportStemHeightMm : 0;
+      if (overheadDist > 12 && overheadDist <= 360) {
+        const stemH = Math.max(12, overheadDist - 2);
+        const stem = new THREE.Mesh(cylinderY, chromeHardwareMat);
+        stem.scale.set(11, stemH, 11);
+        stem.position.set(cx, cy + 12.5 + stemH / 2, cz);
+        tagSubMesh(stem, userData, comp);
+        group.add(stem);
 
-      const topFlange = new THREE.Mesh(cylinderY, chromeHardwareMat);
-      topFlange.scale.set(30, 6, 30);
-      topFlange.position.set(cx, cy + 58, cz);
-      tagSubMesh(topFlange, userData, comp);
-      group.add(topFlange);
+        const topFlange = new THREE.Mesh(box, chromeHardwareMat);
+        topFlange.scale.set(38, 4.5, 24);
+        topFlange.position.set(cx, cy + 12.5 + overheadDist - 2.25, cz);
+        tagSubMesh(topFlange, userData, comp);
+        group.add(topFlange);
+      }
     }
 
     return group;

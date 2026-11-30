@@ -546,7 +546,7 @@ export function build3DArchitecturalCeilingGroup(
     const haloOpacity = isNight ? 0.85 : isWarm ? 0.62 : 0.36;
     const poolOpacity = isNight ? 0.24 : isWarm ? 0.16 : 0.08;
     const coneH = Math.max(600, Math.min(1850, spotY - 220));
-    const coneGeo = coneTex ? new THREE.ConeGeometry(340, coneH, 16, 1, true) : null;
+    const coneGeo = coneTex ? new THREE.ConeGeometry(220, coneH, 16, 1, true) : null;
     const coneMat = coneTex
       ? new THREE.MeshBasicMaterial({
           map: coneTex,
@@ -820,7 +820,7 @@ export function build3DArchitecturalCeilingGroup(
   group.add(rimLines);
 
   if (cfg.ceilingType === "flat_plaster") {
-    addRecessedSpots(ceilH, 680, Math.max(2, Math.round(spanW / 950)));
+    addRecessedSpots(ceilH, 1080, Math.max(2, Math.round(spanW / 950)));
   } else if (cfg.ceilingType === "dropped_perimeter_cove") {
     const drop = Math.max(60, cfg.dropHeightMm);
     const bandD = Math.min(900, Math.max(320, cfg.soffitDepthMm));
@@ -894,7 +894,7 @@ export function build3DArchitecturalCeilingGroup(
       }
     }
 
-    addRecessedSpots(ceilH - drop, bandD * 0.52, Math.max(2, Math.round(spanW / 1000)));
+    addRecessedSpots(ceilH - drop, Math.max(bandD * 0.52, 1020), Math.max(2, Math.round(spanW / 1000)));
   } else if (cfg.ceilingType === "gypsum_soffit_bulkhead") {
     const drop = Math.max(60, cfg.dropHeightMm);
     const soffitD = Math.max(300, cfg.soffitDepthMm);
@@ -905,7 +905,7 @@ export function build3DArchitecturalCeilingGroup(
     bulkhead.receiveShadow = true;
     group.add(bulkhead);
 
-    addRecessedSpots(ceilH, soffitD + 420, Math.max(2, Math.round(spanW / 950)));
+    addRecessedSpots(ceilH, Math.max(soffitD + 460, 1080), Math.max(2, Math.round(spanW / 950)));
   } else if (cfg.ceilingType === "exposed_wood_beams") {
     const bH = cfg.beamHeightMm;
     const bW = cfg.beamWidthMm;

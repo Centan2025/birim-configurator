@@ -1,10 +1,24 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { X, Printer, FileSpreadsheet, Store, CheckCircle2, Compass } from "lucide-react";
+import React, { useState, useEffect, useMemo } from "react";
+import { X, Printer, FileSpreadsheet, Store, CheckCircle2, Compass, Sparkles, Truck, Columns3 } from "lucide-react";
 import type { DesignProject, MaterialDefinition } from "@birim/core";
 import type { PricingBreakdown } from "@birim/pricing";
 import { BirimLogo } from "../v3/design-system";
+import {
+  analyzeBudgetOptimization,
+  type BudgetOptimizationPlan,
+} from "./engines/budgetOptimizerEngine";
+import {
+  DELIVERY_ACCESS_PROFILES,
+  evaluateDeliveryAccess,
+  type DeliveryAccessProfile,
+} from "./engines/deliveryAccessChecker";
+import {
+  buildVariantComparisonMatrix,
+  buildVariantComparisonPrintHtml,
+  type VariantSnapshotEntry,
+} from "./engines/variantComparisonEngine";
 
 export interface QuoteSummaryModalProps {
   isOpen: boolean;
@@ -14,6 +28,9 @@ export interface QuoteSummaryModalProps {
   onClose: () => void;
   onOpenBomModal: (tab?: "cutlist" | "nesting" | "cnc_mpr_cix") => void;
   onOpenStoreErpModal: () => void;
+  variantSnapshots?: Record<"A" | "B" | "C", VariantSnapshotEntry | null>;
+  onApplyBudgetOptimization?: (plan: BudgetOptimizationPlan) => void;
+  onSelectVariantSlot?: (slot: "A" | "B" | "C") => void;
 }
 
 export function escapeHtmlForQuotePrint(raw: unknown): string {
@@ -34,7 +51,14 @@ export const QuoteSummaryModal: React.FC<QuoteSummaryModalProps> = React.memo(
     onClose,
     onOpenBomModal,
     onOpenStoreErpModal,
+    variantSnapshots,
+    onApplyBudgetOptimization,
+    onSelectVariantSlot,
   }) => {
+    const [activeQuoteTab, setActiveQuoteTab] = useState<"summary" | "budget" | "delivery" | "compare">("summary");
+    const [budgetApplied, setBudgetApplied] = useState(false);
+    const [deliveryProfileId, setDeliveryProfileId] = useState<DeliveryAccessProfile["id"]>("std_elevator");
+    const [customElevator, setCustomElevator] = useState({ doorW: 850, doorH: 2000, cabW: 950, cabD: 1200, cabH: 2150 });
     const [clientName, setClientName] = useState("");
     const [projectNote, setProjectNote] = useState("");
     const [discountPct, setDiscountPct] = useState(0);
@@ -68,6 +92,46 @@ export const QuoteSummaryModal: React.FC<QuoteSummaryModalProps> = React.memo(
       }
       return () => window.removeEventListener("keydown", onEsc);
     }, [isOpen, onClose]);
+
+    const budgetPlan = useMemo(
+      () => (isOpen ? analyzeBudgetOptimization(project, materials, pricing) : null),
+      [isOpen, project, materials, pricing]
+    );
+    const activeDeliveryProfile = useMemo<DeliveryAccessProfile>(() => {
+      if (deliveryProfileId === "custom") {
+        return {
+          id: "custom",
+          labelTr: "Özel Bina Ölçüsü",
+          doorWidthMm: customElevator.doorW,
+          doorHeightMm: customElevator.doorH,
+          cabinWidthMm: customElevator.cabW,
+          cabinDepthMm: customElevator.cabD,
+          cabinHeightMm: customElevator.cabH,
+        };
+      }
+      return (
+        DELIVERY_ACCESS_PROFILES.find((p) => p.id === deliveryProfileId) ||
+        DELIVERY_ACCESS_PROFILES[0]
+      );
+    }, [deliveryProfileId, customElevator]);
+
+    const deliveryReport = useMemo(
+      () => (isOpen ? evaluateDeliveryAccess(project, activeDeliveryProfile) : null),
+      [isOpen, project, activeDeliveryProfile]
+    );
+
+    const comparisonRows = useMemo(
+      () =>
+        isOpen
+          ? buildVariantComparisonMatrix(
+              project,
+              pricing?.totalWithVatEur || 0,
+              variantSnapshots || { A: null, B: null, C: null },
+              materials
+            )
+          : [],
+      [isOpen, project, pricing?.totalWithVatEur, variantSnapshots, materials]
+    );
 
     if (!isOpen) return null;
 
@@ -269,7 +333,339 @@ export const QuoteSummaryModal: React.FC<QuoteSummaryModalProps> = React.memo(
             </button>
           </div>
 
-          <div className="p-6 space-y-5 max-h-[75dvh] overflow-y-auto text-xs">
+          {/* V15 Sekme Çubuğu: Teklif Özeti / Bütçe Optimizasyonu / Teslimat & Geçiş / A-B-C Karşılaştırma */}
+          <div className="px-4 sm:px-6 pt-2.5 pb-2 border-b border-white/12 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+            {(
+              [
+                { id: "summary", label: "Teklif Özeti", badge: null },
+                {
+                  id: "budget",
+                  label: "Bütçe Optimizasyonu",
+                  badge: budgetPlan && budgetPlan.totalSavingsEur > 0 ? `-${budgetPlan.savingsPct}%` : null,
+                },
+                {
+                  id: "delivery",
+                  label: "Teslimat & Geçiş",
+                  badge:
+                    deliveryReport && deliveryReport.blockedCount > 0
+                      ? `${deliveryReport.blockedCount} Risk`
+                      : "Uygun",
+                },
+                {
+                  id: "compare",
+                  label: "A / B / C Karşılaştır",
+                  badge: comparisonRows.length > 1 ? `${comparisonRows.length}` : null,
+                },
+              ] as const
+            ).map((tb) => {
+              const active = activeQuoteTab === tb.id;
+              return (
+                <button
+                  key={tb.id}
+                  type="button"
+                  data-testid={`v15-quote-tab-${tb.id}`}
+                  onClick={() => setActiveQuoteTab(tb.id)}
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition cursor-pointer ${
+                    active
+                      ? "bg-[#141413] text-white"
+                      : "bg-[#F5F2EA] hover:bg-[#EFECE4] text-[#44403C] border border-[#E5DFD3]"
+                  }`}
+                >
+                  <span>{tb.label}</span>
+                  {tb.badge && (
+                    <span className="text-[9.5px] font-mono px-1.5 py-0.5 rounded-full bg-white/15 text-sky-200">
+                      {tb.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="p-6 space-y-5 max-h-[72dvh] overflow-y-auto text-xs">
+            {activeQuoteTab === "budget" && budgetPlan && (
+              <div data-testid="v15-budget-optimizer-panel" className="space-y-4">
+                <div className="p-4 rounded-2xl bg-white border border-[#E5DFD3] flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[11px] font-bold text-[#141413] flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+                      <span>Aynı Görünüm, Daha Ekonomik Bütçe Analizi</span>
+                    </div>
+                    <p className="text-[11px] text-[#57534E] mt-1">{budgetPlan.summaryTr}</p>
+                  </div>
+                  {budgetPlan.swaps.length > 0 && (
+                    <div className="text-right font-mono">
+                      <div className="text-[10px] text-[#78716C] line-through">
+                        {fmtEur(budgetPlan.currentTotalEur)}
+                      </div>
+                      <div className="text-base font-black text-emerald-300">
+                        {fmtEur(budgetPlan.optimizedTotalEur)}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {budgetPlan.swaps.length > 0 ? (
+                  <div className="space-y-2">
+                    {budgetPlan.swaps.map((sw, idx) => (
+                      <div
+                        key={`${sw.scope}_${sw.fromMaterialId}_${idx}`}
+                        className="p-3.5 rounded-2xl bg-white border border-[#E5DFD3] flex flex-wrap items-center justify-between gap-3"
+                      >
+                        <div className="space-y-1">
+                          <div className="text-[10px] uppercase tracking-wider font-bold text-sky-300">
+                            {sw.scope === "doors" ? "Kapak Yüzeyi" : "Gövde Yüzeyi"} • {sw.affectedModuleCount} Modül (~{sw.estimatedAreaM2} m²)
+                          </div>
+                          <div className="flex items-center gap-2 text-xs font-semibold">
+                            <span
+                              className="w-3.5 h-3.5 rounded-full border border-white/30 inline-block"
+                              style={{ backgroundColor: sw.fromColorHex }}
+                            />
+                            <span>{sw.fromMaterialName}</span>
+                            <span className="text-slate-400">→</span>
+                            <span
+                              className="w-3.5 h-3.5 rounded-full border border-white/30 inline-block"
+                              style={{ backgroundColor: sw.toColorHex }}
+                            />
+                            <span className="text-emerald-300">{sw.toMaterialName}</span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="font-mono font-bold text-emerald-300">
+                            -{fmtEur(sw.estimatedSavingsEur)}
+                          </div>
+                          <div className="text-[10px] text-[#78716C]">
+                            Renk Uyumu: %{sw.colorSimilarityPct}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    {onApplyBudgetOptimization && (
+                      <button
+                        type="button"
+                        data-testid="v15-apply-budget-optimization-btn"
+                        onClick={() => {
+                          onApplyBudgetOptimization(budgetPlan);
+                          setBudgetApplied(true);
+                        }}
+                        className="w-full py-2.5 px-4 rounded-xl bg-[#141413] text-white font-bold text-xs cursor-pointer"
+                      >
+                        {budgetApplied
+                          ? "✓ Ekonomik Yüzeyler Uygulandı (Ctrl+Z ile geri alabilirsiniz)"
+                          : `Tek Tıkla Uygula (~${fmtEur(budgetPlan.totalSavingsEur)} Tasarruf)`}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900">
+                    Tasarımınız zaten ekonomik yüzey sınıfında. İsterseniz Teklif Özeti sekmesindeki Donanım Paketi kıyaslamasını inceleyebilirsiniz.
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeQuoteTab === "delivery" && deliveryReport && (
+              <div data-testid="v15-delivery-access-panel" className="space-y-4">
+                <div className="p-4 rounded-2xl bg-white border border-[#E5DFD3] space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-bold text-[#141413] flex items-center gap-1.5">
+                      <Truck className="w-3.5 h-3.5 text-sky-400" />
+                      <span>Asansör, Merdiven &amp; Kapı Geçiş Kontrolü</span>
+                    </div>
+                    <span className="font-mono text-[10px] text-[#78716C]">
+                      Kabin Çaprazı: {(deliveryReport.maxCabinDiagonalMm / 10).toFixed(0)} cm
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {[...DELIVERY_ACCESS_PROFILES, { id: "custom" as const, labelTr: "Özel Ölçü Gir" }].map((prof) => (
+                      <button
+                        key={prof.id}
+                        type="button"
+                        onClick={() => setDeliveryProfileId(prof.id)}
+                        className={`px-3 py-2 rounded-xl text-left text-[11px] font-semibold border transition cursor-pointer ${
+                          deliveryProfileId === prof.id
+                            ? "bg-[#141413] text-white border-[#141413]"
+                            : "bg-[#FAF8F4] text-[#44403C] border-[#E5DFD3]"
+                        }`}
+                      >
+                        {prof.labelTr}
+                      </button>
+                    ))}
+                  </div>
+                  {deliveryProfileId === "custom" && (
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
+                      {(
+                        [
+                          { k: "doorW", lbl: "Kapı En (mm)" },
+                          { k: "doorH", lbl: "Kapı Boy (mm)" },
+                          { k: "cabW", lbl: "Kabin En" },
+                          { k: "cabD", lbl: "Kabin Der." },
+                          { k: "cabH", lbl: "Kabin Yük." },
+                        ] as const
+                      ).map((f) => (
+                        <label key={f.k} className="space-y-1">
+                          <span className="text-[10px] text-[#78716C] block">{f.lbl}</span>
+                          <input
+                            type="number"
+                            value={customElevator[f.k]}
+                            onChange={(e) =>
+                              setCustomElevator((prev) => ({
+                                ...prev,
+                                [f.k]: Math.max(500, Number(e.target.value) || 800),
+                              }))
+                            }
+                            className="w-full h-8 px-2 rounded-lg font-mono text-[11px]"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  <div
+                    className={`p-3 rounded-xl border text-[11px] font-medium ${
+                      deliveryReport.overallStatus === "blocked"
+                        ? "bg-red-50 border-red-200 text-red-900"
+                        : deliveryReport.overallStatus === "tight"
+                        ? "bg-amber-50 border-amber-200 text-amber-900"
+                        : "bg-emerald-50 border-emerald-200 text-emerald-900"
+                    }`}
+                  >
+                    {deliveryReport.recommendationTr}
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-white border border-[#E5DFD3] space-y-2">
+                  <div className="font-bold text-[#141413]">
+                    Kritik Panel Geçiş Listesi ({deliveryReport.checkedPartCount} Parça)
+                  </div>
+                  <div className="divide-y divide-[#F0ECE3] max-h-56 overflow-y-auto">
+                    {deliveryReport.items.map((item, idx) => (
+                      <div key={`${item.moduleId}_${idx}`} className="py-2 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="font-semibold truncate">
+                            {item.moduleName} — {item.partLabel}
+                          </div>
+                          <div className="text-[10.5px] text-[#78716C]">{item.reasonTr}</div>
+                        </div>
+                        <div className="text-right shrink-0 font-mono">
+                          <div className="text-[11px] font-bold">
+                            {(item.lengthMm / 10).toFixed(0)}×{(item.widthMm / 10).toFixed(0)} cm
+                          </div>
+                          <div
+                            className={`text-[10px] font-bold ${
+                              item.status === "blocked"
+                                ? "text-red-400"
+                                : item.status === "tight"
+                                ? "text-amber-300"
+                                : "text-emerald-300"
+                            }`}
+                          >
+                            {item.status === "blocked"
+                              ? `${item.clearanceMm} mm`
+                              : `+${item.clearanceMm} mm pay`}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeQuoteTab === "compare" && (
+              <div data-testid="v15-variant-compare-panel" className="space-y-4">
+                <div className="p-4 rounded-2xl bg-white border border-[#E5DFD3] flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-[#141413] flex items-center gap-1.5">
+                      <Columns3 className="w-3.5 h-3.5 text-sky-400" />
+                      <span>Teklif A / B / C Karşılaştırma Matrisi</span>
+                    </div>
+                    <p className="text-[11px] text-[#78716C] mt-0.5">
+                      Üst bardaki <b>Seçenek</b> menüsünden A, B veya C kaydedip yan yana kıyaslayabilirsiniz.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof window === "undefined") return;
+                      const w = window.open("", "_blank", "width=920,height=680");
+                      if (!w) return;
+                      w.document.write(
+                        buildVariantComparisonPrintHtml(
+                          project.title || "Birim Projesi",
+                          comparisonRows,
+                          escapeHtmlForQuotePrint
+                        )
+                      );
+                      w.document.close();
+                      w.focus();
+                      w.print();
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-[#141413] text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Matrisi Yazdır</span>
+                  </button>
+                </div>
+
+                <div className="rounded-2xl bg-white border border-[#E5DFD3] overflow-x-auto">
+                  <table className="w-full text-left text-[11px]">
+                    <thead className="border-b border-white/15">
+                      <tr>
+                        <th className="py-2.5 px-3">Seçenek</th>
+                        <th className="py-2.5 px-3">Kapak / Gövde</th>
+                        <th className="py-2.5 px-3">Ölçü</th>
+                        <th className="py-2.5 px-3">İçerik</th>
+                        <th className="py-2.5 px-3 text-right">KDV Dahil</th>
+                        <th className="py-2.5 px-3 text-right">Fark</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/10">
+                      {comparisonRows.map((row) => (
+                        <tr key={row.slot}>
+                          <td className="py-2.5 px-3 font-bold">
+                            <div className="flex items-center gap-1.5">
+                              <span>{row.title}</span>
+                              {row.slot !== "Mevcut" && onSelectVariantSlot && (
+                                <button
+                                  type="button"
+                                  onClick={() => onSelectVariantSlot(row.slot as "A" | "B" | "C")}
+                                  className="px-2 py-0.5 rounded-lg bg-sky-500/20 text-sky-200 text-[10px] font-semibold cursor-pointer"
+                                >
+                                  Yükle
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <div>{row.doorMaterialName}</div>
+                            <div className="text-[10px] text-[#78716C]">{row.carcassMaterialName}</div>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono">
+                            {row.totalWidthCm}×{row.maxHeightCm} cm
+                          </td>
+                          <td className="py-2.5 px-3">
+                            {row.moduleCount} modül · {row.bayCount} bölme · {row.drawerCount} çekm.
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono font-bold">
+                            {fmtEur(row.priceEur)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono">
+                            {row.isCheapest ? (
+                              <span className="text-emerald-300 font-bold">En Ekonomik</span>
+                            ) : (
+                              <span className="text-amber-300">+{fmtEur(row.deltaFromCheapestEur)}</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {activeQuoteTab === "summary" && (
+            <>
             {/* Sahne Görseli + Toplam Fiyat Kartı */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="rounded-2xl bg-[#EFECE4] border border-[#DFD9CE] h-44 flex items-center justify-center overflow-hidden">
@@ -495,6 +891,8 @@ export const QuoteSummaryModal: React.FC<QuoteSummaryModalProps> = React.memo(
                 className="h-10 px-3.5 rounded-2xl bg-white border border-[#DED8CC] text-xs"
               />
             </div>
+            </>
+            )}
           </div>
 
           <div className="px-3.5 sm:px-6 py-3 sm:py-4 bg-[#F3EFE6] border-t border-[#E6E1D6] flex flex-wrap items-center justify-between gap-2">

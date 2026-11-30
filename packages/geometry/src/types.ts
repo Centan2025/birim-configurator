@@ -58,6 +58,7 @@ export interface ComponentGeometry {
   bevelPullEdge?: "top" | "bottom";
   slidingMountingType?: import("@birim/core").SlidingMountingType;
   isInternalDrawer?: boolean;
+  supportStemHeightMm?: number;
   crossSectionProfile?: import("@birim/core").DoorCrossSectionProfile;
   jPullEdge?: "top" | "bottom";
   customCadPolygon?: { x: number; y: number }[];

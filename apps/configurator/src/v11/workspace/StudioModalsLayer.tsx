@@ -179,10 +179,14 @@ export interface StudioModalsLayerProps {
   updateSceneObject: (id: string, patch: Partial<SceneObjectInstance>) => void;
   wizardModalOpen: boolean;
   workspaceMode: V11WorkspaceMode;
+  variantSnapshots?: React.ComponentProps<typeof QuoteSummaryModalType>["variantSnapshots"];
+  onApplyBudgetOptimization?: React.ComponentProps<typeof QuoteSummaryModalType>["onApplyBudgetOptimization"];
+  onSelectVariantSlot?: React.ComponentProps<typeof QuoteSummaryModalType>["onSelectVariantSlot"];
+  onApplySurveyDimensions?: (wallWidthMm: number, ceilingHeightMm: number) => void;
 }
 
 export const StudioModalsLayer: React.FC<StudioModalsLayerProps> = (props) => {
-  const { ArRoomPreviewModal, AssemblyDiagramModal, BomModal, CommandSearchModal, CustomHardwareModal, DoorSystemsShowcaseModal, GuidedSetupModal, KitchenIslandTableModal, MepCoordinationModal, PanelCutoutModal, ProductionSheetStudioModal, QuoteSummaryModal, RulesStandardsModal, SaasTenantStudioModal, SceneObjectAndModuleHubModal, StoreErpModal, StudioRenderModal, V3ProjectModal, activeBayIndex, activeModule, activeModuleIndex, activeTenantId, addCompositeAssemblyPreset, addCustomCapsuleModule, addCustomSceneObject, addKitchenIslandUnit, addOrUpdateAttachedTable, addSceneObjectFromCatalog, allFindings, allMaterials, appendModuleWithMultiWallSnap, applyApprovedEngineeringFix, applyGuidedWizardLayout, arExportParts, arModalOpen, assemblyModalOpen, autoResolveCornerCollisions, blockingCount, bom, bomModalTab, commandActions, commandSearchOpen, copyDoorConfigToAllBays, customHardwareOpen, customStdRules, cutoutModalOpen, deleteCustomModuleTemplate, displayUnit, doorShowcaseOpen, duplicateSceneObject, ergonomicProfileId, fillWallGapWithParametricModule, hardwareSwapTarget, importRoomPlanLiDARJson, isInspectorOpen = true, isShowroom, kitchenIslandOpen, loadDoorSystemsShowcase, mepModalOpen, newStdCategory, newStdMetric, newStdName, newStdRef, newStdSeverity, newStdThreshold, pricing, productionSheetModalOpen, project, projectModalOpen, quoteModalOpen, regionalErgonomicProfiles, removeSceneObject, rulesTab, runAutoFillersAndCrown, runAutoNotchObstacles, saasModalOpen, saveActiveModuleAsCustomTemplate, sceneHubTab, selectedSceneObjectId, setArModalOpen, setAssemblyModalOpen, setBayV4DoorConfig, setBomModalTab, setCatalogBump, setCommandSearchOpen, setCustomHardwareOpen, setCustomStdRules, setCutoutModalOpen, setDoorShowcaseOpen, setErgonomicProfileId, setHangingRailProfile, setHardwareSwapTarget, setKitchenIslandOpen, setMepModalOpen, setModuleUtilityCutouts, setNewStdCategory, setNewStdMetric, setNewStdName, setNewStdRef, setNewStdSeverity, setNewStdThreshold, setProductionSheetModalOpen, setProjectModalOpen, setQuoteModalOpen, setRulesTab, setSaasModalOpen, setSceneHubTab, setSelectedSceneObjectId, setStandardsModalOpen, setStoreErpOpen, setStudioRenderOpen, setWizardModalOpen, showToast, spaceObstacles, spaceWalls, standardsModalOpen, storeErpOpen, studioRenderOpen, updateBayDrawerConfig, updateSceneObject, wizardModalOpen, workspaceMode } = props;
+  const { ArRoomPreviewModal, AssemblyDiagramModal, BomModal, CommandSearchModal, CustomHardwareModal, DoorSystemsShowcaseModal, GuidedSetupModal, KitchenIslandTableModal, MepCoordinationModal, PanelCutoutModal, ProductionSheetStudioModal, QuoteSummaryModal, RulesStandardsModal, SaasTenantStudioModal, SceneObjectAndModuleHubModal, StoreErpModal, StudioRenderModal, V3ProjectModal, activeBayIndex, activeModule, activeModuleIndex, activeTenantId, addCompositeAssemblyPreset, addCustomCapsuleModule, addCustomSceneObject, addKitchenIslandUnit, addOrUpdateAttachedTable, addSceneObjectFromCatalog, allFindings, allMaterials, appendModuleWithMultiWallSnap, applyApprovedEngineeringFix, applyGuidedWizardLayout, arExportParts, arModalOpen, assemblyModalOpen, autoResolveCornerCollisions, blockingCount, bom, bomModalTab, commandActions, commandSearchOpen, copyDoorConfigToAllBays, customHardwareOpen, customStdRules, cutoutModalOpen, deleteCustomModuleTemplate, displayUnit, doorShowcaseOpen, duplicateSceneObject, ergonomicProfileId, fillWallGapWithParametricModule, hardwareSwapTarget, importRoomPlanLiDARJson, isInspectorOpen = true, isShowroom, kitchenIslandOpen, loadDoorSystemsShowcase, mepModalOpen, newStdCategory, newStdMetric, newStdName, newStdRef, newStdSeverity, newStdThreshold, pricing, productionSheetModalOpen, project, projectModalOpen, quoteModalOpen, regionalErgonomicProfiles, removeSceneObject, rulesTab, runAutoFillersAndCrown, runAutoNotchObstacles, saasModalOpen, saveActiveModuleAsCustomTemplate, sceneHubTab, selectedSceneObjectId, setArModalOpen, setAssemblyModalOpen, setBayV4DoorConfig, setBomModalTab, setCatalogBump, setCommandSearchOpen, setCustomHardwareOpen, setCustomStdRules, setCutoutModalOpen, setDoorShowcaseOpen, setErgonomicProfileId, setHangingRailProfile, setHardwareSwapTarget, setKitchenIslandOpen, setMepModalOpen, setModuleUtilityCutouts, setNewStdCategory, setNewStdMetric, setNewStdName, setNewStdRef, setNewStdSeverity, setNewStdThreshold, setProductionSheetModalOpen, setProjectModalOpen, setQuoteModalOpen, setRulesTab, setSaasModalOpen, setSceneHubTab, setSelectedSceneObjectId, setStandardsModalOpen, setStoreErpOpen, setStudioRenderOpen, setWizardModalOpen, showToast, spaceObstacles, spaceWalls, standardsModalOpen, storeErpOpen, studioRenderOpen, updateBayDrawerConfig, updateSceneObject, wizardModalOpen, workspaceMode, variantSnapshots, onApplyBudgetOptimization, onSelectVariantSlot, onApplySurveyDimensions } = props;
   return (
     <>
       <AnimatedModalPresence isOpen={projectModalOpen}>
@@ -216,6 +220,9 @@ export const StudioModalsLayer: React.FC<StudioModalsLayerProps> = (props) => {
             onClose={() => setQuoteModalOpen(false)}
             onOpenBomModal={(tab) => setBomModalTab(tab || "cutlist")}
             onOpenStoreErpModal={() => setStoreErpOpen(true)}
+            variantSnapshots={variantSnapshots}
+            onApplyBudgetOptimization={onApplyBudgetOptimization}
+            onSelectVariantSlot={onSelectVariantSlot}
           />
         )}
       </AnimatedModalPresence>
@@ -397,6 +404,7 @@ export const StudioModalsLayer: React.FC<StudioModalsLayerProps> = (props) => {
             isOpen={renderOpen}
             project={project}
             onClose={() => setMepModalOpen(false)}
+            onApplySurveyDimensions={onApplySurveyDimensions}
           />
         )}
       </AnimatedModalPresence>

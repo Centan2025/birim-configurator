@@ -591,6 +591,16 @@ export function appendBaysAndDoorsGeometry(params: BaysAndDoorsParams) {
         });
         return;
       }
+      // Exact vertical distance from rail center up to the underside of the nearest shelf above (or cabinet top panel)
+      const topPanelUndersideY = plinthHeight + T + netInnerH;
+      const shelfUndersidesAbove = (bay.shelves || [])
+        .map((sh) => plinthHeight + T + sh.elevationY)
+        .filter((sy) => sy > railY + 25)
+        .sort((a, b) => a - b);
+      const nearestOverheadSurfaceY =
+        shelfUndersidesAbove.length > 0 ? shelfUndersidesAbove[0] : topPanelUndersideY;
+      const supportStemHeightMm = Math.max(0, Math.round(nearestOverheadSurfaceY - (railY + 12.5)));
+
       components.push({
         id: rail.id || `${module.id}_bay_${bayIdx}_rail_${rIdx}`,
         role: "hanging_rail",
@@ -600,6 +610,7 @@ export function appendBaysAndDoorsGeometry(params: BaysAndDoorsParams) {
         position: { x: bayStartX, y: railY, z: depth / 2 - 12 },
         materialId: "mat_metal_chrome",
         isManufacturablePanel: false,
+        supportStemHeightMm,
       });
     });
 

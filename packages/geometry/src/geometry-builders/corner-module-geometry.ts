@@ -391,6 +391,12 @@ export function tryGenerateCornerModuleGeometry(
       firstBay.hangingRails.forEach((rl, rIdx) => {
         const clampedRailY = Math.max(64, Math.min(Math.max(96, netH - 40), rl.elevationY));
         const ry = plinthHeight + T + clampedRailY;
+        const cornerTopY = plinthHeight + T + netH;
+        const shelvesAbove = (firstBay.shelves || [])
+          .map((sh) => plinthHeight + T + sh.elevationY)
+          .filter((sy) => sy > ry + 25)
+          .sort((a, b) => a - b);
+        const cornerSupportStemMm = Math.max(0, Math.round((shelvesAbove.length > 0 ? shelvesAbove[0] : cornerTopY) - (ry + 12.5)));
         components.push(
           {
             id: rl.id || `${module.id}_l_rail_main_${rIdx}`,
@@ -401,6 +407,7 @@ export function tryGenerateCornerModuleGeometry(
             position: { x: T + 5, y: ry, z: wingD * 0.5 },
             materialId: "mat_metal_chrome",
             isManufacturablePanel: false,
+            supportStemHeightMm: cornerSupportStemMm,
           },
           {
             id: `${rl.id || module.id}_l_rail_ret_${rIdx}`,

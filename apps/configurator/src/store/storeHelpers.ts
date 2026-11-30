@@ -1,3 +1,4 @@
+import { syncAllModulesToRoomSlopedCeiling } from "../v3/engine/slopedCeilingAutoFit";
 import { DesignProject, createInitialProject, ValidationIssue, createDefaultWardrobeModule, ModuleInstance, evaluateProjectCompatibility, evaluateUnifiedEngineeringModel, SUPPORTED_PROJECT_SCHEMA_VERSION, TENANT_BIRIM_ENTERPRISE, buildTenantScopedStorageKey, type TenantWorkspaceProfile } from "@birim/core";
 import { generateBOMForProject, ManufacturingBOM } from "@birim/manufacturing";
 import { calculateProjectPrice, PricingBreakdown } from "@birim/pricing";
@@ -197,6 +198,8 @@ export function recompute(
   smartAdvice: SmartAdvisorFeedback;
   lastChangeImpact: LiveChangeImpactSummary | null;
 } {
+  // Auto-fit all modules underneath any active sloped_attic room ceiling (single-wall, gable, or corner hip)
+  syncAllModulesToRoomSlopedCeiling(project);
   const compat = evaluateProjectCompatibility(project);
   const unifiedEng = evaluateUnifiedEngineeringModel(project);
   const validationIssues = unifiedEng.findings;

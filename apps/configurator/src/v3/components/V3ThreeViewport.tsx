@@ -17,6 +17,7 @@ import { preloadAllWardrobeGlbAssets, subscribeWardrobeGlbCatalogChange, subscri
 import { type Viewport3DContextTarget } from "./Viewport3DContextMenu";
 import { useConfiguratorStore } from "../../store/useConfiguratorStore";
 import { type PaintTool3DState } from "../../v11/quickMaterialAndMoodboardEngine";
+import { computeSunLightingForHour } from "../../v11/engines/sunSimulationEngine";
 import { computeFastParametricSceneBounds, collectSolidCabinetMeshes, formatEngineeringErrorCode } from "./three-viewport/viewport3DSceneHelpers";
 import { Viewport3DCalloutOverlays } from "./three-viewport/Viewport3DCalloutOverlays";
 import { Viewport3DFloatingCards } from "./three-viewport/Viewport3DFloatingCards";
@@ -238,8 +239,36 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
     const onNightLedToggle = () => {
       setLightingPreset((prev) => (prev === "night_led" ? "daylight" : "night_led"));
     };
+    const onSunHourChange = (ev: Event) => {
+      const hour = Number((ev as CustomEvent<number>).detail);
+      if (!Number.isFinite(hour)) return;
+      const frame = computeSunLightingForHour(hour);
+      setLightingPreset(frame.mappedPreset);
+      if (keyLightRef.current) {
+        keyLightRef.current.position.set(frame.keyPosition[0], frame.keyPosition[1], frame.keyPosition[2]);
+        keyLightRef.current.color.setHex(frame.keyColorHex);
+        keyLightRef.current.intensity = frame.keyIntensity;
+      }
+      if (hemiLightRef.current) {
+        hemiLightRef.current.color.setHex(frame.hemiSkyHex);
+        hemiLightRef.current.groundColor.setHex(frame.hemiGroundHex);
+        hemiLightRef.current.intensity = frame.hemiIntensity;
+      }
+      if (rimLightRef.current) {
+        rimLightRef.current.color.setHex(frame.rimColorHex);
+        rimLightRef.current.intensity = frame.rimIntensity;
+      }
+      if (rendererRef.current && rendererRef.current.shadowMap.enabled) {
+        rendererRef.current.shadowMap.needsUpdate = true;
+      }
+      needsRenderRef.current = true;
+    };
     window.addEventListener("birim:toggle-night-led", onNightLedToggle);
-    return () => window.removeEventListener("birim:toggle-night-led", onNightLedToggle);
+    window.addEventListener("birim:set-sun-hour", onSunHourChange);
+    return () => {
+      window.removeEventListener("birim:toggle-night-led", onNightLedToggle);
+      window.removeEventListener("birim:set-sun-hour", onSunHourChange);
+    };
   }, []);
 
   useEffect(() => {

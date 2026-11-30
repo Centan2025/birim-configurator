@@ -204,20 +204,42 @@ function buildTemplateFromSeed(seed: TemplateSeed): V4ModuleTemplateDefinition {
         const rawDrawerHeights = hasDrawersInBay ? seed.drawersHeights || [] : [];
         const isCornerMech = seed.specialFitting === "corner_lemans" || seed.specialFitting === "magic_corner" || seed.specialFitting === "carousel_half_moon"; const shelvesCount = seed.bayShelvesCount?.[bayIdx] ?? seed.shelvesPerBay ?? (isCornerMech || (rawDrawerHeights.length && !seed.isInternalDrawers) ? 0 : 1);
         const maxSafeShelfElev = Math.max(120, 2040 - (seed.familyId === "fam_kitchen_wall" ? 1450 : 0) - plinthHeight - 18);
+        const bayRailsCount = seed.bayHangingRailsCount?.[bayIdx] ?? (seed.hangingRailsPerBay || 0);
+        const hasWardrobeLift = seed.specialFitting === "wardrobe_lift";
+        const useErgonomicHatShelfLayout =
+          innerH >= 1650 && bayRailsCount === 1 && !hasWardrobeLift && shelvesCount >= 2 && rawDrawerHeights.length === 0;
+        const useErgonomicDrawerHangingLayout =
+          innerH >= 1650 && bayRailsCount === 1 && !hasWardrobeLift && shelvesCount >= 2 && !seed.topDrawerCombo && rawDrawerHeights.length > 0;
+        const hatShelfElev = Math.min(Math.max(1350, innerH - 340), maxSafeShelfElev);
+
         const shelves = Array.from({ length: shelvesCount }, (__, sIdx) => {
-          const rawElev = seed.templateId === "tpl_kt_07_fridge_surround"
-            ? Math.max(1760, innerH - 340)
-            : !seed.topDrawerCombo && rawDrawerHeights.length > 0 && rawDrawerHeights.reduce((s, h) => s + h + 5, -5) + 120 < innerH
-            ? (sIdx === 0
-                ? rawDrawerHeights.reduce((s, h) => s + h + 5, -5)
-                : Math.round(rawDrawerHeights.reduce((s, h) => s + h + 5, -5) + (sIdx * (innerH - rawDrawerHeights.reduce((s, h) => s + h + 5, -5))) / shelvesCount))
-            : Math.round(((sIdx + 1) * innerH) / (shelvesCount + 1));
+          const drawersTop = rawDrawerHeights.reduce((s, h) => s + h + 5, -5);
+          let rawElev: number;
+          if (seed.templateId === "tpl_kt_07_fridge_surround") {
+            rawElev = Math.max(1760, innerH - 340);
+          } else if (useErgonomicHatShelfLayout) {
+            if (sIdx === shelvesCount - 1) {
+              rawElev = hatShelfElev;
+            } else {
+              const lowerCount = shelvesCount - 1;
+              rawElev = lowerCount === 1 ? 360 : (sIdx + 1) * 320;
+            }
+          } else if (useErgonomicDrawerHangingLayout) {
+            rawElev = sIdx === 0 ? drawersTop : Math.min(drawersTop + sIdx * 320, innerH - 1150);
+          } else if (!seed.topDrawerCombo && rawDrawerHeights.length > 0 && drawersTop + 120 < innerH) {
+            rawElev =
+              sIdx === 0
+                ? drawersTop
+                : Math.round(drawersTop + (sIdx * (innerH - drawersTop)) / shelvesCount);
+          } else {
+            rawElev = Math.round(((sIdx + 1) * innerH) / (shelvesCount + 1));
+          }
           const isStructuralFixed =
             (seed.h >= 1800 &&
               (rawDrawerHeights.length > 0
                 ? sIdx === 0 || (shelvesCount >= 2 && sIdx === shelvesCount - 1)
                 : shelvesCount >= 3
-                ? sIdx === Math.floor(shelvesCount / 2)
+                ? sIdx === Math.floor(shelvesCount / 2) || (useErgonomicHatShelfLayout && sIdx === shelvesCount - 1)
                 : sIdx === shelvesCount - 1)) ||
             (estBayW > 980 && seed.isCorner);
           return {
@@ -241,15 +263,27 @@ function buildTemplateFromSeed(seed: TemplateSeed): V4ModuleTemplateDefinition {
           hardwareProductId: dh >= 220 ? "hw_blum_legrabox_c70" : "hw_blum_legrabox_m40",
         }));
 
-        const hangingRails = Array.from({ length: seed.bayHangingRailsCount?.[bayIdx] ?? (seed.hangingRailsPerBay || 0) }, (__, rIdx) => ({
-          id: `rail_${id}_${bayIdx}_${rIdx}`,
-          bayIndex: bayIdx,
-          elevationY:
-            rIdx === 0
-              ? Math.max(400, innerH - 120)
-              : Math.max(400, Math.round(innerH * 0.48) - (shelvesCount >= 1 ? 110 : 0)),
-          isLiftMechanism: seed.templateId.includes("hanging_heavy") && rIdx === 0,
-        }));
+        const hangingRails = Array.from({ length: bayRailsCount }, (__, rIdx) => {
+          let railY: number;
+          if (hasWardrobeLift && rIdx === 0) {
+            // Upper bay has specialFitting wardrobe_lift; place fixed lower rail 70 mm below the middle shelf
+            const midShelfY = shelves[0]?.elevationY ?? Math.round(innerH * 0.5);
+            railY = Math.max(400, midShelfY - 70);
+          } else if (useErgonomicHatShelfLayout && rIdx === 0) {
+            // Mount cleanly 70 mm under the hat shelf (yüklük rafı)
+            railY = Math.max(400, hatShelfElev - 70);
+          } else if (rIdx === 0) {
+            railY = Math.max(400, innerH - 120);
+          } else {
+            railY = Math.max(400, Math.round(innerH * 0.48) - (shelvesCount >= 1 ? 110 : 0));
+          }
+          return {
+            id: `rail_${id}_${bayIdx}_${rIdx}`,
+            bayIndex: bayIdx,
+            elevationY: railY,
+            isLiftMechanism: false,
+          };
+        });
 
         const drawersTopY = rawDrawerHeights.reduce((sum, h) => sum + h + 5, 0);
         const resolveSpecialFittingSpec = (
@@ -491,19 +525,19 @@ const TEMPLATE_SEEDS: TemplateSeed[] = [
   { templateId: "tpl_wd_05_sliding_2door", familyId: "fam_wardrobe", category: "wardrobe", name: "Sürgülü İki Kapaklı Gardırop", description: "1800x2200x650mm Hettich TopLine L 2 kapaklı sürgülü gardırop", w: 1800, h: 2200, d: 650, minW: 1400, maxW: 2400, minD: 580, baysCount: 2, doorSystemId: "sliding_top_hung", hardwareProductId: "hw_hettich_topline_l", shelvesPerBay: 2, hangingRailsPerBay: 1 },
   { templateId: "tpl_wd_06_sliding_3door", familyId: "fam_wardrobe", category: "wardrobe", name: "Sürgülü Üç Kapaklı Gardırop", description: "2700x2200x650mm 3 bölmeli sürgülü gardırop", w: 2700, h: 2200, d: 650, minW: 2100, maxW: 3600, minD: 580, baysCount: 3, doorSystemId: "sliding_top_hung", hardwareProductId: "hw_hettich_topline_l", shelvesPerBay: 2, hangingRailsPerBay: 1 },
   { templateId: "tpl_wd_07_sliding_4door", familyId: "fam_wardrobe", category: "wardrobe", name: "Sürgülü Dört Kapaklı Gardırop", description: "3200x2200x650mm 4 bölmeli senkronize sürgülü gardırop", w: 3200, h: 2200, d: 650, minW: 2600, maxW: 3600, minD: 580, baysCount: 4, doorSystemId: "sliding_top_hung", hardwareProductId: "hw_hettich_topline_l", shelvesPerBay: 2, hangingRailsPerBay: 1 },
-  { templateId: "tpl_wd_08_open_walkin", familyId: "fam_wardrobe", category: "wardrobe_walkin", name: "Açık Gövde Giyinme Modülü", description: "1000x2300x550mm kapaksız modern walk-in giyinme modülü", w: 1000, h: 2300, d: 550, minW: 500, maxW: 1200, doorSystemId: "open", isOpenFront: true, shelvesPerBay: 2, hangingRailsPerBay: 2, drawersHeights: [160, 160] },
-  { templateId: "tpl_wd_09_hanging_heavy", familyId: "fam_wardrobe", category: "wardrobe", name: "Askılık Ağırlıklı Gardırop (Asansörlü)", description: "1000x2300x600mm üstte asansör askılık + altta sabit askı", w: 1000, h: 2300, d: 600, minW: 800, maxW: 1200, doorSystemId: "hinged_double", shelvesPerBay: 1, hangingRailsPerBay: 2, specialFitting: "wardrobe_lift" },
+  { templateId: "tpl_wd_08_open_walkin", familyId: "fam_wardrobe", category: "wardrobe_walkin", name: "Açık Gövde Giyinme Modülü", description: "1000x2200x600mm kapaksız modern walk-in giyinme modülü", w: 1000, h: 2200, d: 600, minW: 500, maxW: 1200, doorSystemId: "open", isOpenFront: true, shelvesPerBay: 2, hangingRailsPerBay: 1, drawersHeights: [180, 180] },
+  { templateId: "tpl_wd_09_hanging_heavy", familyId: "fam_wardrobe", category: "wardrobe", name: "Askılık Ağırlıklı Gardırop (Asansörlü)", description: "1000x2200x600mm üstte asansör askılık + altta sabit askı", w: 1000, h: 2200, d: 600, minW: 800, maxW: 1200, doorSystemId: "hinged_double", shelvesPerBay: 1, hangingRailsPerBay: 1, specialFitting: "wardrobe_lift" },
   { templateId: "tpl_wd_10_shelf_heavy", familyId: "fam_wardrobe", category: "wardrobe", name: "Raf Ağırlıklı Gardırop", description: "800x2200x600mm 1 orta sabit taşıyıcı + 4 hareketli raflı dolap", w: 800, h: 2200, d: 600, minW: 400, maxW: 1000, doorSystemId: "hinged_double", shelvesPerBay: 5 },
   { templateId: "tpl_wd_11_drawer_heavy", familyId: "fam_wardrobe", category: "wardrobe", name: "Çekmece Ağırlıklı Gardırop", description: "900x2200x600mm 4 dış çekmeceli + üst raflı gardırop", w: 900, h: 2200, d: 600, minW: 600, maxW: 1200, doorSystemId: "hinged_double", drawersHeights: [180, 180, 180, 180], shelvesPerBay: 3 },
-  { templateId: "tpl_wd_12_mixed_organizer", familyId: "fam_wardrobe", category: "wardrobe", name: "Karma İç Düzenli Gardırop", description: "1200x2300x600mm askı, raf ve iç çekmece kombinasyonu", w: 1200, h: 2300, d: 600, minW: 900, maxW: 1600, baysCount: 2, bayDoorSystems: ["hinged_single", "hinged_single"], bayDoorTypes: ["single_left", "single_right"], bayShelvesCount: [4, 2], bayHangingRailsCount: [0, 1], bayDrawersIndices: [1], doorSystemId: "hinged_single", shelvesPerBay: 2, hangingRailsPerBay: 1, drawersHeights: [180, 180], isInternalDrawers: true },
+  { templateId: "tpl_wd_12_mixed_organizer", familyId: "fam_wardrobe", category: "wardrobe", name: "Karma İç Düzenli Gardırop", description: "1200x2200x600mm askı, raf ve iç çekmece kombinasyonu", w: 1200, h: 2200, d: 600, minW: 900, maxW: 1600, baysCount: 2, bayDoorSystems: ["hinged_single", "hinged_single"], bayDoorTypes: ["single_left", "single_right"], bayShelvesCount: [4, 2], bayHangingRailsCount: [0, 1], bayDrawersIndices: [1], doorSystemId: "hinged_single", shelvesPerBay: 2, hangingRailsPerBay: 1, drawersHeights: [180, 180], isInternalDrawers: true },
   { templateId: "tpl_wd_13_corner_wardrobe", familyId: "fam_wardrobe", category: "wardrobe_corner", name: "Köşe Gardırop Modülü", description: "1050x2200x1050mm katlanır kapaklı L köşe gardırop", w: 1050, h: 2200, d: 1050, minW: 950, maxW: 1200, doorSystemId: "folding_side", isCorner: true, shelvesPerBay: 2, hangingRailsPerBay: 1 },
-  { templateId: "tpl_wd_14_walkin_l_unit", familyId: "fam_wardrobe", category: "wardrobe_walkin", name: "L Giyinme Odası Modülü", description: "1000x2300x1000mm L dönüşlü açık giyinme odası ünitesi", w: 1000, h: 2300, d: 1000, minW: 800, maxW: 1200, minD: 800, maxD: 1200, doorSystemId: "open", isOpenFront: true, isCorner: true, shelvesPerBay: 3, hangingRailsPerBay: 1 },
-  { templateId: "tpl_wd_15_walkin_u_unit", familyId: "fam_wardrobe", category: "wardrobe_walkin", name: "U Giyinme Odası Merkez Modülü", description: "1200x2300x550mm 2 bölmeli LED aydınlatmalı ve takı çekmeceli U giyinme modülü", w: 1200, h: 2300, d: 550, minW: 800, maxW: 1600, baysCount: 2, doorSystemId: "open", isOpenFront: true, shelvesPerBay: 2, hangingRailsPerBay: 1, drawersHeights: [180, 120], specialFitting: "jewelry_tray" },
+  { templateId: "tpl_wd_14_walkin_l_unit", familyId: "fam_wardrobe", category: "wardrobe_walkin", name: "L Giyinme Odası Modülü", description: "1000x2200x1000mm L dönüşlü açık giyinme odası ünitesi", w: 1000, h: 2200, d: 1000, minW: 800, maxW: 1200, minD: 800, maxD: 1200, doorSystemId: "open", isOpenFront: true, isCorner: true, shelvesPerBay: 3, hangingRailsPerBay: 1 },
+  { templateId: "tpl_wd_15_walkin_u_unit", familyId: "fam_wardrobe", category: "wardrobe_walkin", name: "U Giyinme Odası Merkez Modülü", description: "1200x2200x600mm 2 bölmeli LED aydınlatmalı ve takı çekmeceli U giyinme modülü", w: 1200, h: 2200, d: 600, minW: 800, maxW: 1600, baysCount: 2, doorSystemId: "open", isOpenFront: true, shelvesPerBay: 2, hangingRailsPerBay: 1, drawersHeights: [180, 180], specialFitting: "jewelry_tray" },
   { templateId: "tpl_wd_16_island_dresser", familyId: "fam_wardrobe", category: "wardrobe_walkin", name: "Ada Çekmece & Takı Ünitesi", description: "1200x900x800mm giyinme odası orta ada şifonyer ünitesi", w: 1200, h: 900, d: 800, minW: 800, maxW: 1800, maxH: 1050, baysCount: 2, doorSystemId: "open", drawersHeights: [200, 200, 140], specialFitting: "jewelry_tray" },
   { templateId: "tpl_wd_17_trouser_unit", familyId: "fam_wardrobe", category: "wardrobe", name: "Pantolonluk Ünitesi", description: "900x2200x600mm teleskopik pantolonluk ve gömlek askılı modül", w: 900, h: 2200, d: 600, minW: 600, maxW: 1000, doorSystemId: "hinged_double", shelvesPerBay: 1, hangingRailsPerBay: 1, specialFitting: "trouser_rack" },
-  { templateId: "tpl_wd_18_shoe_tower", familyId: "fam_wardrobe", category: "wardrobe", name: "Ayakkabılık Ünitesi", description: "800x2200x450mm raylı eğimli ayakkabılık kulesi", w: 800, h: 2200, d: 450, minW: 600, maxW: 1000, doorSystemId: "hinged_double", shelvesPerBay: 4, specialFitting: "shoe_rack" },
-  { templateId: "tpl_wd_19_glass_showcase", familyId: "fam_wardrobe", category: "wardrobe", name: "Cam Kapaklı Vitrin Gardırop", description: "1000x2300x600mm füme cam kapaklı ve boydan LED aydınlatmalı vitrin", w: 1000, h: 2300, d: 600, minW: 800, maxW: 1200, doorSystemId: "hinged_double", doorMaterialId: "mat_smoked_glass", shelvesPerBay: 3, specialFitting: "led_profile" },
-  { templateId: "tpl_wd_20_builtin_niche", familyId: "fam_wardrobe", category: "wardrobe", name: "Özel Ölçü / Gömme Dolap", description: "Duvar-tavan arası nişlere tam uyumlu parametrik gömme gardırop", w: 1600, h: 2500, d: 600, minW: 400, maxW: 3600, baysCount: 2, doorSystemId: "hinged_double", shelvesPerBay: 2, hangingRailsPerBay: 1 },
+  { templateId: "tpl_wd_18_shoe_tower", familyId: "fam_wardrobe", category: "wardrobe", name: "Ayakkabılık Ünitesi", description: "800x2200x600mm raylı eğimli ayakkabılık kulesi", w: 800, h: 2200, d: 600, minW: 600, maxW: 1000, doorSystemId: "hinged_double", shelvesPerBay: 4, specialFitting: "shoe_rack" },
+  { templateId: "tpl_wd_19_glass_showcase", familyId: "fam_wardrobe", category: "wardrobe", name: "Cam Kapaklı Vitrin Gardırop", description: "1000x2200x600mm füme cam kapaklı ve boydan LED aydınlatmalı vitrin", w: 1000, h: 2200, d: 600, minW: 800, maxW: 1200, doorSystemId: "hinged_double", doorMaterialId: "mat_smoked_glass", shelvesPerBay: 3, specialFitting: "led_profile" },
+  { templateId: "tpl_wd_20_builtin_niche", familyId: "fam_wardrobe", category: "wardrobe", name: "Özel Ölçü / Gömme Dolap", description: "Duvar-tavan arası nişlere tam uyumlu parametrik gömme gardırop", w: 1600, h: 2200, d: 600, minW: 400, maxW: 3600, baysCount: 2, doorSystemId: "hinged_double", shelvesPerBay: 2, hangingRailsPerBay: 1 },
 
   // ============================================================================
   // E. ÖZEL VE KÖŞE MODÜLLERİ (10 Şablon)

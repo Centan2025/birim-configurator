@@ -26,7 +26,7 @@ export function applySlopedCeilingToComponents(
 
   if (rs && rs.side && rs.side !== "none") {
     side = rs.side;
-    kneeH = Math.max(400, Math.min(H - 120, Math.round(rs.kneeWallHeightMm)));
+    kneeH = Math.max(400, Math.min(H - 30, Math.round(rs.kneeWallHeightMm)));
     const maxRun = side === "rear" ? D : W;
     runMm = Math.max(150, Math.min(maxRun, Math.round(rs.slopeRunMm)));
   } else if (sc && sc.mode && sc.mode !== "none") {
@@ -36,7 +36,7 @@ export function applySlopedCeilingToComponents(
         : sc.mode === "right_slope"
         ? "right"
         : "rear";
-    kneeH = Math.max(400, Math.min(H - 120, Math.round(sc.kneeHeightMm)));
+    kneeH = Math.max(400, Math.min(H - 30, Math.round(sc.kneeHeightMm)));
     const maxRun = side === "rear" ? D : W;
     const rad = ((Math.max(5, Math.min(75, sc.slopeAngleDeg || 35))) * Math.PI) / 180;
     const computedRun = Math.round((H - kneeH) / Math.max(0.15, Math.tan(rad)));

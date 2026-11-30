@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { computeSunLightingForHour } from "./engines/sunSimulationEngine";
 import {
   Eye,
   EyeOff,
@@ -98,6 +99,7 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
     const [lightMode, setLightMode] = useState<"daylight" | "showroom_warm" | "night_led">(
       "daylight"
     );
+    const [sunHour, setSunHour] = useState<number>(13);
     const [floorId, setFloorId] = useState<string>("oak_parquet");
     const [sectionAxis, setSectionAxis] = useState<null | "X" | "Z">(null);
     const [sectionRatio, setSectionRatio] = useState<number>(0.5);
@@ -142,8 +144,21 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
 
     const applyLighting = (mode: "daylight" | "showroom_warm" | "night_led") => {
       setLightMode(mode);
+      if (mode === "daylight") setSunHour(13);
+      else if (mode === "showroom_warm") setSunHour(18);
+      else setSunHour(21.5);
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("birim:set-lighting-preset", { detail: mode }));
+      }
+    };
+
+    const applySunHour = (nextHour: number) => {
+      const clamped = Math.max(6, Math.min(23, Math.round(nextHour * 2) / 2));
+      setSunHour(clamped);
+      const frame = computeSunLightingForHour(clamped);
+      setLightMode(frame.mappedPreset);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("birim:set-sun-hour", { detail: clamped }));
       }
     };
 
@@ -246,6 +261,54 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
                   );
                 })}
               </div>
+            </div>
+
+            {/* V15 Güneş Işığı & Saat Simülasyonu */}
+            <div data-testid="v15-sun-simulation-control" className="space-y-1.5 pt-1 border-t border-white/10">
+              {(() => {
+                const sf = computeSunLightingForHour(sunHour);
+                return (
+                  <>
+                    <div className="flex items-center justify-between text-[10.5px]">
+                      <span className="font-semibold text-slate-300">Güneş &amp; Saat Simülasyonu</span>
+                      <span className="font-mono font-bold text-sky-300">
+                        {sf.formattedTime} • {sf.phaseLabelTr} ({sf.kelvinLabel})
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      aria-label="Güneş saati simülasyonu"
+                      min={6}
+                      max={23}
+                      step={0.5}
+                      value={sunHour}
+                      onChange={(e) => applySunHour(Number(e.target.value))}
+                      className="w-full accent-sky-400 cursor-pointer"
+                    />
+                    <div className="grid grid-cols-4 gap-1">
+                      {[
+                        { h: 8.5, lbl: "08:30" },
+                        { h: 13, lbl: "13:00" },
+                        { h: 18, lbl: "18:00" },
+                        { h: 21.5, lbl: "21:30" },
+                      ].map((t) => (
+                        <button
+                          key={t.h}
+                          type="button"
+                          onClick={() => applySunHour(t.h)}
+                          className={`py-1 rounded-lg text-[10px] font-mono font-semibold transition cursor-pointer ${
+                            Math.abs(sunHour - t.h) < 0.3
+                              ? "bg-[#141413] text-white"
+                              : "bg-white/10 hover:bg-white/20 text-slate-200"
+                          }`}
+                        >
+                          {t.lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                );
+              })()}
             </div>
 
             <div className="space-y-1.5">
@@ -723,6 +786,56 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
                 <Scan className="w-3.5 h-3.5 shrink-0" />
                 <span>X-Ray</span>
               </button>
+            </div>
+            {/* V15 Güneş Işığı & Saat Simülasyonu (Kolay, Pro ve Üretim modlarında Görünüm menüsünden anında erişim) */}
+            <div data-testid="v15-viewmenu-sun-simulation" className="pt-2 mt-1 border-t border-white/12 space-y-1.5">
+              {(() => {
+                const sf = computeSunLightingForHour(sunHour);
+                return (
+                  <>
+                    <div className="flex items-center justify-between text-[10.5px]">
+                      <span className="font-semibold text-slate-200 flex items-center gap-1">
+                        <Sun className="w-3 h-3 text-amber-300" />
+                        <span>Güneş &amp; Saat</span>
+                      </span>
+                      <span className="font-mono font-bold text-sky-300">
+                        {sf.formattedTime} • {sf.phaseLabelTr}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      aria-label="Görünüm menüsü güneş saati"
+                      min={6}
+                      max={23}
+                      step={0.5}
+                      value={sunHour}
+                      onChange={(e) => applySunHour(Number(e.target.value))}
+                      className="w-full accent-sky-400 cursor-pointer"
+                    />
+                    <div className="grid grid-cols-4 gap-1">
+                      {[
+                        { h: 8.5, lbl: "08:30" },
+                        { h: 13, lbl: "13:00" },
+                        { h: 18, lbl: "18:00" },
+                        { h: 21.5, lbl: "21:30" },
+                      ].map((t) => (
+                        <button
+                          key={t.h}
+                          type="button"
+                          onClick={() => applySunHour(t.h)}
+                          className={`py-1 rounded-lg text-[10px] font-mono font-semibold transition cursor-pointer ${
+                            Math.abs(sunHour - t.h) < 0.3
+                              ? "bg-[#0284C7] text-white"
+                              : "bg-white/10 hover:bg-white/20 text-slate-200"
+                          }`}
+                        >
+                          {t.lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
         </AnimatedPopoverPresence>

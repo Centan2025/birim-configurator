@@ -386,10 +386,11 @@ export function harmonizeModuleWithProjectContext(
       };
     }
 
-    // Gardırop / giyinme odası diziliminde yeni eklenen boy dolabı mevcut boy dolap yüksekliğine hizala (ada/şifonyer hariç)
+    // Gardırop / giyinme odası diziliminde hem yanına eklenen (append) hem de modül değiştirilen (replace)
+    // boy dolabını mevcut boy dolap yüksekliğine hizala (ada/şifonyer < 1800mm hariç)
     if (
       newClass === "wardrobe" &&
-      options.mode === "append" &&
+      (options.mode === "append" || options.mode === "replace") &&
       !options.customDimensions?.height &&
       newMod.dimensions.height >= 1800 &&
       dimRef.dimensions.height >= 1800 &&
@@ -406,6 +407,30 @@ export function harmonizeModuleWithProjectContext(
       newMod.dimensions = {
         ...newMod.dimensions,
         height: nextH,
+      };
+    }
+
+    // Gardırop / giyinme odası diziliminde standart boy dolapların derinliğini de komşu/hedef dolapla eşitle
+    // (köşe modülleri ve orta adalar hariç; sürgülü kapak min 580mm derinlik sınırını koruyarak)
+    const isNewSliding = (newMod.bays || []).some((b) => b.door?.type === "sliding");
+    if (
+      newClass === "wardrobe" &&
+      (options.mode === "append" || options.mode === "replace") &&
+      !options.customDimensions?.depth &&
+      !newMod.isCorner &&
+      !dimRef.isCorner &&
+      newMod.dimensions.height >= 1800 &&
+      dimRef.dimensions.height >= 1800 &&
+      dimRef.dimensions.depth >= 400 &&
+      dimRef.dimensions.depth <= 750 &&
+      newMod.dimensions.depth !== dimRef.dimensions.depth
+    ) {
+      const targetDepth = isNewSliding
+        ? Math.max(580, dimRef.dimensions.depth)
+        : dimRef.dimensions.depth;
+      newMod.dimensions = {
+        ...newMod.dimensions,
+        depth: targetDepth,
       };
     }
   }

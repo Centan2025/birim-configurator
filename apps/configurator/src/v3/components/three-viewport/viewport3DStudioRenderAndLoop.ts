@@ -1,6 +1,15 @@
 "use client";
 
 import * as THREE from "three";
+import { unbatchStaticModuleMeshes } from "../staticCarcassBatcher";
+import { build3DModuleMultiHoleInstancedMesh } from "../../materials/ceilingAndMultiHole3DBuilder";
+import { generateModuleGeometry } from "../../adapter/useV3Adapter";
+import { calculateModulePlacement } from "@birim/core";
+import { useConfiguratorStore } from "../../../store/useConfiguratorStore";
+import {
+  classifyPartAssemblyStage,
+  computeRaniPartPose,
+} from "../../../v11/engines/assemblyVideoExporter";
 import { renderSceneWithBlenderCycles } from "../../engine/blenderRenderClient";
 import { computeHeroStudioFraming } from "./viewport3DSharedAssets";
 
@@ -457,6 +466,957 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
       winHooks.__birimRenderUltraStudioPhoto = renderUltraStudioPhoto;
       winHooks.__birimRenderPathTracedPhoto = renderPathTracedPhoto;
       winHooks.__birimGetLiveSceneStats = getLiveSceneStats;
+
+      // V15.5: Rani F3M8 Style Horizonless Studio Director (Intro -> Top-Down Single-Row Inventory -> Step-by-Step Build -> Doors Close -> Outro)
+      interface RaniMember {
+        obj: THREE.Mesh;
+        origPos: THREE.Vector3;
+        origQuat: THREE.Quaternion;
+        origVisible: boolean;
+        origMatrixAuto: boolean;
+        origCastShadow: boolean;
+        origReceiveShadow: boolean;
+        relOffsetFromGroup: THREE.Vector3;
+        relOffsetFromHinge: THREE.Vector3;
+      }
+      interface RaniRigidGroup {
+        id: string;
+        stage: 1 | 2 | 3 | 4 | 5 | 6;
+        role: string;
+        indexInStage: number;
+        totalInStage: number;
+        targetCenter: THREE.Vector3;
+        hingePivotWorld: THREE.Vector3;
+        spreadCenter: THREE.Vector3;
+        spreadEuler: THREE.Euler;
+        members: RaniMember[];
+      }
+      let stagedSession: {
+        groups: RaniRigidGroup[];
+        hiddenSceneObjs: Array<{ obj: THREE.Object3D; prevVis: boolean }>;
+        prevBg: THREE.Color | THREE.Texture | null;
+        prevShadowEnabled: boolean;
+        tempLights: THREE.Light[];
+        tempEdgeLines: THREE.LineSegments[];
+        tempHardwareGroup: THREE.Group | null;
+        animatedHardwarePins: Array<{
+          mesh: THREE.Mesh;
+          stage: 3 | 5;
+          targetPos: THREE.Vector3;
+          slideOffset: THREE.Vector3;
+          index: number;
+          total: number;
+        }>;
+        origCamPos: THREE.Vector3;
+        origTarget: THREE.Vector3;
+        cabinetCenter: THREE.Vector3;
+        heroDist: number;
+        spreadCenter: THREE.Vector3;
+        spreadSpanX: number;
+      } | null = null;
+
+      (
+        window as unknown as {
+          __birimStaged3DAssembly?: {
+            begin: () => boolean;
+            renderFrame: (tNorm: number) => void;
+            applyStepFreeOrbit: (tNorm: number) => void;
+            end: () => void;
+          };
+        }
+      ).__birimStaged3DAssembly = {
+        begin: () => {
+          const curMeshGrp = meshGroupRef.current;
+          const curScene = sceneRef.current;
+          const curCam = perspCamRef.current;
+          const curCtrl = controlsRef.current;
+          const curRenderer = rendererRef.current;
+          if (!curMeshGrp || !curScene || !curCam || !curCtrl || !curRenderer) return false;
+
+          // 1. Unbatch merged static carcass meshes so every single panel moves independently
+          curMeshGrp.children.forEach((modGrp) => {
+            try {
+              if (modGrp instanceof THREE.Group) {
+                unbatchStaticModuleMeshes(modGrp);
+              }
+            } catch {
+              // ignore non-module children
+            }
+          });
+          curMeshGrp.updateMatrixWorld(true);
+
+          // 2. Hide room, walls, floor shadow plane, grid, dimensions, gizmos, beacons & props
+          const hiddenSceneObjs: Array<{ obj: THREE.Object3D; prevVis: boolean }> = [];
+          const hideObj = (o: THREE.Object3D | null | undefined) => {
+            if (!o) return;
+            hiddenSceneObjs.push({ obj: o, prevVis: o.visible });
+            o.visible = false;
+          };
+          hideObj(roomArchGroupRef.current);
+          hideObj(dimGroupRef.current);
+          hideObj(activeModFrameGroupRef.current);
+          hideObj(selectionFrameGroupRef.current);
+          hideObj(ghostSnapGroupRef.current);
+          hideObj(hoverOverlayGroup);
+          hideObj(interiorPropsGroupRef.current);
+          hideObj(sceneObjectsGroupRef.current);
+          hideObj(gridRef.current);
+          curScene.children.forEach((ch) => {
+            if (
+              ch.name === "v11_engineering_beacons_3d" ||
+              (ch instanceof THREE.Mesh && ch.material instanceof THREE.ShadowMaterial)
+            ) {
+              hideObj(ch);
+            }
+          });
+
+          // 3. Horizonless solid Rani-style slate-blue backdrop + 3-way bright studio lighting (ZERO black interior!)
+          const prevBg = curScene.background;
+          const prevShadowEnabled = curRenderer.shadowMap.enabled;
+          curRenderer.shadowMap.enabled = false;
+          curScene.background = new THREE.Color(0x537b96);
+
+          // Balanced realistic architectural lighting (zero blowout/glare, clear tonal separation on white interiors!)
+          const hemi = new THREE.HemisphereLight(0xf8fafc, 0x64748b, 0.55);
+          const amb = new THREE.AmbientLight(0xf1f5f9, 0.34);
+          const key = new THREE.DirectionalLight(0xfffaf0, 0.88);
+          key.position.set(2400, 3200, 4800);
+          const fill = new THREE.DirectionalLight(0xdbeafe, 0.38);
+          fill.position.set(-3000, 1900, 3800);
+          const rim = new THREE.DirectionalLight(0xe2e8f0, 0.28);
+          rim.position.set(0, 3600, -3200);
+          const tempLights: THREE.Light[] = [hemi, amb, key, fill, rim];
+          tempLights.forEach((l) => curScene.add(l));
+
+          // 4. Filter strictly REAL furniture meshes & hide ALL AO/crevice/shadow/hitbox overlays!
+          const groupedMap = new Map<
+            string,
+            { stage: 1 | 2 | 3 | 4 | 5 | 6; role: string; meshes: THREE.Mesh[] }
+          >();
+          const resolveGroupKey = (m: THREE.Mesh, idx: number): string => {
+            const ud = m.userData || {};
+            const modIdx = ud.moduleIndex ?? 0;
+            const role = String(ud.role || "");
+            const compId = String(ud.componentId || "");
+            const parentId = String(ud.parentComponentId || "");
+
+            if (parentId) return `m${modIdx}_p_${parentId}`;
+            if (
+              role.includes("rail") ||
+              role.includes("flange") ||
+              role.includes("wardrobe_lift") ||
+              compId.includes("rail")
+            ) {
+              const rm = compId.match(/(rail_[^_]+(?:_\d+)?|hr_[^_]+)/i);
+              return `m${modIdx}_bay${ud.bayIndex ?? 0}_${rm ? rm[1] : "hanging_rail"}`;
+            }
+            if (role.includes("drawer") || role.includes("runner") || compId.includes("drawer")) {
+              const dm = compId.match(/(drawer_[^_]+(?:_\d+)?|drw_[^_]+)/i);
+              return `m${modIdx}_bay${ud.bayIndex ?? 0}_${dm ? dm[1] : compId || "drawer"}`;
+            }
+            if (role.includes("hinge") && ud.bayIndex !== undefined) {
+              return `m${modIdx}_bay${ud.bayIndex}_door_group`;
+            }
+            if (role.includes("door") && ud.bayIndex !== undefined && compId) {
+              return `m${modIdx}_p_${compId}`;
+            }
+            return compId ? `m${modIdx}_c_${compId}` : `m${modIdx}_mesh_${idx}`;
+          };
+
+          let meshCounter = 0;
+          curMeshGrp.traverse((obj) => {
+            if (obj === curMeshGrp) return;
+            if (
+              obj instanceof THREE.Line ||
+              obj instanceof THREE.LineSegments ||
+              obj instanceof THREE.Sprite ||
+              (obj as THREE.InstancedMesh).isInstancedMesh
+            ) {
+              hideObj(obj);
+              return;
+            }
+            const m = obj as THREE.Mesh;
+            if (!m.isMesh || !m.visible) return;
+            const ud = m.userData || {};
+            const role = String(ud.role || "");
+            const compId = String(ud.componentId || "");
+            const parentId = String(ud.parentComponentId || "");
+
+            const mat = m.material as THREE.MeshBasicMaterial | undefined;
+            const isOverlayPlane =
+              m.geometry instanceof THREE.PlaneGeometry &&
+              Boolean((mat && (mat.transparent || mat.opacity < 0.99)) || (!compId && !parentId));
+
+            if (
+              isOverlayPlane ||
+              (!compId && !parentId && !role) ||
+              role === "bay_compartment" ||
+              role.includes("ao") ||
+              role.includes("shadow") ||
+              role.includes("crevice") ||
+              ud.isSelectionHelper ||
+              ud.isContactShadow ||
+              ud.isBatchedCarcass ||
+              ud.isAoPlane ||
+              Boolean(ud.shelfOwnerId)
+            ) {
+              hideObj(m);
+              return;
+            }
+
+            const gKey = resolveGroupKey(m, meshCounter++);
+            const stage = classifyPartAssemblyStage(role, m.name);
+            const existing = groupedMap.get(gKey);
+            if (existing) {
+              existing.meshes.push(m);
+              if (stage > existing.stage) {
+                existing.stage = stage;
+                existing.role = role;
+              }
+            } else {
+              groupedMap.set(gKey, { stage, role, meshes: [m] });
+            }
+          });
+
+          if (groupedMap.size === 0) {
+            curRenderer.shadowMap.enabled = prevShadowEnabled;
+            tempLights.forEach((l) => curScene.remove(l));
+            curScene.background = prevBg;
+            hiddenSceneObjs.forEach((h) => {
+              h.obj.visible = h.prevVis;
+            });
+            return false;
+          }
+
+          // 5. Measure exact cabinet bounds and build single-row top-down inventory slots (Rani 00:07 style!)
+          const cabBox = new THREE.Box3();
+          const groupEntries: Array<{
+            id: string;
+            stage: 1 | 2 | 3 | 4 | 5 | 6;
+            role: string;
+            box: THREE.Box3;
+            center: THREE.Vector3;
+            size: THREE.Vector3;
+            meshes: THREE.Mesh[];
+          }> = [];
+
+          groupedMap.forEach((val, gKey) => {
+            const gBox = new THREE.Box3();
+            val.meshes.forEach((m) => gBox.expandByObject(m));
+            if (gBox.isEmpty()) return;
+            cabBox.union(gBox);
+            groupEntries.push({
+              id: gKey,
+              stage: val.stage,
+              role: val.role,
+              box: gBox,
+              center: gBox.getCenter(new THREE.Vector3()),
+              size: gBox.getSize(new THREE.Vector3()),
+              meshes: val.meshes,
+            });
+          });
+
+          groupEntries.sort((a, b) => a.stage - b.stage || a.center.y * 0.4 + a.center.x - (b.center.y * 0.4 + b.center.x));
+
+          const cabinetCenter = cabBox.getCenter(new THREE.Vector3());
+          const cabSize = cabBox.getSize(new THREE.Vector3());
+
+          // Sort spread order strictly LEFT-TO-RIGHT by real X coordinate so left parts go left & right parts go right (zero crossing!)
+          const spreadOrderedEntries = [...groupEntries].sort(
+            (a, b) => a.center.x - b.center.x || b.center.y - a.center.y
+          );
+          const spreadItems = spreadOrderedEntries.map((ge) => {
+            const sx = Math.max(20, ge.size.x);
+            const sy = Math.max(20, ge.size.y);
+            const sz = Math.max(20, ge.size.z);
+            let euler = new THREE.Euler(0, 0, 0, "XYZ");
+            let fpX = sx;
+            let fpZ = sz;
+            if (sy > sx * 1.45 && sz > sx * 1.45) {
+              // Side panels -> lay flat
+              euler = new THREE.Euler(0, 0, Math.PI / 2, "XYZ");
+              fpX = sy;
+              fpZ = sz;
+            } else if (sy > sz * 1.45 && sx >= sz) {
+              // Doors & back panel -> lay flat
+              euler = new THREE.Euler(-Math.PI / 2, 0, 0, "XYZ");
+              fpX = sx;
+              fpZ = sy;
+            }
+            return { ge, euler, fpX, fpZ };
+          });
+
+          const maxSpreadRowW = Math.max(4200, cabSize.x * 3.1);
+          const gapMm = 180;
+          const rows: Array<typeof spreadItems> = [];
+          let curRow: typeof spreadItems = [];
+          let curW = 0;
+          for (const it of spreadItems) {
+            const nextW = curRow.length === 0 ? it.fpX : curW + gapMm + it.fpX;
+            if (curRow.length > 0 && nextW > maxSpreadRowW) {
+              rows.push(curRow);
+              curRow = [it];
+              curW = it.fpX;
+            } else {
+              curRow.push(it);
+              curW = nextW;
+            }
+          }
+          if (curRow.length > 0) rows.push(curRow);
+
+          const totalDepthZ = rows.reduce(
+            (acc, r) => acc + r.reduce((mx, it) => Math.max(mx, it.fpZ), 200) + gapMm,
+            0
+          );
+          let cursorZ = cabinetCenter.z - totalDepthZ / 2;
+          const spreadPosMap = new Map<string, { center: THREE.Vector3; euler: THREE.Euler }>();
+          let maxRowActualW = 2400;
+
+          for (const row of rows) {
+            const rowW =
+              row.reduce((acc, it) => acc + it.fpX, 0) + Math.max(0, row.length - 1) * gapMm;
+            maxRowActualW = Math.max(maxRowActualW, rowW);
+            const rowD = row.reduce((mx, it) => Math.max(mx, it.fpZ), 200);
+            let cursorX = cabinetCenter.x - rowW / 2;
+            for (const it of row) {
+              spreadPosMap.set(it.ge.id, {
+                center: new THREE.Vector3(
+                  cursorX + it.fpX / 2,
+                  cabinetCenter.y * 0.45,
+                  cursorZ + rowD / 2
+                ),
+                euler: it.euler,
+              });
+              cursorX += it.fpX + gapMm;
+            }
+            cursorZ += rowD + gapMm;
+          }
+
+          const stageTotals: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+          groupEntries.forEach((g) => {
+            stageTotals[g.stage] = (stageTotals[g.stage] || 0) + 1;
+          });
+          const stageCursor: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+
+          const groups: RaniRigidGroup[] = groupEntries.map((ge) => {
+            const sp = spreadPosMap.get(ge.id)!;
+            const isRightDoor = ge.role.toLowerCase().includes("right");
+            const hingePivotWorld = new THREE.Vector3(
+              isRightDoor ? ge.box.max.x : ge.box.min.x,
+              ge.center.y,
+              ge.box.max.z
+            );
+            const members: RaniMember[] = ge.meshes.map((m) => {
+              const wp = new THREE.Vector3();
+              m.getWorldPosition(wp);
+              return {
+                obj: m,
+                origPos: m.position.clone(),
+                origQuat: m.quaternion.clone(),
+                origVisible: m.visible,
+                origMatrixAuto: m.matrixAutoUpdate,
+                origCastShadow: m.castShadow,
+                origReceiveShadow: m.receiveShadow,
+                relOffsetFromGroup: wp.clone().sub(ge.center),
+                relOffsetFromHinge: wp.clone().sub(hingePivotWorld),
+              };
+            });
+            return {
+              id: ge.id,
+              stage: ge.stage,
+              role: ge.role,
+              indexInStage: stageCursor[ge.stage]++,
+              totalInStage: stageTotals[ge.stage] || 1,
+              targetCenter: ge.center,
+              hingePivotWorld,
+              spreadCenter: sp.center,
+              spreadEuler: sp.euler,
+              members,
+            };
+          });
+
+          const fovRad = (curCam.fov * Math.PI) / 180;
+          const fitH = (cabSize.y * 0.72) / Math.tan(fovRad / 2);
+          const fitW = (cabSize.x * 0.80) / (Math.tan(fovRad / 2) * Math.max(1.2, curCam.aspect));
+          const heroDist = Math.max(2500, fitH, fitW);
+
+          // Add crisp subtle architectural edge outlines to every real panel so white interior parts read clearly
+          const tempEdgeLines: THREE.LineSegments[] = [];
+          const sharedEdgeMat = new THREE.LineBasicMaterial({
+            color: 0x475569,
+            transparent: true,
+            opacity: 0.34,
+          });
+          for (const grp of groups) {
+            for (const mem of grp.members) {
+              try {
+                if (mem.obj.geometry) {
+                  const eGeo = new THREE.EdgesGeometry(mem.obj.geometry, 28);
+                  const eLine = new THREE.LineSegments(eGeo, sharedEdgeMat);
+                  eLine.raycast = () => {};
+                  eLine.userData = { __birimVideoTempEdge: true };
+                  mem.obj.add(eLine);
+                  tempEdgeLines.push(eLine);
+                }
+              } catch {
+                // skip exotic geometry
+              }
+            }
+          }
+
+          // Build realistic 3D CNC drill holes, Minifix bolts, wooden dowels & System-32 shelf pins at exact cabinet joints!
+          const tempHardwareGroup = new THREE.Group();
+          tempHardwareGroup.name = "__birim_video_3d_hardware_details";
+          const animatedHardwarePins: Array<{
+            mesh: THREE.Mesh;
+            stage: 3 | 5;
+            targetPos: THREE.Vector3;
+            slideOffset: THREE.Vector3;
+            index: number;
+            total: number;
+          }> = [];
+
+          const holeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+          const steelMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.72, roughness: 0.28 });
+          const dowelMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.75 });
+          const camMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.65, roughness: 0.32 });
+
+          const holeGeo15 = new THREE.CylinderGeometry(7.8, 7.8, 4, 16);
+          const minifixBoltGeo = new THREE.CylinderGeometry(3.2, 3.2, 34, 12);
+          const dowelGeo = new THREE.CylinderGeometry(4.0, 4.0, 30, 12);
+          const shelfPinGeo = new THREE.CylinderGeometry(2.6, 2.6, 18, 12);
+
+          // Corner joints (Left & Right side panels meeting Top & Bottom boards)
+          const leftX = cabBox.min.x + 18;
+          const rightX = cabBox.max.x - 18;
+          const topY = cabBox.max.y - 18;
+          const botY = cabBox.min.y + 110;
+          const zFront = cabBox.max.z - 80;
+          const zBack = cabBox.min.z + 80;
+
+          const cornerSpots: Array<{ x: number; y: number; z: number; dirX: number }> = [
+            { x: leftX, y: topY, z: zFront, dirX: 1 },
+            { x: leftX, y: topY, z: zBack, dirX: 1 },
+            { x: rightX, y: topY, z: zFront, dirX: -1 },
+            { x: rightX, y: topY, z: zBack, dirX: -1 },
+            { x: leftX, y: botY, z: zFront, dirX: 1 },
+            { x: rightX, y: botY, z: zFront, dirX: -1 },
+          ];
+
+          cornerSpots.forEach((sp, idx) => {
+            // 15mm CNC cam hole ring on horizontal board underside
+            const h15 = new THREE.Mesh(holeGeo15, holeMat);
+            h15.position.set(sp.x + sp.dirX * 34, sp.y - 9, sp.z);
+            tempHardwareGroup.add(h15);
+
+            // Cam lock cylinder
+            const cam = new THREE.Mesh(holeGeo15, camMat);
+            cam.scale.set(0.88, 2.4, 0.88);
+            cam.position.set(sp.x + sp.dirX * 34, sp.y - 12, sp.z);
+            tempHardwareGroup.add(cam);
+            animatedHardwarePins.push({
+              mesh: cam,
+              stage: 3,
+              targetPos: cam.position.clone(),
+              slideOffset: new THREE.Vector3(0, -75, 0),
+              index: idx * 3,
+              total: cornerSpots.length * 3,
+            });
+
+            // Minifix steel bolt sliding horizontally into side panel
+            const bolt = new THREE.Mesh(minifixBoltGeo, steelMat);
+            bolt.rotation.z = Math.PI / 2;
+            bolt.position.set(sp.x + sp.dirX * 14, sp.y, sp.z);
+            tempHardwareGroup.add(bolt);
+            animatedHardwarePins.push({
+              mesh: bolt,
+              stage: 3,
+              targetPos: bolt.position.clone(),
+              slideOffset: new THREE.Vector3(sp.dirX * 95, 0, 0),
+              index: idx * 3 + 1,
+              total: cornerSpots.length * 3,
+            });
+
+            // 8x30mm Wooden Dowel next to Minifix bolt
+            const dowel = new THREE.Mesh(dowelGeo, dowelMat);
+            dowel.rotation.z = Math.PI / 2;
+            dowel.position.set(sp.x + sp.dirX * 12, sp.y, sp.z + (sp.z > cabinetCenter.z ? -32 : 32));
+            tempHardwareGroup.add(dowel);
+            animatedHardwarePins.push({
+              mesh: dowel,
+              stage: 3,
+              targetPos: dowel.position.clone(),
+              slideOffset: new THREE.Vector3(sp.dirX * 85, 0, 0),
+              index: idx * 3 + 2,
+              total: cornerSpots.length * 3,
+            });
+          });
+
+          // 100% Source-of-Truth (3D = CNC = Video): Mount the EXACT project System-32 multi-hole InstancedMesh
+          // matching workspace multiHoleBoringMode (full_system_32 / zone_32 / cluster_5 / cluster_3) & real bay shelves!
+          const liveProject = useConfiguratorStore.getState().project;
+          let pinIdx = 0;
+          const realPinSpecs: Array<{ pos: THREE.Vector3; dirX: number }> = [];
+
+          for (const mod of liveProject.modules) {
+            if (mod.category === "complementary") continue;
+            try {
+              const bd = generateModuleGeometry(mod, {
+                doorOpenAngleDeg: 0,
+                drawerOpenMm: 0,
+                explodedFactor: 0,
+              });
+              const pl = calculateModulePlacement(mod);
+              const realMultiHoleMesh = build3DModuleMultiHoleInstancedMesh(mod, bd.components);
+              if (realMultiHoleMesh) {
+                const mhHolder = new THREE.Group();
+                mhHolder.name = "__birim_video_multihole_holder";
+                mhHolder.position.set(pl.origin.x, pl.origin.y, pl.origin.z);
+                mhHolder.rotation.y = pl.rotationYRad;
+                mhHolder.visible = false;
+                mhHolder.add(realMultiHoleMesh);
+                tempHardwareGroup.add(mhHolder);
+              }
+              // Place animated 5mm steel shelf pins strictly at real adjustable shelf elevations
+              const pT = mod.carcass?.panelThickness || 18;
+              const plH = mod.carcass?.plinthHeight ?? 80;
+              const baseY = pl.origin.y + plH + pT;
+              const modD = mod.dimensions.depth || 600;
+              const bayCount = Math.max(1, mod.bays.length);
+              const defaultBayW = (mod.dimensions.width - (bayCount + 1) * pT) / bayCount;
+              let cursorX = pT;
+              for (const b of mod.bays) {
+                const bw = b.customWidth && b.customWidth > 120 ? b.customWidth : defaultBayW;
+                for (const sh of b.shelves || []) {
+                  if (sh.isFixed || sh.isAdjustable === false) continue;
+                  const sy = baseY + sh.elevationY;
+                  for (const pz of [pl.origin.z + 65, pl.origin.z + modD - 65]) {
+                    realPinSpecs.push({
+                      pos: new THREE.Vector3(pl.origin.x + cursorX + 7, sy, pz),
+                      dirX: 1,
+                    });
+                    realPinSpecs.push({
+                      pos: new THREE.Vector3(pl.origin.x + cursorX + bw - 7, sy, pz),
+                      dirX: -1,
+                    });
+                  }
+                }
+                cursorX += bw + pT;
+              }
+            } catch {
+              // ignore individual module hole error
+            }
+          }
+
+          const totalPins = Math.max(1, realPinSpecs.length);
+          for (const ps of realPinSpecs) {
+            const pin = new THREE.Mesh(shelfPinGeo, steelMat);
+            pin.rotation.z = Math.PI / 2;
+            pin.position.copy(ps.pos);
+            tempHardwareGroup.add(pin);
+            animatedHardwarePins.push({
+              mesh: pin,
+              stage: 5,
+              targetPos: pin.position.clone(),
+              slideOffset: new THREE.Vector3(ps.dirX * 65, 0, 0),
+              index: pinIdx++,
+              total: totalPins,
+            });
+          }
+          curScene.add(tempHardwareGroup);
+
+          stagedSession = {
+            groups,
+            hiddenSceneObjs,
+            prevBg,
+            prevShadowEnabled,
+            tempLights,
+            tempEdgeLines,
+            tempHardwareGroup,
+            animatedHardwarePins,
+            origCamPos: curCam.position.clone(),
+            origTarget: curCtrl.target.clone(),
+            cabinetCenter,
+            heroDist,
+            spreadCenter: new THREE.Vector3(cabinetCenter.x, cabinetCenter.y * 0.45, cabinetCenter.z),
+            spreadSpanX: Math.max(3200, maxRowActualW),
+          };
+          return true;
+        },
+        renderFrame: (tNorm: number) => {
+          const s = stagedSession;
+          const curRenderer = rendererRef.current;
+          const curScene = sceneRef.current;
+          const curCam = perspCamRef.current;
+          const curCtrl = controlsRef.current;
+          if (!s || !curRenderer || !curScene || !curCam || !curCtrl) return;
+
+          const tmpEuler = new THREE.Euler();
+          const tmpQuat = new THREE.Quaternion();
+          const tmpWorldCenter = new THREE.Vector3();
+          const tmpWorldPos = new THREE.Vector3();
+          const tmpRel = new THREE.Vector3();
+          const yAxis = new THREE.Vector3(0, 1, 0);
+
+          for (const grp of s.groups) {
+            const pose = computeRaniPartPose(
+              grp.stage,
+              tNorm,
+              grp.indexInStage,
+              grp.totalInStage,
+              grp.role
+            );
+
+            for (const mem of grp.members) {
+              mem.obj.matrixAutoUpdate = true;
+              mem.obj.visible = pose.visible;
+              mem.obj.castShadow = false;
+              mem.obj.receiveShadow = false;
+              if (!pose.visible) continue;
+
+              if (pose.spreadFactor > 0.0001) {
+                const sf = pose.spreadFactor;
+                tmpEuler.set(
+                  grp.spreadEuler.x * sf,
+                  grp.spreadEuler.y * sf,
+                  grp.spreadEuler.z * sf,
+                  "XYZ"
+                );
+                tmpQuat.setFromEuler(tmpEuler);
+                tmpWorldCenter.copy(grp.targetCenter).lerp(grp.spreadCenter, sf);
+                tmpRel.copy(mem.relOffsetFromGroup).applyQuaternion(tmpQuat);
+                tmpWorldPos.copy(tmpWorldCenter).add(tmpRel);
+                if (mem.obj.parent) mem.obj.parent.worldToLocal(tmpWorldPos);
+                mem.obj.position.copy(tmpWorldPos);
+                mem.obj.quaternion.copy(tmpQuat).multiply(mem.origQuat);
+                mem.obj.updateMatrix();
+              } else if (Math.abs(pose.doorSwingRad) > 0.001) {
+                // Realistic door swing around its own hinge edge!
+                tmpQuat.setFromAxisAngle(yAxis, pose.doorSwingRad);
+                tmpRel.copy(mem.relOffsetFromHinge).applyQuaternion(tmpQuat);
+                tmpWorldPos
+                  .copy(grp.hingePivotWorld)
+                  .add(tmpRel)
+                  .add(new THREE.Vector3(pose.offsetX, pose.offsetY, pose.offsetZ));
+                if (mem.obj.parent) mem.obj.parent.worldToLocal(tmpWorldPos);
+                mem.obj.position.copy(tmpWorldPos);
+                mem.obj.quaternion.copy(tmpQuat).multiply(mem.origQuat);
+                mem.obj.updateMatrix();
+              } else {
+                mem.obj.position.set(
+                  mem.origPos.x + pose.offsetX,
+                  mem.origPos.y + pose.offsetY,
+                  mem.origPos.z + pose.offsetZ
+                );
+                mem.obj.quaternion.copy(mem.origQuat);
+                mem.obj.updateMatrix();
+              }
+            }
+          }
+
+          // Camera choreography matching Rani F3M8:
+          // - [0.00..0.11] Intro: clean 3/4 hero view
+          // - [0.11..0.25] Inventory spread: smooth crane UP to crisp top-down overview of all panels
+          // - [0.25..0.92] Step-by-step assembly: centered 3/4 front view sweeping gently -18 deg -> +18 deg
+          // - [0.92..1.00] Outro: crisp final 3/4 showroom hero
+          const fovRad = (curCam.fov * Math.PI) / 180;
+          const topDownDist = Math.max(4200, (s.spreadSpanX * 0.62) / (Math.tan(fovRad / 2) * Math.max(1.2, curCam.aspect)));
+
+          if (tNorm < 0.09) {
+            const azim = -0.26;
+            curCam.position.set(
+              s.cabinetCenter.x + Math.sin(azim) * s.heroDist,
+              s.cabinetCenter.y * 1.06,
+              s.cabinetCenter.z + Math.cos(azim) * s.heroDist
+            );
+            curCtrl.target.copy(s.cabinetCenter);
+          } else if (tNorm < 0.21) {
+            const u = Math.min(1, (tNorm - 0.09) / 0.085);
+            const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+            const startPos = new THREE.Vector3(
+              s.cabinetCenter.x + Math.sin(-0.26) * s.heroDist,
+              s.cabinetCenter.y * 1.06,
+              s.cabinetCenter.z + Math.cos(-0.26) * s.heroDist
+            );
+            const topPos = new THREE.Vector3(
+              s.spreadCenter.x,
+              s.spreadCenter.y + topDownDist,
+              s.spreadCenter.z + topDownDist * 0.22
+            );
+            curCam.position.copy(startPos).lerp(topPos, ease);
+            curCtrl.target.copy(s.cabinetCenter).lerp(s.spreadCenter, ease);
+          } else if (tNorm < 0.94) {
+            // Dynamic Close-Up Camera Director:
+            // Zooms gracefully into each active joinery zone (base -> top Minifix corner -> back -> shelves -> drawers -> hinge edge)
+            const buildT = (tNorm - 0.21) / 0.73;
+            const settleU = Math.min(1, buildT / 0.06);
+            const settleEase = 1 - Math.pow(1 - settleU, 3);
+
+            // Stage-specific close-up focus offset & zoom multiplier
+            let focusOffsetY = 0;
+            let focusOffsetX = 0;
+            let zoomFactor = 1.0;
+            let stageAzim = -0.22 + buildT * 0.50;
+
+            if (tNorm < 0.32) {
+              // Plinth & base close-up
+              const p = (tNorm - 0.21) / 0.11;
+              const zoomPulse = Math.sin(p * Math.PI);
+              focusOffsetY = -s.cabinetCenter.y * 0.55 * zoomPulse;
+              zoomFactor = 1.0 - 0.32 * zoomPulse;
+              stageAzim = -0.34;
+            } else if (tNorm < 0.46) {
+              // Carcass upper corner Minifix close-up
+              const p = (tNorm - 0.32) / 0.14;
+              const zoomPulse = Math.sin(p * Math.PI);
+              focusOffsetY = s.cabinetCenter.y * 0.42 * zoomPulse;
+              focusOffsetX = -220 * zoomPulse;
+              zoomFactor = 1.02 - 0.30 * zoomPulse;
+              stageAzim = -0.26 + p * 0.24;
+            } else if (tNorm < 0.56) {
+              // Back panel groove 3/4 rear-side angle
+              const p = (tNorm - 0.46) / 0.10;
+              const zoomPulse = Math.sin(p * Math.PI);
+              zoomFactor = 1.04 - 0.24 * zoomPulse;
+              stageAzim = 0.58 * zoomPulse + 0.14 * (1 - zoomPulse);
+            } else if (tNorm < 0.68) {
+              // Shelves & System-32 interior close-up
+              const p = (tNorm - 0.56) / 0.12;
+              const zoomPulse = Math.sin(p * Math.PI);
+              focusOffsetY = s.cabinetCenter.y * 0.12 * zoomPulse;
+              zoomFactor = 0.98 - 0.32 * zoomPulse;
+              stageAzim = -0.14 + p * 0.28;
+            } else if (tNorm < 0.78) {
+              // Lower drawer slide close-up
+              const p = (tNorm - 0.68) / 0.10;
+              const zoomPulse = Math.sin(p * Math.PI);
+              focusOffsetY = -s.cabinetCenter.y * 0.35 * zoomPulse;
+              zoomFactor = 0.98 - 0.34 * zoomPulse;
+              stageAzim = 0.22;
+            } else if (tNorm < 0.87) {
+              // Doors & handle close-up
+              const p = (tNorm - 0.78) / 0.09;
+              const zoomPulse = Math.sin(p * Math.PI);
+              zoomFactor = 1.02 - 0.22 * zoomPulse;
+              stageAzim = -0.20 + p * 0.44;
+            } else {
+              // Step 8: Hinge & door gap calibration close-up!
+              const p = (tNorm - 0.87) / 0.07;
+              const zoomPulse = Math.sin(p * Math.PI);
+              focusOffsetY = s.cabinetCenter.y * 0.28 * zoomPulse;
+              focusOffsetX = 180 * zoomPulse;
+              zoomFactor = 0.96 - 0.40 * zoomPulse;
+              stageAzim = 0.32;
+            }
+
+            const focusTarget = new THREE.Vector3(
+              s.cabinetCenter.x + focusOffsetX,
+              Math.max(220, s.cabinetCenter.y + focusOffsetY),
+              s.cabinetCenter.z
+            );
+            const targetCam = new THREE.Vector3(
+              focusTarget.x + Math.sin(stageAzim) * (s.heroDist * zoomFactor),
+              Math.max(420, focusTarget.y * 1.08),
+              focusTarget.z + Math.cos(stageAzim) * (s.heroDist * zoomFactor)
+            );
+            const topPos = new THREE.Vector3(
+              s.spreadCenter.x,
+              s.spreadCenter.y + topDownDist,
+              s.spreadCenter.z + topDownDist * 0.22
+            );
+            curCam.position.copy(topPos).lerp(targetCam, settleEase);
+            curCtrl.target.copy(s.spreadCenter).lerp(focusTarget, settleEase);
+          } else {
+            const azim = 0.28;
+            curCam.position.set(
+              s.cabinetCenter.x + Math.sin(azim) * s.heroDist,
+              s.cabinetCenter.y * 1.06,
+              s.cabinetCenter.z + Math.cos(azim) * s.heroDist
+            );
+            curCtrl.target.copy(s.cabinetCenter);
+          }
+
+          // Animate 3D CNC holes, Minifix bolts, wooden dowels & System-32 shelf pins during assembly stages!
+          if (s.tempHardwareGroup) {
+            const showHw = tNorm >= 0.32 && tNorm < 0.86;
+            s.tempHardwareGroup.visible = showHw;
+            if (showHw) {
+              // Real System-32 multi-holes only appear AFTER side panels are settled (tNorm >= 0.46) so zero holes float in mid-air!
+              const showMultiHoles = tNorm >= 0.46 && tNorm < 0.86;
+              s.tempHardwareGroup.children.forEach((ch) => {
+                if (ch.name === "__birim_video_multihole_holder") {
+                  ch.visible = showMultiHoles;
+                }
+              });
+              for (const hp of s.animatedHardwarePins) {
+                const winA = hp.stage === 3 ? 0.32 : 0.56;
+                const winB = hp.stage === 3 ? 0.44 : 0.65;
+                const u = Math.max(0, Math.min(1, (tNorm - winA) / Math.max(0.01, winB - winA)));
+                const rem = Math.pow(1 - u, 3);
+                hp.mesh.visible = tNorm >= winA - 0.02;
+                hp.mesh.position.set(
+                  hp.targetPos.x + hp.slideOffset.x * rem,
+                  hp.targetPos.y + hp.slideOffset.y * rem,
+                  hp.targetPos.z + hp.slideOffset.z * rem
+                );
+              }
+            }
+          }
+
+          curCam.lookAt(curCtrl.target);
+          curCam.updateMatrixWorld();
+          curRenderer.render(curScene, curCam);
+        },
+        applyStepFreeOrbit: (tNorm: number) => {
+          const s = stagedSession;
+          const curRenderer = rendererRef.current;
+          const curScene = sceneRef.current;
+          const curCam = perspCamRef.current;
+          if (!s || !curRenderer || !curScene || !curCam) return;
+
+          const tmpEuler = new THREE.Euler();
+          const tmpQuat = new THREE.Quaternion();
+          const tmpWorldCenter = new THREE.Vector3();
+          const tmpWorldPos = new THREE.Vector3();
+          const tmpRel = new THREE.Vector3();
+          const yAxis = new THREE.Vector3(0, 1, 0);
+
+          for (const grp of s.groups) {
+            const pose = computeRaniPartPose(
+              grp.stage,
+              tNorm,
+              grp.indexInStage,
+              grp.totalInStage,
+              grp.role
+            );
+            for (const mem of grp.members) {
+              mem.obj.matrixAutoUpdate = true;
+              mem.obj.visible = pose.visible;
+              mem.obj.castShadow = false;
+              mem.obj.receiveShadow = false;
+              if (!pose.visible) continue;
+              if (pose.spreadFactor > 0.0001) {
+                const sf = pose.spreadFactor;
+                tmpEuler.set(grp.spreadEuler.x * sf, grp.spreadEuler.y * sf, grp.spreadEuler.z * sf, "XYZ");
+                tmpQuat.setFromEuler(tmpEuler);
+                tmpWorldCenter.copy(grp.targetCenter).lerp(grp.spreadCenter, sf);
+                tmpRel.copy(mem.relOffsetFromGroup).applyQuaternion(tmpQuat);
+                tmpWorldPos.copy(tmpWorldCenter).add(tmpRel);
+                if (mem.obj.parent) mem.obj.parent.worldToLocal(tmpWorldPos);
+                mem.obj.position.copy(tmpWorldPos);
+                mem.obj.quaternion.copy(tmpQuat).multiply(mem.origQuat);
+                mem.obj.updateMatrix();
+              } else if (Math.abs(pose.doorSwingRad) > 0.001) {
+                tmpQuat.setFromAxisAngle(yAxis, pose.doorSwingRad);
+                tmpRel.copy(mem.relOffsetFromHinge).applyQuaternion(tmpQuat);
+                tmpWorldPos
+                  .copy(grp.hingePivotWorld)
+                  .add(tmpRel)
+                  .add(new THREE.Vector3(pose.offsetX, pose.offsetY, pose.offsetZ));
+                if (mem.obj.parent) mem.obj.parent.worldToLocal(tmpWorldPos);
+                mem.obj.position.copy(tmpWorldPos);
+                mem.obj.quaternion.copy(tmpQuat).multiply(mem.origQuat);
+                mem.obj.updateMatrix();
+              } else {
+                mem.obj.position.set(
+                  mem.origPos.x + pose.offsetX,
+                  mem.origPos.y + pose.offsetY,
+                  mem.origPos.z + pose.offsetZ
+                );
+                mem.obj.quaternion.copy(mem.origQuat);
+                mem.obj.updateMatrix();
+              }
+            }
+          }
+
+          if (s.tempHardwareGroup) {
+            const showHw = tNorm >= 0.30 && tNorm < 0.80;
+            s.tempHardwareGroup.visible = showHw;
+            if (showHw) {
+              for (const hp of s.animatedHardwarePins) {
+                const winA = hp.stage === 3 ? 0.32 : 0.56;
+                const winB = hp.stage === 3 ? 0.44 : 0.65;
+                const u = Math.max(0, Math.min(1, (tNorm - winA) / Math.max(0.01, winB - winA)));
+                const rem = Math.pow(1 - u, 3);
+                hp.mesh.visible = tNorm >= winA - 0.02;
+                hp.mesh.position.set(
+                  hp.targetPos.x + hp.slideOffset.x * rem,
+                  hp.targetPos.y + hp.slideOffset.y * rem,
+                  hp.targetPos.z + hp.slideOffset.z * rem
+                );
+              }
+            }
+          }
+          // Leave OrbitControls & camera free so user can rotate/zoom 360 deg around the active assembly step!
+          needsRenderRef.current = true;
+          curRenderer.render(curScene, curCam);
+        },
+        end: () => {
+          const s = stagedSession;
+          stagedSession = null;
+          if (!s) return;
+          const curScene = sceneRef.current;
+          const curRenderer = rendererRef.current;
+          if (curRenderer) {
+            curRenderer.shadowMap.enabled = s.prevShadowEnabled;
+            curRenderer.shadowMap.needsUpdate = true;
+          }
+          if (s.tempEdgeLines.length > 0) {
+            const matsToDispose = new Set<THREE.Material>();
+            s.tempEdgeLines.forEach((el) => {
+              el.parent?.remove(el);
+              el.geometry.dispose();
+              if (el.material && !Array.isArray(el.material)) matsToDispose.add(el.material);
+            });
+            matsToDispose.forEach((m) => m.dispose());
+          }
+          if (curScene) {
+            if (s.tempHardwareGroup) {
+              curScene.remove(s.tempHardwareGroup);
+              const geos = new Set<THREE.BufferGeometry>();
+              const mats = new Set<THREE.Material>();
+              s.tempHardwareGroup.traverse((o) => {
+                if ((o as THREE.InstancedMesh).isInstancedMesh) {
+                  (o as THREE.InstancedMesh).dispose();
+                  return;
+                }
+                const m = o as THREE.Mesh;
+                if (m.isMesh) {
+                  if (m.geometry && !m.geometry.userData?.__birimShared) geos.add(m.geometry);
+                  if (m.material && !Array.isArray(m.material) && !m.material.userData?.__birimShared) {
+                    mats.add(m.material);
+                  }
+                }
+              });
+              geos.forEach((g) => g.dispose());
+              mats.forEach((m) => m.dispose());
+            }
+            s.tempLights.forEach((l) => curScene.remove(l));
+            curScene.background = s.prevBg;
+          }
+          s.hiddenSceneObjs.forEach((h) => {
+            h.obj.visible = h.prevVis;
+          });
+          for (const grp of s.groups) {
+            for (const mem of grp.members) {
+              mem.obj.position.copy(mem.origPos);
+              mem.obj.quaternion.copy(mem.origQuat);
+              mem.obj.visible = mem.origVisible;
+              mem.obj.castShadow = mem.origCastShadow;
+              mem.obj.receiveShadow = mem.origReceiveShadow;
+              mem.obj.updateMatrix();
+              mem.obj.matrixAutoUpdate = mem.origMatrixAuto;
+            }
+          }
+          if (perspCamRef.current && controlsRef.current) {
+            perspCamRef.current.position.copy(s.origCamPos);
+            controlsRef.current.target.copy(s.origTarget);
+            perspCamRef.current.lookAt(s.origTarget);
+            controlsRef.current.update();
+          }
+          needsRenderRef.current = true;
+        },
+      };
 
       const isAuditMode =
         typeof window !== "undefined" &&

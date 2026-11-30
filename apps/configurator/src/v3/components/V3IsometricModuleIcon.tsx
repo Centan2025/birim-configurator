@@ -1022,64 +1022,99 @@ export const V3IsometricModuleIcon: React.FC<V3IsometricModuleIconProps> = React
                       points={`${bx0 + 1.5},${upperTopY} ${bx0 + Math.min(7, bw * 0.22)},${upperTopY + 4} ${bx0 + Math.min(7, bw * 0.22)},${upperBottomY - 2} ${bx0 + 1.5},${upperBottomY}`}
                       fill="#e2d9c8"
                     />
-                    {/* Clothes Hanging Rail + Garment Hangers */}
-                    {bayRails > 0 && (
-                      <g>
-                        <line
-                          x1={bx0 + 2}
-                          y1={upperTopY + 12}
-                          x2={bx0 + bw - 2}
-                          y2={upperTopY + 12}
-                          stroke="#64748b"
-                          strokeWidth="2"
-                        />
-                        {[0.34, 0.64].map((rx, hIdx) => (
-                          <g key={hIdx}>
-                            <path
-                              d={`M ${bx0 + bw * rx} ${upperTopY + 12} L ${bx0 + bw * rx - 5} ${upperTopY + 19} L ${bx0 + bw * rx + 5} ${upperTopY + 19} Z`}
-                              fill="none"
-                              stroke="#475569"
-                              strokeWidth="1.2"
-                            />
-                            <rect
-                              x={bx0 + bw * rx - 4.5}
-                              y={upperTopY + 19}
-                              width={9}
-                              height={Math.min(18, upperH * 0.32)}
-                              rx={1.5}
-                              fill={hIdx === 0 ? "#cbd5e1" : "#d6d3d1"}
-                              stroke="#64748b"
-                              strokeWidth="0.9"
-                            />
-                          </g>
-                        ))}
-                      </g>
-                    )}
-
-                    {/* Crisp 3D Oak Shelves */}
-                    {Array.from({ length: Math.min(4, bayShelves) }).map((_, sIdx) => {
-                      const startOffset = bayRails > 0 ? upperH * 0.46 : 4;
-                      const span = Math.max(10, upperH - startOffset - 4);
-                      const sy =
-                        upperTopY +
-                        startOffset +
-                        ((sIdx + 1) * span) / (Math.min(4, bayShelves) + 1);
-                      return (
-                        <g key={sIdx}>
-                          <polygon
-                            points={`${bx0 + 1.5},${sy} ${bx0 + 5},${sy - 2.5} ${bx0 + bw - 1.5},${sy - 2.5} ${bx0 + bw - 1.5},${sy}`}
-                            fill="#e7d8c1"
-                          />
-                          <rect
-                            x={bx0 + 1.5}
-                            y={sy}
-                            width={Math.max(4, bw - 3)}
-                            height={2.6}
-                            fill="#b45309"
-                          />
-                        </g>
+                    {/* True-to-3D Proportional Shelves & Hanging Rails (1-to-1 match with actual module geometry) */}
+                    {(() => {
+                      const innerHMm = Math.max(
+                        100,
+                        hMm - (resolvedModule?.carcass?.plinthHeight ?? (isWallCab ? 0 : 80)) - 2 * (resolvedModule?.carcass?.panelThickness ?? 18)
                       );
-                    })}
+                      const extDrawerTopMm = bayExtDrawers.reduce((m, d) => Math.max(m, d.elevationY + d.height), 0);
+                      const mapElevToY = (elevMm: number) => {
+                        const frac = Math.max(0.04, Math.min(0.96, elevMm / innerHMm));
+                        return y0 + usableH - frac * usableH;
+                      };
+
+                      // Filter out the flush drawer-cover shelf line when external drawers already render that boundary
+                      const visibleShelves = (bayObj?.shelves || [])
+                        .filter((s) => !(dCount > 0 && s.elevationY <= extDrawerTopMm + 15))
+                        .slice(0, 5);
+                      const shelfYs = visibleShelves.map((s) =>
+                        Math.max(upperTopY + 5, Math.min(upperBottomY - 5, mapElevToY(s.elevationY)))
+                      );
+
+                      const railList = bayObj?.hangingRails || [];
+                      const liftFittings = (bayObj?.specialFittings || []).filter((f) => f.type === "wardrobe_lift");
+                      const allRailYs = [
+                        ...railList.map((r) => Math.max(upperTopY + 5, Math.min(upperBottomY - 12, mapElevToY(r.elevationY)))),
+                        ...liftFittings.map((f) => Math.max(upperTopY + 6, Math.min(upperBottomY - 14, mapElevToY(f.elevationY)))),
+                      ];
+
+                      return (
+                        <>
+                          {/* Crisp 3D Oak Shelves at actual proportional elevations */}
+                          {(bayObj ? shelfYs : Array.from({ length: Math.min(4, bayShelves) }).map((_, sIdx) => {
+                            const startOffset = bayRails > 0 ? upperH * 0.46 : 4;
+                            const span = Math.max(10, upperH - startOffset - 4);
+                            return upperTopY + startOffset + ((sIdx + 1) * span) / (Math.min(4, bayShelves) + 1);
+                          })).map((sy, sIdx) => (
+                            <g key={`sh_${sIdx}`}>
+                              <polygon
+                                points={`${bx0 + 1.5},${sy} ${bx0 + 5},${sy - 2.5} ${bx0 + bw - 1.5},${sy - 2.5} ${bx0 + bw - 1.5},${sy}`}
+                                fill="#e7d8c1"
+                              />
+                              <rect
+                                x={bx0 + 1.5}
+                                y={sy}
+                                width={Math.max(4, bw - 3)}
+                                height={2.6}
+                                fill="#b45309"
+                              />
+                            </g>
+                          ))}
+
+                          {/* Clothes Hanging Rails + Garment Hangers (clamped so garments never overlap shelves below) */}
+                          {(bayObj ? allRailYs : bayRails > 0 ? [upperTopY + 12] : []).map((ry, rIdx) => {
+                            const floorBelowY = Math.min(
+                              upperBottomY - 3,
+                              ...shelfYs.filter((sy) => sy > ry + 6).map((sy) => sy - 4)
+                            );
+                            const maxGarmentH = Math.max(6, Math.min(18, floorBelowY - (ry + 7)));
+                            return (
+                              <g key={`rl_${rIdx}`}>
+                                <line
+                                  x1={bx0 + 2}
+                                  y1={ry}
+                                  x2={bx0 + bw - 2}
+                                  y2={ry}
+                                  stroke="#64748b"
+                                  strokeWidth="2"
+                                />
+                                {[0.34, 0.64].map((rx, hIdx) => (
+                                  <g key={hIdx}>
+                                    <path
+                                      d={`M ${bx0 + bw * rx} ${ry} L ${bx0 + bw * rx - 5} ${ry + 6} L ${bx0 + bw * rx + 5} ${ry + 6} Z`}
+                                      fill="none"
+                                      stroke="#475569"
+                                      strokeWidth="1.2"
+                                    />
+                                    <rect
+                                      x={bx0 + bw * rx - 4.5}
+                                      y={ry + 6}
+                                      width={9}
+                                      height={maxGarmentH}
+                                      rx={1.5}
+                                      fill={hIdx === 0 ? "#cbd5e1" : "#d6d3d1"}
+                                      stroke="#64748b"
+                                      strokeWidth="0.9"
+                                    />
+                                  </g>
+                                ))}
+                              </g>
+                            );
+                          })}
+                        </>
+                      );
+                    })()}
                   </g>
                 ) : (
                   /* CLEAN CLOSED DOOR LEAF(S) IN THIS BAY */

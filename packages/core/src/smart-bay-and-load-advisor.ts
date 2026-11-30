@@ -70,7 +70,6 @@ function cloneBayTemplateWithFreshIds(
 
   return {
     ...templateBay,
-    index: targetBayIndex,
     customWidth: undefined,
     door: {
       ...templateBay.door,

@@ -1,3 +1,4 @@
+import { clearAllModulesSlopedCeiling } from "../../v3/engine/slopedCeilingAutoFit";
 import type { StoreApi } from "zustand";
 import { DesignProject, ArchitecturalElement, WallDefinition, convertUnderlayPolylinesToWalls, syncProjectCustomMaterials, type MaterialDefinition, applyTenantConstructionToModule, getTenantProfileByIdOrSlug, listRegisteredTenantProfiles, registerOrUpdateTenantProfile, type SaasRoleId, type TenantWorkspaceProfile, alignModuleShelvesToSystem32, resolveMultiHoleSpec } from "@birim/core";
 import { resetNestingWorkerState } from "../../workers/manufacturing-worker-client";
@@ -149,10 +150,18 @@ export function createMultiSelectSpaceAndTenantSlice(set: StoreSet, get: StoreGe
       showIn3D: true,
       showInElevation2D: true,
     };
+    const wasSloped = Boolean(prev.enabled && prev.ceilingType === "sloped_attic");
     updated.space.ceilingConfig = {
       ...prev,
       ...patch,
     };
+    const isSlopedNow = Boolean(
+      updated.space.ceilingConfig.enabled &&
+      updated.space.ceilingConfig.ceilingType === "sloped_attic"
+    );
+    if (wasSloped && !isSlopedNow) {
+      clearAllModulesSlopedCeiling(updated);
+    }
     const { validationIssues, bom, pricing, smartAdvice, lastChangeImpact } = recompute(updated);
     set({
       history: nextHistory(history, project, batchStartProject),
