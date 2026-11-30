@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../../../components/ui/NumericInput";
 
 import React, { useState } from "react";
 import type { HandleCategory } from "@birim/core";
@@ -373,7 +374,7 @@ export const CustomHardwareModal: React.FC<CustomHardwareModalProps> = ({
                   <div className="grid grid-cols-3 gap-2">
                     <label className="space-y-1 block">
                       <span className="font-bold text-slate-700">Toplam Boy (mm)</span>
-                      <input
+                      <NumericInput
                         type="number" inputMode="decimal"
                         min={24}
                         max={2200}
@@ -385,7 +386,7 @@ export const CustomHardwareModal: React.FC<CustomHardwareModalProps> = ({
                     </label>
                     <label className="space-y-1 block">
                       <span className="font-bold text-slate-700">Delik Aksı C-C (mm)</span>
-                      <input
+                      <NumericInput
                         type="number" inputMode="decimal"
                         disabled={hCategory === "knob" || hSingleScrew}
                         min={32}
@@ -402,7 +403,7 @@ export const CustomHardwareModal: React.FC<CustomHardwareModalProps> = ({
                     </label>
                     <label className="space-y-1 block">
                       <span className="font-bold text-slate-700">Birim Fiyat (€)</span>
-                      <input
+                      <NumericInput
                         type="number" inputMode="decimal"
                         min={0}
                         step={0.5}
@@ -604,7 +605,7 @@ export const CustomHardwareModal: React.FC<CustomHardwareModalProps> = ({
                 </label>
                 <label className="space-y-1 block">
                   <span className="font-bold text-slate-700">Taşıma Kapasitesi (kg)</span>
-                  <input
+                  <NumericInput
                     type="number" inputMode="decimal"
                     min={5}
                     max={120}
@@ -615,7 +616,7 @@ export const CustomHardwareModal: React.FC<CustomHardwareModalProps> = ({
                 </label>
                 <label className="space-y-1 block">
                   <span className="font-bold text-slate-700">Birim / Takım Fiyatı (€)</span>
-                  <input
+                  <NumericInput
                     type="number" inputMode="decimal"
                     min={0}
                     step={0.5}

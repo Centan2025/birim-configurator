@@ -165,6 +165,7 @@ function computeModuleStructuralSignatureInternal(mod: ModuleInstance, includePl
     : "";
   const cadPolySig = c.customCadPolygon?.length ? JSON.stringify(c.customCadPolygon) : "";
   const modCeilSig = c.ceilingConfig ? JSON.stringify(c.ceilingConfig) : "";
+  const structNotchSig = (c as unknown as { structuralNotches?: unknown[] }).structuralNotches?.length ? JSON.stringify((c as unknown as { structuralNotches?: unknown[] }).structuralNotches) : "";
 
   return (
     `${mod.id}|${mod.name}|${mod.category}|${mod.moduleFamilyId || ""}|${mod.templateId || ""}|` +
@@ -186,7 +187,7 @@ function computeModuleStructuralSignatureInternal(mod: ModuleInstance, includePl
     `${c.hasCountertopUpstand ? 1 : 0}:${c.hasUnderSinkAluminumTray ? 1 : 0}:${c.islandBackCladding ? 1 : 0}:${c.islandOverhangRearMm || 0}:` +
     `${c.internalDrawerHingeSolution || ""}:${c.internalDrawerBlindWidthMm || 0}:${c.internalDrawerBlindSetbackFromFrontMm || 0}:${c.internalDrawerBlindSymmetric ? 1 : 0}:${c.wallSuspensionType || ""}:${c.wallAnchored ? 1 : 0}:${c.floorAnchored ? 1 : 0}:${c.useDepthBasedConnectors ? 1 : 0}:` +
     `${c.ledLightingEnabled ? 1 : 0}:${c.ledColorTempK || 0}:${c.ledSensorType || ""}:${c.ledPlacementMode || ""}:${c.ledFrontSetbackMm ?? ""}:${c.ledChannelWidthMm ?? ""}:${c.ledChannelDepthMm ?? ""}|` +
-    `SLP:${slopeSig}|BN:${baseNotchSig}|CR:${crownSig}|CP:${cadPolySig}|MC:${modCeilSig}|ISL:${mod.islandCountertopConfig ? JSON.stringify(mod.islandCountertopConfig) : ""}|` +
+    `SLP:${slopeSig}|BN:${baseNotchSig}|CR:${crownSig}|CP:${cadPolySig}|MC:${modCeilSig}|SN:${structNotchSig}|ISL:${mod.islandCountertopConfig ? JSON.stringify(mod.islandCountertopConfig) : ""}|` +
     `TBL:${mod.attachedTableConfig ? JSON.stringify(mod.attachedTableConfig) : ""}|` +
     `OVR:${overridesSig}|GRN:${grainOverridesSig}|CUT:${cutoutsSig}|CELL:${cellSig}|BAYS:${baysSig}`
   );

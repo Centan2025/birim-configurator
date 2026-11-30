@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../../components/ui/NumericInput";
 import React from "react";
 import {
   classifyCabinetPlacementZone,
@@ -1073,7 +1074,7 @@ export const InspectorDoorsTab: React.FC<InspectorDoorsTabProps> = React.memo((p
                   <div className="grid grid-cols-2 gap-2">
                     <label className="space-y-1">
                       <span className="text-[10.5px] text-[#57534E]">Sol Kör Klapa (mm)</span>
-                      <input
+                      <NumericInput
                         type="number" inputMode="decimal"
                         min={0}
                         max={250}
@@ -1096,7 +1097,7 @@ export const InspectorDoorsTab: React.FC<InspectorDoorsTabProps> = React.memo((p
                     </label>
                     <label className="space-y-1">
                       <span className="text-[10.5px] text-[#57534E]">Sağ Kör Klapa (mm)</span>
-                      <input
+                      <NumericInput
                         type="number" inputMode="decimal"
                         min={0}
                         max={250}
@@ -1157,7 +1158,7 @@ export const InspectorDoorsTab: React.FC<InspectorDoorsTabProps> = React.memo((p
                   <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#F0ECE3]">
                     <label className="space-y-1">
                       <span className="text-[10.5px] text-[#57534E]">Sol Duvar Tıraş Payı (mm)</span>
-                      <input
+                      <NumericInput
                         type="number" inputMode="decimal"
                         min={0}
                         max={80}
@@ -1173,7 +1174,7 @@ export const InspectorDoorsTab: React.FC<InspectorDoorsTabProps> = React.memo((p
                     </label>
                     <label className="space-y-1">
                       <span className="text-[10.5px] text-[#57534E]">Sağ Duvar Tıraş Payı (mm)</span>
-                      <input
+                      <NumericInput
                         type="number" inputMode="decimal"
                         min={0}
                         max={80}

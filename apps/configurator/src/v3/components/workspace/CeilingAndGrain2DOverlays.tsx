@@ -20,6 +20,7 @@ import {
   sampleCeilingClearHeightAtX,
 } from "@birim/core";
 import { V3PremiumDropdown } from "../../design-system";
+import { NumericInput } from "../../../components/ui/NumericInput";
 
 /**
  * 2D Ön Görünüş (Elevation) sahnesinde mimari tavan kesitini, 6 tavan tipini,
@@ -540,7 +541,7 @@ const BufferedNumericInput: React.FC<{
   };
 
   return (
-    <input
+    <NumericInput
       type="number" inputMode="decimal"
       min={min}
       max={max}

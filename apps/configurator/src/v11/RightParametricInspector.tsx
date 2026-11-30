@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../components/ui/NumericInput";
 
 import { createPortal } from "react-dom";
 import React, { useState, useMemo, useRef, useEffect } from "react";
@@ -1729,7 +1730,7 @@ export const RightParametricInspector: React.FC<RightParametricInspectorProps> =
                                     </button>
                                   )}
                                   {!isSimple && onSetSubDividerPlacement && (
-                                    <input
+                                    <NumericInput
                                       type="number" inputMode="decimal"
                                       step={unitMode === "cm" ? 1 : 10}
                                       value={unitMode === "cm" ? Number((sd.offsetX / 10).toFixed(1)) : Math.round(sd.offsetX)}

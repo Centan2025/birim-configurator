@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../../../components/ui/NumericInput";
 
 import React from "react";
 import { ShieldCheck } from "lucide-react";
@@ -426,7 +427,7 @@ export const RulesStandardsModal: React.FC<RulesStandardsModalProps> = ({
                 </div>
                 <label className="space-y-1 block">
                   <span className="font-bold text-[11px] text-stone-700">Sınır Değer (mm)</span>
-                  <input
+                  <NumericInput
                     type="number" inputMode="decimal"
                     data-testid="custom-std-threshold-input"
                     min={10}

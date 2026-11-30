@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../../components/ui/NumericInput";
 import React from "react";
 import { X, Plus, Minus, Scissors } from "lucide-react";
 import {
@@ -85,7 +86,7 @@ const DimensionNumberInput: React.FC<DimensionNumberInputProps> = ({
   const valueStr = draftText !== null ? draftText : String(displayNum);
 
   return (
-    <input
+    <NumericInput
       type="number"
       inputMode="decimal"
       value={valueStr}
@@ -122,7 +123,7 @@ const DimensionNumberInput: React.FC<DimensionNumberInputProps> = ({
   );
 };
 
-export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = (props) => {
+export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = React.memo((props) => {
   const [autoBayPartition, setAutoBayPartition] = React.useState<boolean>(false);
   const loadSummary = React.useMemo(
     () => computeModuleLoadCapacitySummary(props.activeModule),
@@ -490,6 +491,10 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = (pr
                         </div>
                         <input
                           type="range"
+                        onPointerDown={() => useConfiguratorStore.getState().beginHistoryTransaction()}
+                        onPointerUp={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onPointerCancel={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onBlur={() => useConfiguratorStore.getState().commitHistoryTransaction()}
                           min={65}
                           max={Math.max(75, Math.floor(dMm / 2) - 20)}
                           step={5}
@@ -731,7 +736,7 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = (pr
                           <div className="grid grid-cols-2 gap-2">
                             <label className="space-y-1">
                               <span className="text-[11px] text-[#57534E]">Ön Mesafe (mm)</span>
-                              <input
+                              <NumericInput
                                 type="number" inputMode="decimal"
                                 min={28}
                                 max={120}
@@ -753,7 +758,7 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = (pr
                             </label>
                             <label className="space-y-1">
                               <span className="text-[11px] text-[#57534E]">Kenar Payı (mm)</span>
-                              <input
+                              <NumericInput
                                 type="number" inputMode="decimal"
                                 min={48}
                                 max={192}
@@ -912,7 +917,7 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = (pr
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] text-[#57534E]">CNC Ön Freze (mm)</span>
-                        <input
+                        <NumericInput
                           type="number" inputMode="decimal"
                           min={0}
                           max={5}
@@ -954,7 +959,7 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = (pr
                         </div>
                         <label className="space-y-1">
                           <span className="text-[11px] text-[#57534E]">Baza Geri Çekme (mm)</span>
-                          <input
+                          <NumericInput
                             type="number" inputMode="decimal"
                             min={0}
                             max={120}
@@ -1070,6 +1075,10 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = (pr
                                 </span>
                                 <input
                                   type="range"
+                        onPointerDown={() => useConfiguratorStore.getState().beginHistoryTransaction()}
+                        onPointerUp={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onPointerCancel={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onBlur={() => useConfiguratorStore.getState().commitHistoryTransaction()}
                                   min={25}
                                   max={200}
                                   step={5}
@@ -1094,6 +1103,10 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = (pr
                                 </span>
                                 <input
                                   type="range"
+                        onPointerDown={() => useConfiguratorStore.getState().beginHistoryTransaction()}
+                        onPointerUp={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onPointerCancel={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onBlur={() => useConfiguratorStore.getState().commitHistoryTransaction()}
                                   min={0}
                                   max={120}
                                   step={5}
@@ -1237,7 +1250,7 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = (pr
                           <div className="grid grid-cols-2 gap-2">
                             <label className="space-y-0.5 block">
                               <span className="text-[10px] text-[#57534E] font-semibold">Yükseklik (mm)</span>
-                              <input
+                              <NumericInput
                                 type="number"
                                 inputMode="decimal"
                                 min={20}
@@ -1258,7 +1271,7 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = (pr
                             </label>
                             <label className="space-y-0.5 block">
                               <span className="text-[10px] text-[#57534E] font-semibold">Derinlik (mm)</span>
-                              <input
+                              <NumericInput
                                 type="number"
                                 inputMode="decimal"
                                 min={8}
@@ -1619,7 +1632,7 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = (pr
                         <div className="grid grid-cols-2 gap-2">
                           <label className="text-[10px] text-[#57534E] space-y-1">
                             <span>Düşük Kenar ({unitMode})</span>
-                            <input
+                            <NumericInput
                               type="number" inputMode="decimal"
                               min={unitMode === "cm" ? 45 : 450}
                               max={unitMode === "cm" ? Math.round((activeModule.dimensions.height - 120) / 10) : activeModule.dimensions.height - 120}
@@ -1633,7 +1646,7 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = (pr
                           </label>
                           <label className="text-[10px] text-[#57534E] space-y-1">
                             <span>Eğim Mesafesi ({unitMode})</span>
-                            <input
+                            <NumericInput
                               type="number" inputMode="decimal"
                               min={unitMode === "cm" ? 15 : 150}
                               max={unitMode === "cm" ? Math.round((slopeSpec.side === "rear" ? activeModule.dimensions.depth : activeModule.dimensions.width) / 10) : (slopeSpec.side === "rear" ? activeModule.dimensions.depth : activeModule.dimensions.width)}
@@ -1664,4 +1677,6 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = (pr
           )}
     </>
   );
-};
+});
+InspectorDimensionsTab.displayName = "InspectorDimensionsTab";
+

@@ -958,13 +958,33 @@ function validateProjectUncached(project: DesignProject): ValidationIssue[] {
         obs.type === "radiator"
       ) {
         if (obbSolidHit && yHit) {
-          issues.push({
-            severity: "error",
-            code: "ERR_COLUMN_COLLISION",
-            message: `Taşıyıcı eleman çakışması: "${mod.name}" ile "${obs.name}" çakışıyor (Kolon/kiriş kertmesi uygulanabilir).`,
-            targetId: mod.id,
-            blockingProduction: true,
-          });
+          const isNotchedForObs =
+            Boolean(
+              (mod.carcass as unknown as { structuralNotches?: { obstacleId: string }[] })
+                .structuralNotches?.some((n) => n.obstacleId === obs.id)
+            ) ||
+            Boolean(
+              (mod.utilityCutouts || []).some(
+                (co) => co.id === `auto_notch_${mod.id}_${obs.id}`
+              )
+            );
+          if (isNotchedForObs) {
+            issues.push({
+              severity: "info",
+              code: "INFO_STRUCTURAL_NOTCH_APPLIED",
+              message: `Otomatik CNC kertmesi uygulandı: "${mod.name}" parçaları "${obs.name}" etrafına uyarlandı.`,
+              targetId: mod.id,
+              blockingProduction: false,
+            });
+          } else {
+            issues.push({
+              severity: "error",
+              code: "ERR_COLUMN_COLLISION",
+              message: `Taşıyıcı eleman çakışması: "${mod.name}" ile "${obs.name}" çakışıyor (Kolon/kiriş kertmesi uygulanabilir).`,
+              targetId: mod.id,
+              blockingProduction: true,
+            });
+          }
         } else if (
           modSweep &&
           yHit &&

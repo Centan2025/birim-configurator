@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../../../components/ui/NumericInput";
 
 import React, { useMemo, useState } from "react";
 import { computeSiteSurveyRecommendation, type SiteSurveyMeasurements } from "../../../v11/engines/siteSurveyEngine";
@@ -184,7 +185,7 @@ export const MepCoordinationModal: React.FC<MepCoordinationModalProps> = ({
                     ).map((f) => (
                       <label key={f.k} className="space-y-1">
                         <span className="text-[10.5px] text-stone-500 block">{f.lbl}</span>
-                        <input
+                        <NumericInput
                           type="number"
                           value={surveyInput[f.k]}
                           onChange={(e) =>

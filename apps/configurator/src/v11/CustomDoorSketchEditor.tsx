@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../components/ui/NumericInput";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -889,7 +890,7 @@ export const CustomDoorSketchEditor: React.FC<CustomDoorSketchEditorProps> = ({
                 {selectedPt && selectedIdx !== null && (
                   <div className="flex items-center gap-1.5 bg-[#F5F2EA] px-2.5 py-1 rounded-xl text-[11px]">
                     <span className="font-bold text-[#141413]">N{selectedIdx + 1}:</span>
-                    <input
+                    <NumericInput
                       type="number" inputMode="decimal"
                       step={0.5}
                       min={0}
@@ -905,7 +906,7 @@ export const CustomDoorSketchEditor: React.FC<CustomDoorSketchEditorProps> = ({
                       className="w-14 h-7 px-1.5 rounded-lg bg-white border border-[#DED8CC] font-mono text-center font-semibold"
                     />
                     <span className="text-[#78716C]">×</span>
-                    <input
+                    <NumericInput
                       type="number" inputMode="decimal"
                       step={0.5}
                       min={2}
@@ -1013,7 +1014,7 @@ export const CustomDoorSketchEditor: React.FC<CustomDoorSketchEditorProps> = ({
                 </label>
                 <label className="space-y-1">
                   <span className="text-[11px] text-[#57534E]">Pah (mm)</span>
-                  <input
+                  <NumericInput
                     type="number" inputMode="decimal"
                     min={1}
                     max={15}
@@ -1025,7 +1026,7 @@ export const CustomDoorSketchEditor: React.FC<CustomDoorSketchEditorProps> = ({
                 </label>
                 <label className="space-y-1">
                   <span className="text-[11px] text-[#57534E]">Radyüs (R)</span>
-                  <input
+                  <NumericInput
                     type="number" inputMode="decimal"
                     min={1}
                     max={12}

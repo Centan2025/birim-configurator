@@ -39,7 +39,7 @@ export interface LeftCatalogDrawerTabProps {
   wardrobeSubFilter: WardrobeSubFilterId;
 }
 
-export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = (props) => {
+export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.memo((props) => {
   const {
     activeGroup,
     classifyKitchenSub,
@@ -741,4 +741,6 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = (props)
             )}
     </>
   );
-};
+});
+LeftCatalogDrawerTab.displayName = "LeftCatalogDrawerTab";
+

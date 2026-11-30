@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../../components/ui/NumericInput";
 import React from "react";
 import { X, UtensilsCrossed } from "lucide-react";
 import {
@@ -115,15 +116,32 @@ export const LeftRoomAndSpaceDrawerTab: React.FC<LeftRoomAndSpaceDrawerTabProps>
                       </div>
 
                       <div className="space-y-1.5">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="text-[#57534E]">Duvar Genişliği ({selectedWallLabel})</span>
-                          <span data-testid="v11-space-wall-length-value" className="font-mono font-bold">
-                            {fmtLen(selectedWallLenMm)}
-                          </span>
+                          <div className="flex items-center gap-1">
+                            <NumericInput
+                              data-testid="v11-space-wall-length-input"
+                              type="number"
+                              inputMode="decimal"
+                              min={600}
+                              max={12000}
+                              step={50}
+                              value={Math.round(selectedWallLenMm)}
+                              onChange={(e) => handleSelectedWallLengthChange(Number(e.target.value))}
+                              className="w-[74px] h-6 px-1.5 rounded-md bg-white border border-[#DED8CC] font-mono font-bold text-[11px] text-right text-[#141413]"
+                            />
+                            <span data-testid="v11-space-wall-length-value" className="text-[10px] font-mono text-[#78716C]">
+                              mm
+                            </span>
+                          </div>
                         </div>
                         <input
                           data-testid="v11-space-wall-length-slider"
                           type="range"
+                        onPointerDown={() => useConfiguratorStore.getState().beginHistoryTransaction()}
+                        onPointerUp={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onPointerCancel={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onBlur={() => useConfiguratorStore.getState().commitHistoryTransaction()}
                           min={600}
                           max={sliderMaxMm}
                           step={50}
@@ -134,14 +152,31 @@ export const LeftRoomAndSpaceDrawerTab: React.FC<LeftRoomAndSpaceDrawerTabProps>
                       </div>
 
                       <div className="space-y-1.5">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="text-[#57534E]">Tavan Yüksekliği</span>
-                          <span className="font-mono font-bold">
-                            {fmtLen(ceilingHeightMm)}
-                          </span>
+                          <div className="flex items-center gap-1">
+                            <NumericInput
+                              data-testid="v11-space-ceiling-height-input"
+                              type="number"
+                              inputMode="decimal"
+                              min={1800}
+                              max={4500}
+                              step={20}
+                              value={Math.round(ceilingHeightMm)}
+                              onChange={(e) =>
+                                onSetRoomDimensions(wallWidthMm, Math.max(1800, Math.min(4500, Math.round(Number(e.target.value) || ceilingHeightMm))))
+                              }
+                              className="w-[74px] h-6 px-1.5 rounded-md bg-white border border-[#DED8CC] font-mono font-bold text-[11px] text-right text-[#141413]"
+                            />
+                            <span className="text-[10px] font-mono text-[#78716C]">mm</span>
+                          </div>
                         </div>
                         <input
                           type="range"
+                        onPointerDown={() => useConfiguratorStore.getState().beginHistoryTransaction()}
+                        onPointerUp={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onPointerCancel={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onBlur={() => useConfiguratorStore.getState().commitHistoryTransaction()}
                           min={2100}
                           max={3400}
                           step={20}
@@ -386,6 +421,10 @@ export const LeftRoomAndSpaceDrawerTab: React.FC<LeftRoomAndSpaceDrawerTabProps>
                                 </div>
                                 <input
                                   type="range"
+                        onPointerDown={() => useConfiguratorStore.getState().beginHistoryTransaction()}
+                        onPointerUp={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onPointerCancel={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onBlur={() => useConfiguratorStore.getState().commitHistoryTransaction()}
                                   min={800}
                                   max={Math.max(1200, ceilingHeightMm - 200)}
                                   step={50}
@@ -410,6 +449,10 @@ export const LeftRoomAndSpaceDrawerTab: React.FC<LeftRoomAndSpaceDrawerTabProps>
                                 </div>
                                 <input
                                   type="range"
+                        onPointerDown={() => useConfiguratorStore.getState().beginHistoryTransaction()}
+                        onPointerUp={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onPointerCancel={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onBlur={() => useConfiguratorStore.getState().commitHistoryTransaction()}
                                   min={10}
                                   max={55}
                                   step={1}
@@ -473,6 +516,10 @@ export const LeftRoomAndSpaceDrawerTab: React.FC<LeftRoomAndSpaceDrawerTabProps>
                               </div>
                               <input
                                 type="range"
+                        onPointerDown={() => useConfiguratorStore.getState().beginHistoryTransaction()}
+                        onPointerUp={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onPointerCancel={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onBlur={() => useConfiguratorStore.getState().commitHistoryTransaction()}
                                 min={40}
                                 max={500}
                                 step={10}
@@ -592,6 +639,10 @@ export const LeftRoomAndSpaceDrawerTab: React.FC<LeftRoomAndSpaceDrawerTabProps>
                             </div>
                             <input
                               type="range"
+                        onPointerDown={() => useConfiguratorStore.getState().beginHistoryTransaction()}
+                        onPointerUp={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onPointerCancel={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onBlur={() => useConfiguratorStore.getState().commitHistoryTransaction()}
                               min={60}
                               max={200}
                               step={5}
@@ -608,6 +659,10 @@ export const LeftRoomAndSpaceDrawerTab: React.FC<LeftRoomAndSpaceDrawerTabProps>
                             </div>
                             <input
                               type="range"
+                        onPointerDown={() => useConfiguratorStore.getState().beginHistoryTransaction()}
+                        onPointerUp={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onPointerCancel={() => useConfiguratorStore.getState().commitHistoryTransaction()}
+                        onBlur={() => useConfiguratorStore.getState().commitHistoryTransaction()}
                               min={10}
                               max={30}
                               step={2}
@@ -870,6 +925,36 @@ export const LeftRoomAndSpaceDrawerTab: React.FC<LeftRoomAndSpaceDrawerTabProps>
                               {obs.name || obs.type} ({fmtLen(obs.dimensions.width, false)}×{fmtLen(obs.dimensions.height)})
                             </span>
                             <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                data-testid={`v11-obs-rotate-${obs.id}`}
+                                title="Mimari elemanı merkezinden 90° döndür"
+                                onClick={() => {
+                                  const curRot = (((obs.rotationY || 0) % 360) + 360) % 360;
+                                  const nextRot = (curRot + 90) % 360;
+                                  const curIs90 = curRot === 90 || curRot === 270;
+                                  const nextIs90 = nextRot === 90 || nextRot === 270;
+                                  const w = obs.dimensions.width || 250;
+                                  const d = obs.dimensions.depth || w;
+                                  const curEffW = curIs90 ? d : w;
+                                  const curEffD = curIs90 ? w : d;
+                                  const nextEffW = nextIs90 ? d : w;
+                                  const nextEffD = nextIs90 ? w : d;
+                                  const centerX = obs.position.x + curEffW / 2;
+                                  const centerZ = obs.position.z + curEffD / 2;
+                                  updateSpaceObstacleStore(obs.id, {
+                                    rotationY: nextRot,
+                                    position: {
+                                      ...obs.position,
+                                      x: Math.max(0, Math.round(centerX - nextEffW / 2)),
+                                      z: Math.max(0, Math.round(centerZ - nextEffD / 2)),
+                                    },
+                                  });
+                                }}
+                                className="px-1.5 py-0.5 rounded-md bg-white border border-[#DED8CC] hover:bg-[#EFECE4] text-[10px] font-bold text-[#141413] cursor-pointer"
+                              >
+                                ↻ {(((obs.rotationY || 0) % 360) + 360) % 360}°
+                              </button>
                               {(obs.type === "door" || obs.type === "window") && (
                                 <button
                                   type="button"
@@ -911,7 +996,7 @@ export const LeftRoomAndSpaceDrawerTab: React.FC<LeftRoomAndSpaceDrawerTabProps>
                           <div className="grid grid-cols-2 gap-1.5 text-[10px]">
                             <label className="space-y-0.5">
                               <span className="text-[#78716C] block">En (mm)</span>
-                              <input
+                              <NumericInput
                                 type="number" inputMode="decimal"
                                 min={40}
                                 max={6000}
@@ -928,7 +1013,7 @@ export const LeftRoomAndSpaceDrawerTab: React.FC<LeftRoomAndSpaceDrawerTabProps>
                             </label>
                             <label className="space-y-0.5">
                               <span className="text-[#78716C] block">Boy (mm)</span>
-                              <input
+                              <NumericInput
                                 type="number" inputMode="decimal"
                                 min={40}
                                 max={4000}
@@ -945,7 +1030,7 @@ export const LeftRoomAndSpaceDrawerTab: React.FC<LeftRoomAndSpaceDrawerTabProps>
                             </label>
                             <label className="space-y-0.5">
                               <span className="text-[#78716C] block" title="Zeminden yükseklik (Kot)">Yerden (mm)</span>
-                              <input
+                              <NumericInput
                                 type="number" inputMode="decimal"
                                 min={0}
                                 max={4000}
@@ -972,7 +1057,7 @@ export const LeftRoomAndSpaceDrawerTab: React.FC<LeftRoomAndSpaceDrawerTabProps>
                                   >
                                     Konum (mm)
                                   </span>
-                                  <input
+                                  <NumericInput
                                     type="number" inputMode="decimal"
                                     min={-2000}
                                     max={12000}

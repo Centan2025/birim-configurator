@@ -545,8 +545,11 @@ export function build3DArchitecturalCeilingGroup(
     const coneOpacity = isNight ? 0.24 : isWarm ? 0.16 : 0.085;
     const haloOpacity = isNight ? 0.85 : isWarm ? 0.62 : 0.36;
     const poolOpacity = isNight ? 0.24 : isWarm ? 0.16 : 0.08;
-    const coneH = Math.max(600, Math.min(1850, spotY - 220));
-    const coneGeo = coneTex ? new THREE.ConeGeometry(220, coneH, 16, 1, true) : null;
+    const isOverCabinetZone = zCenter < 750;
+    const coneH = isOverCabinetZone
+      ? Math.max(0, Math.min(320, spotY - 2220))
+      : Math.max(600, Math.min(1850, spotY - 220));
+    const coneGeo = coneTex && coneH >= 40 ? new THREE.ConeGeometry(isOverCabinetZone ? 130 : 220, coneH, 16, 1, true) : null;
     const coneMat = coneTex
       ? new THREE.MeshBasicMaterial({
           map: coneTex,
@@ -607,7 +610,7 @@ export function build3DArchitecturalCeilingGroup(
         cone.raycast = () => {};
         group.add(cone);
       }
-      if (floorPoolGeo && floorPoolMat) {
+      if (!isOverCabinetZone && floorPoolGeo && floorPoolMat) {
         const pool = new THREE.Mesh(floorPoolGeo, floorPoolMat);
         pool.rotation.x = -Math.PI / 2;
         pool.position.set(sx, 3.2, zCenter);
@@ -894,7 +897,7 @@ export function build3DArchitecturalCeilingGroup(
       }
     }
 
-    addRecessedSpots(ceilH - drop, Math.max(bandD * 0.52, 1020), Math.max(2, Math.round(spanW / 1000)));
+    addRecessedSpots(ceilH - drop, Math.round(bandD * 0.55), Math.max(2, Math.round(spanW / 1000)));
   } else if (cfg.ceilingType === "gypsum_soffit_bulkhead") {
     const drop = Math.max(60, cfg.dropHeightMm);
     const soffitD = Math.max(300, cfg.soffitDepthMm);

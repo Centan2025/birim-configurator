@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../../../components/ui/NumericInput";
 
 
 import React from "react";
@@ -810,7 +811,7 @@ export const CadElevationAndSection2DView: React.FC<CadElevationAndSection2DView
             <span className="font-bold text-white truncate max-w-[160px]">{activeModule.name}</span>
             <label className="inline-flex items-center gap-1.5">
               <span className="text-slate-400 font-medium">Sol Mesafe:</span>
-              <input
+              <NumericInput
                 type="number" inputMode="decimal"
                 step={elevDisplayUnit === "cm" ? 1 : 10}
                 value={toDisplayUnitNumber(activeModule.position.x, elevDisplayUnit)}
@@ -826,7 +827,7 @@ export const CadElevationAndSection2DView: React.FC<CadElevationAndSection2DView
             </label>
             <label className="inline-flex items-center gap-1.5">
               <span className="text-slate-400 font-medium">Genişlik:</span>
-              <input
+              <NumericInput
                 type="number" inputMode="decimal"
                 step={elevDisplayUnit === "cm" ? 1 : 10}
                 min={elevDisplayUnit === "cm" ? 15 : 150}

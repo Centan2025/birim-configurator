@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../../../components/ui/NumericInput";
 
 import React from "react";
 import { ArchitecturalElement } from "@birim/core";
@@ -400,7 +401,7 @@ export const CadPlan2DChromeOverlays: React.FC<CadPlan2DChromeOverlaysProps> = (
               className="absolute top-14 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 bg-white/95 backdrop-blur-xl px-3.5 py-2 rounded-2xl border-2 border-[#2563EB] shadow-xl text-xs"
             >
               <span className="font-bold text-[#111827]">Duvar Ölçüsü ({elevDisplayUnit}):</span>
-              <input
+              <NumericInput
                 type="number" inputMode="decimal"
                 data-testid="plan-inline-wall-dim-input"
                 min={elevDisplayUnit === "cm" ? 50 : 500}
@@ -565,7 +566,7 @@ export const CadPlan2DChromeOverlays: React.FC<CadPlan2DChromeOverlaysProps> = (
 
                     <label className="inline-flex items-center gap-1 bg-slate-50 px-2 py-1 rounded-xl border border-slate-200/90 text-[11px] shrink-0 whitespace-nowrap">
                       <span className="font-bold text-slate-500">↔</span>
-                      <input
+                      <NumericInput
                         type="number" inputMode="decimal"
                         step={50}
                         min={200}
@@ -581,7 +582,7 @@ export const CadPlan2DChromeOverlays: React.FC<CadPlan2DChromeOverlaysProps> = (
 
                     <label className="inline-flex items-center gap-1 bg-slate-50 px-2 py-1 rounded-xl border border-slate-200/90 text-[11px] shrink-0 whitespace-nowrap">
                       <span className="font-bold text-slate-500">🔄</span>
-                      <input
+                      <NumericInput
                         type="number" inputMode="decimal"
                         step={45}
                         value={selectedWallObj.rotationY}
@@ -610,7 +611,7 @@ export const CadPlan2DChromeOverlays: React.FC<CadPlan2DChromeOverlaysProps> = (
                     {showWallCoordsInPill && (
                       <div className="inline-flex items-center gap-1 bg-slate-50 px-2 py-1 rounded-xl border border-slate-200/90 text-[11px] shrink-0 whitespace-nowrap">
                         <span className="font-semibold text-slate-600">Yatay:</span>
-                        <input
+                        <NumericInput
                           type="number" inputMode="decimal"
                           step={50}
                           value={selectedWallObj.position.x}
@@ -622,7 +623,7 @@ export const CadPlan2DChromeOverlays: React.FC<CadPlan2DChromeOverlaysProps> = (
                           className="w-13 px-1 py-0.5 rounded border border-slate-300 bg-white font-mono font-bold"
                         />
                         <span className="font-semibold text-slate-600">Derinlik:</span>
-                        <input
+                        <NumericInput
                           type="number" inputMode="decimal"
                           step={50}
                           value={selectedWallObj.position.z}
@@ -781,7 +782,7 @@ export const CadPlan2DChromeOverlays: React.FC<CadPlan2DChromeOverlaysProps> = (
                     <div className="inline-flex items-center gap-1 bg-slate-50 px-2 py-1 rounded-xl border border-slate-200/90 text-[11px] shrink-0 whitespace-nowrap">
                       <label className="inline-flex items-center gap-0.5" title="Genişlik (W mm)">
                         <span className="font-bold text-slate-500">En:</span>
-                        <input
+                        <NumericInput
                           type="number" inputMode="decimal"
                           step={50}
                           value={selectedObstacleObj.dimensions.width}
@@ -798,7 +799,7 @@ export const CadPlan2DChromeOverlays: React.FC<CadPlan2DChromeOverlaysProps> = (
                       </label>
                       <label className="inline-flex items-center gap-0.5" title="Yükseklik (H mm)">
                         <span className="font-bold text-slate-500">Boy:</span>
-                        <input
+                        <NumericInput
                           type="number" inputMode="decimal"
                           step={50}
                           value={selectedObstacleObj.dimensions.height}
@@ -815,7 +816,7 @@ export const CadPlan2DChromeOverlays: React.FC<CadPlan2DChromeOverlaysProps> = (
                       </label>
                       <label className="inline-flex items-center gap-0.5" title="Yerden Kot (Y mm)">
                         <span className="font-bold text-slate-500">Kot:</span>
-                        <input
+                        <NumericInput
                           type="number" inputMode="decimal"
                           step={50}
                           value={selectedObstacleObj.position.y}
@@ -968,7 +969,7 @@ export const CadPlan2DChromeOverlays: React.FC<CadPlan2DChromeOverlaysProps> = (
               >
                 <label className="inline-flex items-center gap-1 bg-slate-50 px-2.5 py-1 rounded-xl border border-slate-200">
                   <span className="font-bold text-slate-600">↔ Duvar Boyu:</span>
-                  <input
+                  <NumericInput
                     data-testid="plan-wall-length-input"
                     type="number" inputMode="decimal"
                     min={800}
@@ -986,7 +987,7 @@ export const CadPlan2DChromeOverlays: React.FC<CadPlan2DChromeOverlaysProps> = (
                 </label>
                 <label className="inline-flex items-center gap-1 bg-slate-50 px-2.5 py-1 rounded-xl border border-slate-200">
                   <span className="font-bold text-slate-600">↕ Tavan:</span>
-                  <input
+                  <NumericInput
                     data-testid="plan-ceiling-height-input"
                     type="number" inputMode="decimal"
                     min={1800}
@@ -1196,7 +1197,7 @@ export const CadPlan2DChromeOverlays: React.FC<CadPlan2DChromeOverlaysProps> = (
                   ]}
                 />
 
-                <input
+                <NumericInput
                   data-testid="plan-obstacle-x-input"
                   type="number" inputMode="decimal"
                   step={50}
@@ -1205,7 +1206,7 @@ export const CadPlan2DChromeOverlays: React.FC<CadPlan2DChromeOverlaysProps> = (
                   className="w-14 px-1.5 py-1 rounded-xl border border-slate-300 bg-white font-mono font-bold text-[11px]"
                 />
                 {obstacleTargetWallId === "custom_xz" && (
-                  <input
+                  <NumericInput
                     data-testid="plan-obstacle-z-input"
                     type="number" inputMode="decimal"
                     step={50}
@@ -1217,7 +1218,7 @@ export const CadPlan2DChromeOverlays: React.FC<CadPlan2DChromeOverlaysProps> = (
 
                 <label className="inline-flex items-center gap-0.5 text-[10px] bg-slate-50 px-1.5 py-0.5 rounded-lg border border-slate-200">
                   <span className="font-bold text-slate-500">En:</span>
-                  <input
+                  <NumericInput
                     data-testid="plan-obstacle-width-input"
                     type="number" inputMode="decimal"
                     step={50}
@@ -1228,7 +1229,7 @@ export const CadPlan2DChromeOverlays: React.FC<CadPlan2DChromeOverlaysProps> = (
                 </label>
                 <label className="inline-flex items-center gap-0.5 text-[10px] bg-slate-50 px-1.5 py-0.5 rounded-lg border border-slate-200">
                   <span className="font-bold text-slate-500">Boy:</span>
-                  <input
+                  <NumericInput
                     data-testid="plan-obstacle-height-input"
                     type="number" inputMode="decimal"
                     step={50}
@@ -1239,7 +1240,7 @@ export const CadPlan2DChromeOverlays: React.FC<CadPlan2DChromeOverlaysProps> = (
                 </label>
                 <label className="inline-flex items-center gap-0.5 text-[10px] bg-slate-50 px-1.5 py-0.5 rounded-lg border border-slate-200">
                   <span className="font-bold text-slate-500">Kot:</span>
-                  <input
+                  <NumericInput
                     data-testid="plan-obstacle-elevation-input"
                     type="number" inputMode="decimal"
                     step={50}
@@ -1338,19 +1339,19 @@ export const CadPlan2DChromeOverlays: React.FC<CadPlan2DChromeOverlaysProps> = (
                 <div data-testid="plan-selected-object-bar" className="hidden">
                   {selectedWallObj && (
                     <>
-                      <input data-testid="plan-selected-wall-x-input" type="number" inputMode="decimal" value={selectedWallObj.position.x} onChange={(e) => updateWallSegment(selectedWallObj.id, { position: { x: Number(e.target.value) || 0 } })} />
-                      <input data-testid="plan-selected-wall-z-input" type="number" inputMode="decimal" value={selectedWallObj.position.z} onChange={(e) => updateWallSegment(selectedWallObj.id, { position: { z: Number(e.target.value) || 0 } })} />
-                      <input data-testid="plan-selected-wall-length-input" type="number" inputMode="decimal" value={selectedWallObj.length} onChange={(e) => updateWallSegment(selectedWallObj.id, { length: Number(e.target.value) || 500 })} />
-                      <input data-testid="plan-selected-wall-angle-input" type="number" inputMode="decimal" value={selectedWallObj.rotationY} onChange={(e) => updateWallSegment(selectedWallObj.id, { rotationY: Number(e.target.value) || 0 })} />
+                      <NumericInput data-testid="plan-selected-wall-x-input" type="number" inputMode="decimal" value={selectedWallObj.position.x} onChange={(e) => updateWallSegment(selectedWallObj.id, { position: { x: Number(e.target.value) || 0 } })} />
+                      <NumericInput data-testid="plan-selected-wall-z-input" type="number" inputMode="decimal" value={selectedWallObj.position.z} onChange={(e) => updateWallSegment(selectedWallObj.id, { position: { z: Number(e.target.value) || 0 } })} />
+                      <NumericInput data-testid="plan-selected-wall-length-input" type="number" inputMode="decimal" value={selectedWallObj.length} onChange={(e) => updateWallSegment(selectedWallObj.id, { length: Number(e.target.value) || 500 })} />
+                      <NumericInput data-testid="plan-selected-wall-angle-input" type="number" inputMode="decimal" value={selectedWallObj.rotationY} onChange={(e) => updateWallSegment(selectedWallObj.id, { rotationY: Number(e.target.value) || 0 })} />
                     </>
                   )}
                   {selectedObstacleObj && (
                     <>
                       <button type="button" data-testid="plan-rotate-obstacle-btn" onClick={() => updateSpaceObstacle(selectedObstacleObj.id, { rotationY: ((selectedObstacleObj.rotationY || 0) + 90) % 360 })} />
                       <button type="button" data-testid="plan-flip-door-swing-btn" onClick={() => updateSpaceObstacle(selectedObstacleObj.id, { doorSwing: selectedObstacleObj.doorSwing === "right" ? "left" : "right" })} />
-                      <input data-testid="plan-selected-obs-width-input" type="number" inputMode="decimal" value={selectedObstacleObj.dimensions.width} onChange={(e) => updateSpaceObstacle(selectedObstacleObj.id, { dimensions: { ...selectedObstacleObj.dimensions, width: Math.max(100, Number(e.target.value) || 300) } })} />
-                      <input data-testid="plan-selected-obs-height-input" type="number" inputMode="decimal" value={selectedObstacleObj.dimensions.height} onChange={(e) => updateSpaceObstacle(selectedObstacleObj.id, { dimensions: { ...selectedObstacleObj.dimensions, height: Math.max(50, Number(e.target.value) || 200) } })} />
-                      <input data-testid="plan-selected-obs-elevation-input" type="number" inputMode="decimal" value={selectedObstacleObj.position.y} onChange={(e) => updateSpaceObstacle(selectedObstacleObj.id, { position: { ...selectedObstacleObj.position, y: Math.max(0, Number(e.target.value) || 0) } })} />
+                      <NumericInput data-testid="plan-selected-obs-width-input" type="number" inputMode="decimal" value={selectedObstacleObj.dimensions.width} onChange={(e) => updateSpaceObstacle(selectedObstacleObj.id, { dimensions: { ...selectedObstacleObj.dimensions, width: Math.max(100, Number(e.target.value) || 300) } })} />
+                      <NumericInput data-testid="plan-selected-obs-height-input" type="number" inputMode="decimal" value={selectedObstacleObj.dimensions.height} onChange={(e) => updateSpaceObstacle(selectedObstacleObj.id, { dimensions: { ...selectedObstacleObj.dimensions, height: Math.max(50, Number(e.target.value) || 200) } })} />
+                      <NumericInput data-testid="plan-selected-obs-elevation-input" type="number" inputMode="decimal" value={selectedObstacleObj.position.y} onChange={(e) => updateSpaceObstacle(selectedObstacleObj.id, { position: { ...selectedObstacleObj.position, y: Math.max(0, Number(e.target.value) || 0) } })} />
                     </>
                   )}
                   <button type="button" data-testid="plan-delete-selected-object-btn" onClick={handleDeleteSelectedObject} />

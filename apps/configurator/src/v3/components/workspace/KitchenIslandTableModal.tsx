@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../../../components/ui/NumericInput";
 
 import React, { useState } from "react";
 import type { DesignProject, MaterialDefinition } from "@birim/core";
@@ -307,7 +308,7 @@ export const KitchenIslandTableModal: React.FC<KitchenIslandTableModalProps> = (
                   <div className="grid grid-cols-3 gap-2">
                     <label className="space-y-1 block">
                       <span className="font-bold text-slate-700">Masa Boyu (mm)</span>
-                      <input
+                      <NumericInput
                         type="number" inputMode="decimal"
                         min={700}
                         max={2800}
@@ -319,7 +320,7 @@ export const KitchenIslandTableModal: React.FC<KitchenIslandTableModalProps> = (
                     </label>
                     <label className="space-y-1 block">
                       <span className="font-bold text-slate-700">Genişlik (mm)</span>
-                      <input
+                      <NumericInput
                         type="number" inputMode="decimal"
                         min={550}
                         max={1200}
@@ -422,7 +423,7 @@ export const KitchenIslandTableModal: React.FC<KitchenIslandTableModalProps> = (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <label className="space-y-1 block">
                   <span className="font-bold text-slate-700">Ada Genişliği (mm)</span>
-                  <input
+                  <NumericInput
                     type="number" inputMode="decimal"
                     min={900}
                     max={3200}
@@ -434,7 +435,7 @@ export const KitchenIslandTableModal: React.FC<KitchenIslandTableModalProps> = (
                 </label>
                 <label className="space-y-1 block">
                   <span className="font-bold text-slate-700">Ada Derinliği (mm)</span>
-                  <input
+                  <NumericInput
                     type="number" inputMode="decimal"
                     min={700}
                     max={1300}
@@ -446,7 +447,7 @@ export const KitchenIslandTableModal: React.FC<KitchenIslandTableModalProps> = (
                 </label>
                 <label className="space-y-1 block">
                   <span className="font-bold text-slate-700">Koridor Boşluğu (mm)</span>
-                  <input
+                  <NumericInput
                     type="number" inputMode="decimal"
                     min={850}
                     max={1800}
@@ -458,7 +459,7 @@ export const KitchenIslandTableModal: React.FC<KitchenIslandTableModalProps> = (
                 </label>
                 <label className="space-y-1 block">
                   <span className="font-bold text-slate-700">Bar Çıkıntısı (mm)</span>
-                  <input
+                  <NumericInput
                     type="number" inputMode="decimal"
                     min={0}
                     max={400}

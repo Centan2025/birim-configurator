@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../../../components/ui/NumericInput";
 
 import React from "react";
 import { calculateNetInnerHeight } from "@birim/core";
@@ -152,7 +153,7 @@ export const ElevationTopBar: React.FC<ElevationTopBarProps> = ({
             </button>
             <label className="flex items-center gap-0.5">
               <span>Genişlik:</span>
-              <input
+              <NumericInput
                 type="number" inputMode="decimal"
                 step={50}
                 value={selectedObstacle.dimensions.width}
@@ -169,7 +170,7 @@ export const ElevationTopBar: React.FC<ElevationTopBarProps> = ({
             </label>
             <label className="flex items-center gap-0.5">
               <span>Yükseklik:</span>
-              <input
+              <NumericInput
                 type="number" inputMode="decimal"
                 step={50}
                 value={selectedObstacle.dimensions.height}
@@ -186,7 +187,7 @@ export const ElevationTopBar: React.FC<ElevationTopBarProps> = ({
             </label>
             <label className="flex items-center gap-0.5">
               <span>Yerden Kot:</span>
-              <input
+              <NumericInput
                 type="number" inputMode="decimal"
                 step={50}
                 value={selectedObstacle.position.y}
@@ -203,7 +204,7 @@ export const ElevationTopBar: React.FC<ElevationTopBarProps> = ({
             </label>
             <label className="flex items-center gap-0.5">
               <span>Sol Duvara Mesafe:</span>
-              <input
+              <NumericInput
                 type="number" inputMode="decimal"
                 step={50}
                 value={selectedObstacle.position.x}
@@ -251,7 +252,7 @@ export const ElevationTopBar: React.FC<ElevationTopBarProps> = ({
         {hasSceneModules && (
           <div className="flex items-center gap-1 bg-black/35 px-2.5 py-0.5 rounded-full border border-white/[0.12] text-[11px] h-8">
             <span className="font-semibold text-slate-300">Kot:</span>
-            <input
+            <NumericInput
               type="number" inputMode="decimal"
               step={displayUnit === "cm" ? 5 : 50}
               value={toDisplayUnitNumber(activeModule.position.y, displayUnit)}
@@ -533,7 +534,7 @@ export const ElevationContextualPanel: React.FC<ElevationContextualPanelProps> =
             <label className="flex items-center justify-between gap-2">
               <span className="font-semibold text-stone-700">Kot (Y):</span>
               <div className="flex items-center gap-1">
-                <input
+                <NumericInput
                   type="number" inputMode="decimal"
                   step={unitStep}
                   value={toDisplayUnitNumber(context.elevationYMm, displayUnit)}
@@ -608,7 +609,7 @@ export const ElevationContextualPanel: React.FC<ElevationContextualPanelProps> =
             <label className="flex items-center justify-between gap-2">
               <span className="font-semibold text-stone-700">Kot (Y):</span>
               <div className="flex items-center gap-1">
-                <input
+                <NumericInput
                   type="number" inputMode="decimal"
                   step={unitStep}
                   value={toDisplayUnitNumber(context.elevationYMm, displayUnit)}
@@ -635,7 +636,7 @@ export const ElevationContextualPanel: React.FC<ElevationContextualPanelProps> =
           <label className="flex items-center justify-between gap-2">
             <span className="font-semibold text-stone-700">Askı Kotu (Y):</span>
             <div className="flex items-center gap-1">
-              <input
+              <NumericInput
                 type="number" inputMode="decimal"
                 step={unitStep}
                 value={toDisplayUnitNumber(context.elevationYMm, displayUnit)}
@@ -661,7 +662,7 @@ export const ElevationContextualPanel: React.FC<ElevationContextualPanelProps> =
           <label className="flex items-center justify-between gap-2">
             <span className="font-semibold text-stone-700">Donanım Yüksekliği:</span>
             <div className="flex items-center gap-1">
-              <input
+              <NumericInput
                 type="number" inputMode="decimal"
                 step={unitStep}
                 value={toDisplayUnitNumber(context.elevationYMm, displayUnit)}
@@ -729,7 +730,7 @@ export const ElevationContextualPanel: React.FC<ElevationContextualPanelProps> =
                 <label className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-stone-700">Bölme Solundan Mesafe:</span>
                   <div className="flex items-center gap-1">
-                    <input
+                    <NumericInput
                       type="number" inputMode="decimal"
                       step={unitStep}
                       value={toDisplayUnitNumber(sdObj.offsetX, displayUnit)}
@@ -859,7 +860,7 @@ export const ElevationBottomBar: React.FC<ElevationBottomBarProps> = ({
         <div className="flex items-center gap-2.5 shrink-0">
           <label className="inline-flex items-center gap-1" title="Modülün sol kenarının sol duvara olan uzaklığı">
             <span className="text-slate-400 font-medium">Sol Mesafe:</span>
-            <input
+            <NumericInput
               type="number" inputMode="decimal"
               step={displayUnit === "cm" ? 1 : 10}
               value={toDisplayUnitNumber(activeModule.position.x, displayUnit)}
@@ -875,7 +876,7 @@ export const ElevationBottomBar: React.FC<ElevationBottomBarProps> = ({
           </label>
           <label className="inline-flex items-center gap-1" title="Seçili modülün dıştan dışa toplam genişliği (konumu sabit kalır)">
             <span className="text-slate-400 font-medium">Genişlik:</span>
-            <input
+            <NumericInput
               type="number" inputMode="decimal"
               step={displayUnit === "cm" ? 1 : 10}
               min={displayUnit === "cm" ? 15 : 150}

@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../../components/ui/NumericInput";
 import React from "react";
 import { AnimatedPopoverPresence } from "../AnimatedWindowPresence";
 import { Sparkles, X, Copy, ArrowUpFromLine, ChevronRight } from "lucide-react";
@@ -146,7 +147,7 @@ export const LeftLauncherSubmenuPopover: React.FC<LeftLauncherSubmenuPopoverProp
                         <span className="text-[10px] text-slate-400 block truncate" title={`${wallLbl} Uzunluğu (mm)`}>
                           {wallLbl} (mm)
                         </span>
-                        <input
+                        <NumericInput
                           type="number" inputMode="decimal"
                           min={600}
                           max={12000}
@@ -176,7 +177,7 @@ export const LeftLauncherSubmenuPopover: React.FC<LeftLauncherSubmenuPopoverProp
                   })}
                   <label className="space-y-1">
                     <span className="text-[10px] text-slate-400 block">Tavan (mm)</span>
-                    <input
+                    <NumericInput
                       type="number" inputMode="decimal"
                       min={2000}
                       max={4500}

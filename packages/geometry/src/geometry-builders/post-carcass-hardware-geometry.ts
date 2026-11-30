@@ -6,6 +6,7 @@ import {
 import { ComponentGeometry } from "../types";
 import { generateHandleGeometry } from "../handle-geometry";
 import { applySlopedCeilingToComponents } from "./sloped-ceiling-clipper";
+import { applyStructuralObstacleNotchesToComponents } from "./structural-obstacle-notcher";
 import type { appendBaysAndDoorsGeometry } from "./bays-and-doors-geometry";
 
 export interface FinalizeGeometryParams {
@@ -496,6 +497,8 @@ export function finalizeHandlesIslandAndHardwareGeometry(
 
   // Apply parametric sloped-ceiling / attic / under-stairs cutting to carcass, doors, back, dividers & shelves
   applySlopedCeilingToComponents(finalComponents, module, T, bodyMaterialId);
+  // Apply true 3D + CNC structural column & ceiling beam notching to panels, shelves, backs, drawers & rails
+  applyStructuralObstacleNotchesToComponents(finalComponents, module, T, bodyMaterialId);
 
   // Systemic uniqueness invariant: guarantee every ComponentGeometry.id is 100% unique even if bays were cloned!
   const seenCompIds = new Map<string, number>();

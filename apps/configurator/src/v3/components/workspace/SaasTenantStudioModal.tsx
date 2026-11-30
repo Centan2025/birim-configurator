@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../../../components/ui/NumericInput";
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
@@ -385,7 +386,7 @@ export const SaasTenantStudioModal: React.FC<SaasTenantStudioModalProps> = ({
 
                 <label className="space-y-1">
                   <span className="font-semibold text-[#44403C]">Testere Ağız Payı / Kerf (mm)</span>
-                  <input
+                  <NumericInput
                     type="number" inputMode="decimal"
                     step="0.2"
                     min="2.0"
@@ -449,7 +450,7 @@ export const SaasTenantStudioModal: React.FC<SaasTenantStudioModalProps> = ({
 
                 <label className="space-y-1">
                   <span className="font-semibold text-[#44403C]">Hedef Marj (%)</span>
-                  <input
+                  <NumericInput
                     type="number" inputMode="decimal"
                     min="5"
                     max="120"
@@ -469,7 +470,7 @@ export const SaasTenantStudioModal: React.FC<SaasTenantStudioModalProps> = ({
 
                 <label className="space-y-1">
                   <span className="font-semibold text-[#44403C]">B2B Bayi İskontosu (%)</span>
-                  <input
+                  <NumericInput
                     type="number" inputMode="decimal"
                     min="0"
                     max="60"
@@ -489,7 +490,7 @@ export const SaasTenantStudioModal: React.FC<SaasTenantStudioModalProps> = ({
 
                 <label className="space-y-1">
                   <span className="font-semibold text-[#44403C]">EUR / TRY Kur Çarpanı</span>
-                  <input
+                  <NumericInput
                     type="number" inputMode="decimal"
                     step="0.1"
                     min="1"

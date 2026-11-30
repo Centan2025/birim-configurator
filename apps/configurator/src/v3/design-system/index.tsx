@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../../components/ui/NumericInput";
 
 import React from "react";
 import { Check, ChevronDown, AlertCircle, Info, Sparkles } from "lucide-react";
@@ -230,7 +231,7 @@ export const V3DimensionControl: React.FC<V3DimensionControlProps> = ({
           >
             −
           </button>
-          <input
+          <NumericInput
             type="number" inputMode="decimal"
             data-testid={`${testIdPrefix}-input`}
             min={min}

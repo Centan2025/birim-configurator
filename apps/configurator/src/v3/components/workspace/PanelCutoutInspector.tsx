@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../../../components/ui/NumericInput";
 
 import React, { useMemo } from "react";
 import {
@@ -266,7 +267,7 @@ export const PanelCutoutInspector: React.FC<PanelCutoutInspectorProps> = ({
 
                   <label className="block">
                     <span className="text-[9px] text-[#78716C] block">Merkez X (mm)</span>
-                    <input
+                    <NumericInput
                       type="number" inputMode="decimal"
                       value={co.centerXMm}
                       onChange={(e) => {
@@ -280,7 +281,7 @@ export const PanelCutoutInspector: React.FC<PanelCutoutInspectorProps> = ({
 
                   <label className="block">
                     <span className="text-[9px] text-[#78716C] block">Merkez Y (mm)</span>
-                    <input
+                    <NumericInput
                       type="number" inputMode="decimal"
                       value={co.centerYMm}
                       onChange={(e) => {

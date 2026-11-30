@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../../../components/ui/NumericInput";
 import React from "react";
 
 
@@ -484,7 +485,7 @@ export const Viewport3DCalloutOverlays: React.FC<Viewport3DCalloutOverlaysProps>
                       −{bInfo.step}
                     </button>
                     <div className="flex-1 flex items-center justify-between bg-[#F8FAFC] rounded-xl border border-[#94A3B8] px-3 py-1.5">
-                      <input
+                      <NumericInput
                         type="number" inputMode="decimal"
                         data-testid={`viewport-3d-dim-input-${editingBadge}`}
                         autoFocus

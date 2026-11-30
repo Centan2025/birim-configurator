@@ -1,4 +1,5 @@
 "use client";
+import { snapObstaclePositionToArchitecturalElements } from "../../engine/structuralObstacleAutoNotch";
 import { solveAngledWallSnapForModule, originToModulePosition } from "../../engine/angledWallSnapEngine";
 import { applyPostResizeModuleSync } from "../../engine/cabinetResizeAndStackEngine";
 import { useMemo, useCallback, useRef } from "react";
@@ -1263,19 +1264,32 @@ const emptyFallbackModule = useMemo(
       curProj.space.elements.length > 0
         ? curProj.space.elements
         : getEffectiveSpaceObstacles(curProj);
-    const updatedElements = currentElements.map((el) =>
-      el.id === obsId
-        ? {
-            ...el,
-            position: {
-              ...el.position,
-              x: Math.max(0, Math.round(newX)),
-              y: typeof newY === "number" ? Math.max(0, Math.round(newY)) : el.position.y,
-              z: typeof newZ === "number" ? Math.max(0, Math.round(newZ)) : el.position.z,
-            },
-          }
-        : el
-    );
+    const wallW = curProj.space.walls?.[0]?.length || 3600;
+    const roomD = curProj.space.walls?.[1]?.length || 3000;
+    const ceilingH = curProj.space.ceilingHeight || 2600;
+    const updatedElements = currentElements.map((el) => {
+      if (el.id !== obsId) return el;
+      const rawX = Math.max(0, Math.round(newX));
+      const rawY = typeof newY === "number" ? Math.max(0, Math.round(newY)) : el.position.y;
+      const rawZ = typeof newZ === "number" ? Math.max(0, Math.round(newZ)) : el.position.z;
+      const snapped = snapObstaclePositionToArchitecturalElements(
+        el,
+        rawX,
+        rawZ,
+        rawY,
+        currentElements,
+        { wallW, roomD, ceilingH }
+      );
+      return {
+        ...el,
+        position: {
+          ...el.position,
+          x: snapped.x,
+          y: typeof newY === "number" ? snapped.y : el.position.y,
+          z: typeof newZ === "number" ? snapped.z : el.position.z,
+        },
+      };
+    });
     commitAdapterState({
       history: state.batchStartProject ? state.history : [...state.history.slice(-50), curProj],
       future: state.batchStartProject ? state.future : [],

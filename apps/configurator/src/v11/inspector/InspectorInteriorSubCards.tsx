@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../../components/ui/NumericInput";
 
 import React from "react";
 import { Lightbulb, Lock, ArrowUpDown } from "lucide-react";
@@ -120,7 +121,7 @@ export const InspectorInternalDrawerBlindCard: React.FC<InspectorInternalDrawerB
                     </button>
                   );
                 })}
-                <input
+                <NumericInput
                   type="number" inputMode="decimal"
                   min={32}
                   max={100}
@@ -178,7 +179,7 @@ export const InspectorInternalDrawerBlindCard: React.FC<InspectorInternalDrawerB
                     </button>
                   );
                 })}
-                <input
+                <NumericInput
                   type="number" inputMode="decimal"
                   min={0}
                   max={80}
@@ -393,7 +394,7 @@ export const InspectorBayShelvesList: React.FC<InspectorBayShelvesListProps> = (
                             <div className="flex items-center gap-1 shrink-0">
                               {!isSimple ? (
                                 <>
-                                  <input
+                                  <NumericInput
                                     type="number" inputMode="decimal"
                                     step={isFixedSh ? 1 : 32}
                                     value={Math.round(sh.elevationY)}
@@ -808,7 +809,7 @@ export const InspectorLedLightingCard: React.FC<InspectorLedLightingCardProps> =
                         <div className="grid grid-cols-3 gap-1.5">
                           <label className="space-y-0.5">
                             <span className="text-[9.5px] text-[#57534E] block">Genişlik (mm)</span>
-                            <input
+                            <NumericInput
                               type="number" inputMode="decimal"
                               min={6}
                               max={32}
@@ -824,7 +825,7 @@ export const InspectorLedLightingCard: React.FC<InspectorLedLightingCardProps> =
                           </label>
                           <label className="space-y-0.5">
                             <span className="text-[9.5px] text-[#57534E] block">Derinlik (mm)</span>
-                            <input
+                            <NumericInput
                               type="number" inputMode="decimal"
                               min={4}
                               max={15}
@@ -840,7 +841,7 @@ export const InspectorLedLightingCard: React.FC<InspectorLedLightingCardProps> =
                           </label>
                           <label className="space-y-0.5">
                             <span className="text-[9.5px] text-[#57534E] block">Önden (mm)</span>
-                            <input
+                            <NumericInput
                               type="number" inputMode="decimal"
                               min={25}
                               max={200}
@@ -874,7 +875,7 @@ export const InspectorLedLightingCard: React.FC<InspectorLedLightingCardProps> =
                             <span className="text-[10px] text-[#57534E]">
                               Raf LED Önden Uzaklık (mm)
                             </span>
-                            <input
+                            <NumericInput
                               type="number" inputMode="decimal"
                               min={25}
                               max={200}

@@ -1,4 +1,4 @@
-import { clearAllModulesSlopedCeiling } from "../../v3/engine/slopedCeilingAutoFit";
+import { clearAllModulesSlopedCeiling, syncAllModulesToRoomSlopedCeiling } from "../../v3/engine/slopedCeilingAutoFit";
 import type { StoreApi } from "zustand";
 import { DesignProject, ArchitecturalElement, WallDefinition, convertUnderlayPolylinesToWalls, syncProjectCustomMaterials, type MaterialDefinition, applyTenantConstructionToModule, getTenantProfileByIdOrSlug, listRegisteredTenantProfiles, registerOrUpdateTenantProfile, type SaasRoleId, type TenantWorkspaceProfile, alignModuleShelvesToSystem32, resolveMultiHoleSpec } from "@birim/core";
 import { resetNestingWorkerState } from "../../workers/manufacturing-worker-client";
@@ -161,6 +161,15 @@ export function createMultiSelectSpaceAndTenantSlice(set: StoreSet, get: StoreGe
     );
     if (wasSloped && !isSlopedNow) {
       clearAllModulesSlopedCeiling(updated);
+    } else if (isSlopedNow) {
+      syncAllModulesToRoomSlopedCeiling(updated);
+    }
+    if (batchStartProject) {
+      set({
+        project: updated,
+        autoSaveStatus: "unsaved",
+      });
+      return;
     }
     const { validationIssues, bom, pricing, smartAdvice, lastChangeImpact } = recompute(updated);
     set({
@@ -192,6 +201,13 @@ export function createMultiSelectSpaceAndTenantSlice(set: StoreSet, get: StoreGe
     }
     updated.version += 1;
     updated.updatedAt = new Date().toISOString();
+    if (batchStartProject) {
+      set({
+        project: updated,
+        autoSaveStatus: "unsaved",
+      });
+      return;
+    }
     const { validationIssues, bom, pricing, smartAdvice, lastChangeImpact } = recompute(updated);
     set({
       project: updated,

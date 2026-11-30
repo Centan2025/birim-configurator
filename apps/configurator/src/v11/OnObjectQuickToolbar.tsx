@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../components/ui/NumericInput";
 
 import React, { useMemo, useState } from "react";
 import { Plus, SlidersHorizontal, ArrowUp, ArrowDown, Trash2, X, ArrowLeftRight, Palette } from "lucide-react";
@@ -720,7 +721,7 @@ export const OnObjectQuickToolbar: React.FC<OnObjectQuickToolbarProps> = React.m
                               {w}
                             </button>
                           ))}
-                          <input
+                          <NumericInput
                             type="number" inputMode="decimal"
                             min={32}
                             max={100}
@@ -758,7 +759,7 @@ export const OnObjectQuickToolbar: React.FC<OnObjectQuickToolbarProps> = React.m
                               {s}
                             </button>
                           ))}
-                          <input
+                          <NumericInput
                             type="number" inputMode="decimal"
                             min={0}
                             max={80}

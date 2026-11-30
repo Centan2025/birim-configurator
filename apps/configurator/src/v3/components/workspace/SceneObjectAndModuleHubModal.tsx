@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../../../components/ui/NumericInput";
 
 import React, { useState, useMemo } from "react";
 import {
@@ -661,7 +662,7 @@ export const SceneObjectAndModuleHubModal: React.FC<SceneObjectAndModuleHubModal
                     </label>
                     <label className="space-y-1">
                       <span className="font-bold text-slate-700">Genişlik W (mm)</span>
-                      <input
+                      <NumericInput
                         type="number" inputMode="decimal"
                         value={capW}
                         min={700}
@@ -673,7 +674,7 @@ export const SceneObjectAndModuleHubModal: React.FC<SceneObjectAndModuleHubModal
                     </label>
                     <label className="space-y-1">
                       <span className="font-bold text-slate-700">Yükseklik H (mm)</span>
-                      <input
+                      <NumericInput
                         type="number" inputMode="decimal"
                         value={capH}
                         min={450}
@@ -685,7 +686,7 @@ export const SceneObjectAndModuleHubModal: React.FC<SceneObjectAndModuleHubModal
                     </label>
                     <label className="space-y-1">
                       <span className="font-bold text-slate-700">Derinlik D (mm)</span>
-                      <input
+                      <NumericInput
                         type="number" inputMode="decimal"
                         value={capD}
                         min={360}
@@ -703,7 +704,7 @@ export const SceneObjectAndModuleHubModal: React.FC<SceneObjectAndModuleHubModal
                       <span className="font-bold text-slate-700">
                         Kapsül Uç Yarıçapı R (Maks {Math.floor(capD / 2)}mm = Tam Kapsül)
                       </span>
-                      <input
+                      <NumericInput
                         type="number" inputMode="decimal"
                         value={effR}
                         min={40}
@@ -1193,7 +1194,7 @@ export const SceneObjectAndModuleHubModal: React.FC<SceneObjectAndModuleHubModal
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <label className="space-y-1 block">
                     <span className="font-bold text-slate-700">Genişlik W (mm)</span>
-                    <input
+                    <NumericInput
                       type="number" inputMode="decimal"
                       min={50}
                       max={6000}
@@ -1204,7 +1205,7 @@ export const SceneObjectAndModuleHubModal: React.FC<SceneObjectAndModuleHubModal
                   </label>
                   <label className="space-y-1 block">
                     <span className="font-bold text-slate-700">Yükseklik H (mm)</span>
-                    <input
+                    <NumericInput
                       type="number" inputMode="decimal"
                       min={10}
                       max={4000}
@@ -1215,7 +1216,7 @@ export const SceneObjectAndModuleHubModal: React.FC<SceneObjectAndModuleHubModal
                   </label>
                   <label className="space-y-1 block">
                     <span className="font-bold text-slate-700">Derinlik D (mm)</span>
-                    <input
+                    <NumericInput
                       type="number" inputMode="decimal"
                       min={20}
                       max={6000}
@@ -1226,7 +1227,7 @@ export const SceneObjectAndModuleHubModal: React.FC<SceneObjectAndModuleHubModal
                   </label>
                   <label className="space-y-1 block">
                     <span className="font-bold text-slate-700">Teklif Fiyatı (€)</span>
-                    <input
+                    <NumericInput
                       type="number" inputMode="decimal"
                       min={0}
                       step={10}
@@ -1335,7 +1336,7 @@ export const SceneObjectAndModuleHubModal: React.FC<SceneObjectAndModuleHubModal
                           >
                             <label className="flex items-center gap-1 text-[10.5px] font-mono">
                               <span>X:</span>
-                              <input
+                              <NumericInput
                                 type="number" inputMode="decimal"
                                 step={50}
                                 value={so.position.x}
@@ -1349,7 +1350,7 @@ export const SceneObjectAndModuleHubModal: React.FC<SceneObjectAndModuleHubModal
                             </label>
                             <label className="flex items-center gap-1 text-[10.5px] font-mono">
                               <span>Y:</span>
-                              <input
+                              <NumericInput
                                 type="number" inputMode="decimal"
                                 step={50}
                                 value={so.position.y}
@@ -1363,7 +1364,7 @@ export const SceneObjectAndModuleHubModal: React.FC<SceneObjectAndModuleHubModal
                             </label>
                             <label className="flex items-center gap-1 text-[10.5px] font-mono">
                               <span>Z:</span>
-                              <input
+                              <NumericInput
                                 type="number" inputMode="decimal"
                                 step={50}
                                 value={so.position.z}

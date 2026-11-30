@@ -1,3 +1,4 @@
+import { syncAllModulesToStructuralObstacles } from "../v3/engine/structuralObstacleAutoNotch";
 import { syncAllModulesToRoomSlopedCeiling } from "../v3/engine/slopedCeilingAutoFit";
 import { DesignProject, createInitialProject, ValidationIssue, createDefaultWardrobeModule, ModuleInstance, evaluateProjectCompatibility, evaluateUnifiedEngineeringModel, SUPPORTED_PROJECT_SCHEMA_VERSION, TENANT_BIRIM_ENTERPRISE, buildTenantScopedStorageKey, type TenantWorkspaceProfile } from "@birim/core";
 import { generateBOMForProject, ManufacturingBOM } from "@birim/manufacturing";
@@ -200,6 +201,8 @@ export function recompute(
 } {
   // Auto-fit all modules underneath any active sloped_attic room ceiling (single-wall, gable, or corner hip)
   syncAllModulesToRoomSlopedCeiling(project);
+  // Auto-notch all modules intersecting wall columns or overhead ceiling beams
+  syncAllModulesToStructuralObstacles(project);
   const compat = evaluateProjectCompatibility(project);
   const unifiedEng = evaluateUnifiedEngineeringModel(project);
   const validationIssues = unifiedEng.findings;

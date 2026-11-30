@@ -139,7 +139,7 @@ export function buildPanelAndDoorProfileMesh(ctx: ComponentMeshBuildContext): TH
     (!comp.primitive || comp.primitive === "box") &&
     Array.isArray(comp.polygonContourMm) &&
     comp.polygonContourMm.length >= 3 &&
-    (comp.thicknessAxis === "x" || comp.thicknessAxis === "z") &&
+    (comp.thicknessAxis === "x" || comp.thicknessAxis === "y" || comp.thicknessAxis === "z") &&
     comp.dimensions.width >= 2 &&
     comp.dimensions.height >= 12 &&
     comp.dimensions.depth >= 2;
@@ -148,7 +148,7 @@ export function buildPanelAndDoorProfileMesh(ctx: ComponentMeshBuildContext): TH
         comp.dimensions.width,
         comp.dimensions.height,
         comp.dimensions.depth,
-        comp.thicknessAxis as "x" | "z",
+        comp.thicknessAxis as "x" | "y" | "z",
         comp.polygonContourMm!
       )
     : null;

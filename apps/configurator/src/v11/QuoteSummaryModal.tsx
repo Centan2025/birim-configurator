@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "../components/ui/NumericInput";
 
 import React, { useState, useEffect, useMemo } from "react";
 import { X, Printer, FileSpreadsheet, Store, CheckCircle2, Compass, Sparkles, Truck, Columns3 } from "lucide-react";
@@ -505,7 +506,7 @@ export const QuoteSummaryModal: React.FC<QuoteSummaryModalProps> = React.memo(
                       ).map((f) => (
                         <label key={f.k} className="space-y-1">
                           <span className="text-[10px] text-[#78716C] block">{f.lbl}</span>
-                          <input
+                          <NumericInput
                             type="number"
                             value={customElevator[f.k]}
                             onChange={(e) =>
@@ -701,7 +702,7 @@ export const QuoteSummaryModal: React.FC<QuoteSummaryModalProps> = React.memo(
                   </div>
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-[#57534E]">Özel İskonto (%)</span>
-                    <input
+                    <NumericInput
                       type="number"
                       inputMode="decimal"
                       aria-label="Özel iskonto yüzdesi"

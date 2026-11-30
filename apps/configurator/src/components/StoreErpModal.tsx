@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "./ui/NumericInput";
 
 import React, { useEffect, useMemo, useState } from "react";
 import { formatIssueHumanTitle } from "@birim/core";
@@ -569,7 +570,7 @@ function StoreErpModalInner({ isOpen, onClose }: StoreErpModalProps) {
                 <label className="block text-[11px] font-semibold text-[#57534E] mb-1">
                   Satır İskonto Oranı (%)
                 </label>
-                <input
+                <NumericInput
                   type="number" inputMode="decimal"
                   min={0}
                   max={40}

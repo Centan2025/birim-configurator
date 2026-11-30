@@ -891,7 +891,7 @@ export function getCachedPolygonContourGeometry(
   w: number,
   h: number,
   d: number,
-  thicknessAxis: "x" | "z",
+  thicknessAxis: "x" | "y" | "z",
   contour: [number, number][]
 ): { geo: THREE.BufferGeometry; edges: THREE.EdgesGeometry } {
   const ptsKey = contour.map(([a, b]) => `${Math.round(a)},${Math.round(b)}`).join(";");
@@ -900,9 +900,9 @@ export function getCachedPolygonContourGeometry(
   if (cached) return cached;
 
   const shape = new THREE.Shape();
-  const halfU = thicknessAxis === "z" ? w / 2 : d / 2;
-  const halfV = h / 2;
-  const extrudeDepth = thicknessAxis === "z" ? d : w;
+  const halfU = thicknessAxis === "x" ? d / 2 : w / 2;
+  const halfV = thicknessAxis === "y" ? d / 2 : h / 2;
+  const extrudeDepth = thicknessAxis === "z" ? d : thicknessAxis === "y" ? h : w;
 
   contour.forEach(([u, v], idx) => {
     const sx = u - halfU;
@@ -922,6 +922,9 @@ export function getCachedPolygonContourGeometry(
   if (thicknessAxis === "x") {
     // Map local shape X (zMm - d/2) -> +Z, extrude Z (-w/2..+w/2) -> X
     rawGeo.rotateY(-Math.PI / 2);
+  } else if (thicknessAxis === "y") {
+    // Map local shape X (xMm - w/2) -> +X, local shape Y (zMm - d/2) -> +Z, extrude Z (-h/2..+h/2) -> Y
+    rawGeo.rotateX(Math.PI / 2);
   }
   const geo = rawGeo.index ? rawGeo.toNonIndexed() : rawGeo;
   if (geo !== rawGeo) rawGeo.dispose();
