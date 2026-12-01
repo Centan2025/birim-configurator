@@ -214,10 +214,18 @@ export const OnObjectQuickToolbar: React.FC<OnObjectQuickToolbarProps> = React.m
         )
       : 0;
 
+    const compactTopClass = hasGuidedStepStrip
+      ? hasTopPaintBanner
+        ? "max-xl:!top-[206px]"
+        : "max-xl:!top-[164px]"
+      : hasTopPaintBanner
+      ? "max-xl:!top-[162px]"
+      : "max-xl:!top-[120px]";
+
     const containerClass =
       placementMode === "docked"
         ? "mx-3.5 mt-2.5 p-2.5 rounded-2xl bg-[#FAF8F4]/95 border border-[#E5DFD3] text-[#141413] shadow-sm space-y-2 shrink-0"
-        : "fixed z-30 w-[min(420px,calc(100vw-24px))] p-2.5 rounded-2xl bg-[#FAF8F4]/95 backdrop-blur-xl border border-[#DFD9CE] text-[#141413] shadow-[0_18px_42px_rgba(20,20,19,0.16)] space-y-2";
+        : `fixed z-[42] ${compactTopClass} w-[min(420px,calc(100vw-24px))] p-2.5 rounded-2xl bg-[#FAF8F4]/95 backdrop-blur-xl border border-[#DFD9CE] text-[#141413] shadow-[0_18px_42px_rgba(20,20,19,0.16)] space-y-2`;
 
     const containerStyle: React.CSSProperties | undefined =
       placementMode === "stage"

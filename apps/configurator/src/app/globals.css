@@ -1724,9 +1724,8 @@ body select optgroup {
   .birim-ice-pill,
   .birim-ice-rail-pill,
   [class*="backdrop-blur"] {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-    background-color: rgba(28, 34, 46, 0.96) !important;
+    backdrop-filter: blur(14px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(150%) !important;
   }
 }
 
@@ -1751,7 +1750,11 @@ body[data-birim-orbiting="true"] .birim-ice-rail,
 body[data-birim-orbiting="true"] .birim-ice-pill,
 body[data-birim-orbiting="true"] .birim-ice-rail-pill,
 body[data-birim-orbiting="true"] .birim-ice-popover,
-body[data-birim-orbiting="true"] [class*="backdrop-blur"],
+body[data-birim-orbiting="true"] [class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
 body[data-birim-gpu-tier="low"] [class*="backdrop-blur"],
 body[data-birim-gpu-tier="low"] .birim-dramatic-panel,
 body[data-birim-gpu-tier="low"] .birim-ice-floating-shell,
@@ -1760,26 +1763,15 @@ body[data-birim-gpu-tier="low"] .birim-ice-modal,
 body[data-birim-gpu-tier="low"] .birim-ice-bar,
 body[data-birim-gpu-tier="low"] .birim-ice-rail,
 body[data-birim-gpu-tier="low"] .birim-ice-pill {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  backdrop-filter: blur(14px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(150%) !important;
 }
 
 body[data-birim-orbiting="true"] [class*="backdrop-blur"] {
   background-color: rgba(28, 34, 46, 0.92) !important;
 }
 
-body[data-birim-gpu-tier="low"] .birim-dramatic-panel,
-body[data-birim-gpu-tier="low"] .birim-ice-floating-shell,
-body[data-birim-gpu-tier="low"] .birim-ice-modal,
-body[data-birim-gpu-tier="low"] .birim-ice-popover,
-body[data-birim-gpu-tier="low"] .birim-ice-bar,
-body[data-birim-gpu-tier="low"] .birim-ice-rail,
-body[data-birim-gpu-tier="low"] .birim-ice-pill,
-body[data-birim-gpu-tier="low"] .birim-ice-rail-pill,
-body[data-birim-gpu-tier="low"] [class*="backdrop-blur"] {
-  background-color: rgba(28, 34, 46, 0.96) !important;
-  color: #f1f5f9 !important;
-}
+
 
 @keyframes birim-drawer-content-in {
   from {
@@ -1817,4 +1809,23 @@ body[data-birim-gpu-tier="low"] [class*="backdrop-blur"] {
     padding-left: 8px;
     padding-right: 8px;
   }
+}
+
+
+/* ============================================================================
+   SEÇİLİ PARÇA HIZLI ÇUBUĞU — MASAÜSTÜ VE MOBİLDE GERÇEK BUZLU CAM (FROSTED GLASS)
+   ============================================================================ */
+body[data-birim-gpu-tier] [data-testid="v12-on-object-quick-toolbar"],
+body [data-testid="v12-on-object-quick-toolbar"] {
+  background: linear-gradient(
+    155deg,
+    rgba(58, 68, 84, 0.42) 0%,
+    rgba(40, 48, 62, 0.52) 100%
+  ) !important;
+  backdrop-filter: blur(24px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(165%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  box-shadow:
+    0 16px 38px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.30) !important;
 }

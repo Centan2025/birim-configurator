@@ -64,6 +64,17 @@ export function middleware(req: NextRequest) {
   if (process.env.NODE_ENV === "production") {
     res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
+  const pathname = req.nextUrl.pathname;
+  const isStaticAsset =
+    pathname.startsWith("/models/") ||
+    pathname.startsWith("/draco/") ||
+    pathname.startsWith("/sdk/") ||
+    /\.(?:png|jpg|jpeg|webp|svg|ico|glb|wasm|js|css|woff2?)$/i.test(pathname);
+  if (!isStaticAsset) {
+    res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.headers.set("Pragma", "no-cache");
+    res.headers.set("Expires", "0");
+  }
   res.headers.set("X-Modul-Tenant-Slug", resolvedSlug);
   return res;
 }

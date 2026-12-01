@@ -1,6 +1,16 @@
 "use client";
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import { Plus, Sparkles, Home, LayoutList, Search, X, Palette } from "lucide-react";
+import {
+  Plus,
+  Sparkles,
+  Home,
+  LayoutList,
+  Search,
+  X,
+  Palette,
+  Maximize2,
+  Minimize2,
+} from "lucide-react";
 import { type ArchitecturalElement, type ModuleInstance, type SceneObjectInstance } from "@birim/core";
 import { V5_SCENE_OBJECT_CATALOG, registerDiscoveredSceneObjectCatalogItems, type V4ModuleTemplateDefinition } from "@birim/catalog";
 import { classifyTemplateGroup, type V11CatalogGroup, type V11LeftDrawerTab } from "./v11Constants";
@@ -84,6 +94,8 @@ export const LeftCatalogLauncher: React.FC<LeftCatalogLauncherProps> = React.mem
       "all" | "appliance" | "furniture" | "plants" | "decor"
     >("all");
     const [searchQuery, setSearchQuery] = useState("");
+    const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false);
+    const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
     const [discoveredTick, setDiscoveredTick] = useState(0);
     const [isDraggingCatalogItem, setIsDraggingCatalogItem] = useState(false);
 
@@ -551,8 +563,10 @@ export const LeftCatalogLauncher: React.FC<LeftCatalogLauncherProps> = React.mem
                     ? "348px"
                     : "388px",
                 "--birim-left-sheet-h":
-                  renderedDrawer === "catalog"
-                    ? "68dvh"
+                  mobileSheetExpanded
+                    ? "88dvh"
+                    : renderedDrawer === "catalog"
+                    ? "66dvh"
                     : renderedDrawer === "modules"
                     ? "52dvh"
                     : "60dvh",
@@ -568,20 +582,25 @@ export const LeftCatalogLauncher: React.FC<LeftCatalogLauncherProps> = React.mem
                 : "opacity-100 scale-100 translate-x-0 max-lg:translate-y-0 pointer-events-auto"
             }`}
           >
-            {/* MOBİL / TABLET ALT ÇEKMECE TUTAMAÇ GÖSTERGESİ (<1024px) */}
-            <div className="lg:hidden w-full pt-2 pb-1 flex justify-center shrink-0">
-              <span className="w-10 h-1 rounded-full bg-[#CFC7B9]" />
-            </div>
-            <div className="px-5 pt-4 pb-3 border-b border-[#E6E1D6] flex items-center justify-between gap-2 shrink-0">
-              <div key={renderedDrawer} className="birim-drawer-content-morph">
-                <h2 className="text-sm font-bold tracking-tight">
+            {/* MOBİL / TABLET ALT ÇEKMECE TUTAMAÇ GÖSTERGESİ (<1024px) — Dokununca Tam Ekran ↔ Yarı Ekran */}
+            <button
+              type="button"
+              onClick={() => setMobileSheetExpanded((v) => !v)}
+              aria-label={mobileSheetExpanded ? "Çekmeceyi küçült" : "Çekmeceyi tam ekran yap"}
+              className="lg:hidden w-full pt-2 pb-1 flex items-center justify-center gap-2 shrink-0 cursor-pointer focus:outline-none"
+            >
+              <span className="w-11 h-1.5 rounded-full bg-white/35" />
+            </button>
+            <div className="px-4 py-2 lg:px-5 lg:pt-4 lg:pb-3 border-b border-white/15 flex items-center justify-between gap-2 shrink-0">
+              <div key={renderedDrawer} className="birim-drawer-content-morph min-w-0">
+                <h2 className="text-sm font-bold tracking-tight truncate">
                   {renderedDrawer === "catalog"
                     ? "Katalog"
                     : renderedDrawer === "modules"
                     ? "Sahnedeki Modüller ve Eşyalar"
                     : "Oda, Hazır Mutfak & Mimari"}
                 </h2>
-                <p className="text-[11px] text-[#78716C] mt-0.5">
+                <p className="text-[11px] text-slate-300/80 mt-0.5 max-lg:hidden">
                   {renderedDrawer === "catalog"
                     ? ""
                     : renderedDrawer === "modules"
@@ -589,20 +608,50 @@ export const LeftCatalogLauncher: React.FC<LeftCatalogLauncherProps> = React.mem
                     : "Duvar ölçüleri, hazır mutfak yerleşimleri ve engeller"}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => onChangeDrawer(null)}
-                aria-label="Paneli kapat"
-                className="w-8 h-8 rounded-full hover:bg-[#EFECE4] text-[#57534E] hover:text-[#141413] flex items-center justify-center transition cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {renderedDrawer === "catalog" && (
+                  <button
+                    type="button"
+                    onClick={() => setMobileSearchOpen((v) => !v)}
+                    aria-label="Ara veya duvar seç"
+                    className={`lg:hidden h-7 px-2.5 rounded-full border text-[10.5px] font-semibold flex items-center gap-1 transition cursor-pointer ${
+                      mobileSearchOpen || searchQuery
+                        ? "bg-[#D4A76A]/25 border-[#D4A76A]/60 text-[#F5DFC0]"
+                        : "bg-white/[0.07] border-white/15 text-slate-200"
+                    }`}
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                    <span>Ara</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setMobileSheetExpanded((v) => !v)}
+                  aria-label={mobileSheetExpanded ? "Paneli küçült" : "Paneli büyüt"}
+                  title={mobileSheetExpanded ? "Küçült" : "Tam Ekran"}
+                  className="lg:hidden w-8 h-8 rounded-full bg-white/[0.08] hover:bg-white/15 border border-white/15 text-slate-200 hover:text-white flex items-center justify-center transition cursor-pointer focus:outline-none"
+                >
+                  {mobileSheetExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeDrawer(null)}
+                  aria-label="Paneli kapat"
+                  className="w-8 h-8 rounded-full hover:bg-white/15 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
-            {/* V56 MİNİ 3B ODA DUVAR SEÇİCİSİ + YANINDA ARAMA ÇUBUĞU */}
+            {/* V56 MİNİ 3B ODA DUVAR SEÇİCİSİ + YANINDA ARAMA ÇUBUĞU (Mobilde Katalog açıkken Ara'ya basınca açılır) */}
             <div
               data-testid="v25-drawer-target-wall-bar"
-              className="px-3.5 py-2.5 bg-black/30 border-b border-white/[0.10] flex items-center gap-2.5 shrink-0"
+              className={`px-3.5 py-2.5 bg-black/30 border-b border-white/[0.10] items-center gap-2.5 shrink-0 ${
+                renderedDrawer === "catalog" && !mobileSearchOpen && !searchQuery
+                  ? "hidden lg:flex"
+                  : "flex"
+              }`}
             >
               {(() => {
                 const activeId = currentTargetWall?.id || "wall_main";

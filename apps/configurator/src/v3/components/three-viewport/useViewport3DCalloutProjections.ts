@@ -691,8 +691,13 @@ export function useViewport3DCalloutProjections(ctx: UseViewport3DCalloutProject
           if (ndc.z > 1) {
             bayPopoverDomRef.current.style.opacity = "0";
           } else {
-            const px = Math.max(120, Math.min(w - 304, (ndc.x + 1) * 0.5 * w + 54));
-            const py = Math.max(80, Math.min(h - 240, (-ndc.y + 1) * 0.5 * h - 120));
+            const safeTopBay = w < 768
+              ? Math.max(174, (stageSafeInsetsRef.current?.topPx ?? 118) + 56)
+              : Math.max(88, (stageSafeInsetsRef.current?.topPx ?? 68) + 20);
+            const px = w < 768
+              ? Math.max(12, Math.round((w - 288) * 0.5))
+              : Math.max(120, Math.min(w - 304, (ndc.x + 1) * 0.5 * w + 54));
+            const py = Math.max(safeTopBay, Math.min(h - 240, (-ndc.y + 1) * 0.5 * h - 120));
             bayPopoverDomRef.current.style.opacity = "1";
             bayPopoverDomRef.current.style.transform = `translate3d(${Math.round(px)}px, ${Math.round(py)}px, 0)`;
           }
@@ -706,8 +711,9 @@ export function useViewport3DCalloutProjections(ctx: UseViewport3DCalloutProject
         } else if (dockedToCornerRef.current) {
           const rInset = stageSafeInsetsRef.current?.rightPx ?? 16;
           const tInset = stageSafeInsetsRef.current?.topPx ?? 14;
-          const dockX = Math.max(16, w - rInset - 296);
-          const dockY = Math.max(68, tInset + 54);
+          const safeTopDoor = w < 768 ? Math.max(174, tInset + 56) : Math.max(88, tInset + 54);
+          const dockX = w < 768 ? Math.max(12, Math.round((w - 288) * 0.5)) : Math.max(16, w - rInset - 296);
+          const dockY = safeTopDoor;
           doorPopoverDomRef.current.style.opacity = "1";
           doorPopoverDomRef.current.style.transform = `translate3d(${Math.round(dockX)}px, ${dockY}px, 0)`;
         } else if (activeDoorWorldAnchorRef.current) {
@@ -715,8 +721,13 @@ export function useViewport3DCalloutProjections(ctx: UseViewport3DCalloutProject
           if (ndc.z > 1) {
             doorPopoverDomRef.current.style.opacity = "0";
           } else {
-            const px = Math.max(120, Math.min(w - 304, (ndc.x + 1) * 0.5 * w + 18));
-            const py = Math.max(80, Math.min(h - 240, (-ndc.y + 1) * 0.5 * h - 120));
+            const safeTopDoor = w < 768
+              ? Math.max(174, (stageSafeInsetsRef.current?.topPx ?? 118) + 56)
+              : Math.max(88, (stageSafeInsetsRef.current?.topPx ?? 68) + 20);
+            const px = w < 768
+              ? Math.max(12, Math.round((w - 288) * 0.5))
+              : Math.max(120, Math.min(w - 304, (ndc.x + 1) * 0.5 * w + 18));
+            const py = Math.max(safeTopDoor, Math.min(h - 240, (-ndc.y + 1) * 0.5 * h - 120));
             doorPopoverDomRef.current.style.opacity = "1";
             doorPopoverDomRef.current.style.transform = `translate3d(${Math.round(px)}px, ${Math.round(py)}px, 0)`;
           }

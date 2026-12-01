@@ -1209,6 +1209,10 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
       const touchLongPress = createLongPressController((cx, cy) => {
         const el = rendererRef.current?.domElement;
         if (!el || activeDrag3D) return;
+        // Suppress the subsequent touch pointerup so lifting the finger after long-press
+        // ONLY keeps the right-click context menu open and NEVER triggers a tap that opens the Right Inspector!
+        downPos = { x: -99999, y: -99999 };
+        rightDownPos = null;
         el.dispatchEvent(
           new MouseEvent("contextmenu", {
             clientX: cx,

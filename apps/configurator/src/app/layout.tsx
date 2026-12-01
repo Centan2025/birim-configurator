@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { BirimTooltipPortal } from "../v3/design-system/BirimTooltip";
+import { AppVersionWatcher } from "../components/AppVersionWatcher";
 
 export const metadata: Metadata = {
   title: "BİRİM® Studio | Parametrik Dolap ve Mutfak Platformu",
@@ -33,6 +34,7 @@ export default function RootLayout({
       <body className="h-dvh w-screen overflow-hidden overscroll-none bg-[#ECE8E0] text-[#141413] antialiased">
         {children}
         <BirimTooltipPortal />
+        <AppVersionWatcher />
       </body>
     </html>
   );

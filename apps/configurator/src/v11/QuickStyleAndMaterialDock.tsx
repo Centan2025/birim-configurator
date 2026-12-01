@@ -12,6 +12,8 @@ import {
   RefreshCw,
   Check,
   Layers,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 import type { DesignProject, MaterialDefinition } from "@birim/core";
 import { getMaterialSwatchStyle, classifyPhysicalMaterial } from "../v3/materials/pbrMaterialSystem";
@@ -76,6 +78,7 @@ export const QuickStyleAndMaterialDock: React.FC<QuickStyleAndMaterialDockProps>
     onClose,
   }) => {
     const [activeTab, setActiveTab] = useState<"swatches" | "moodboards">("swatches");
+    const [mobileExpanded, setMobileExpanded] = useState(false);
     const [selectedScope, setSelectedScope] = useState<QuickZoneScope>("active_doors");
     const [categoryFilter, setCategoryFilter] = useState<CategoryFilterId>("all");
     const [searchQuery, setSearchQuery] = useState("");
@@ -217,10 +220,24 @@ export const QuickStyleAndMaterialDock: React.FC<QuickStyleAndMaterialDockProps>
           dispatchLive3DMaterialPreview(null);
           dispatchLive3DMoodboardPreview(null);
         }}
-        className="birim-dramatic-panel relative w-[500px] max-h-[calc(100dvh-188px)] overflow-y-auto rounded-3xl bg-[#1C222E]/94 backdrop-blur-2xl border border-white/[0.18] ring-1 ring-black/60 shadow-[0_28px_68px_rgba(0,0,0,0.65)] p-4 text-xs text-[#F3F4F6] space-y-3 pointer-events-auto transition-all duration-200 max-lg:!w-auto max-lg:!max-w-none"
+        className={`birim-dramatic-panel relative w-[500px] overflow-y-auto rounded-3xl bg-[#1C222E]/94 backdrop-blur-2xl border border-white/[0.18] ring-1 ring-black/60 shadow-[0_28px_68px_rgba(0,0,0,0.65)] p-4 max-lg:pt-2 text-xs text-[#F3F4F6] space-y-3 pointer-events-auto transition-all duration-200 max-lg:!w-auto max-lg:!max-w-none flex flex-col ${
+          mobileExpanded
+            ? "max-h-[calc(100dvh-188px)] max-lg:h-[88dvh] max-lg:max-h-[88dvh]"
+            : "max-h-[calc(100dvh-188px)] max-lg:max-h-[60dvh]"
+        }`}
       >
+        {/* MOBİL TUTAMAÇ — Dokununca Tam Ekran ↔ Küçült */}
+        <button
+          type="button"
+          onClick={() => setMobileExpanded((v) => !v)}
+          aria-label={mobileExpanded ? "Kartelayı küçült" : "Kartelayı tam ekran yap"}
+          className="lg:hidden w-full pb-1.5 flex items-center justify-center shrink-0 cursor-pointer focus:outline-none"
+        >
+          <span className="w-11 h-1.5 rounded-full bg-white/35" />
+        </button>
+
         {/* V49 KOMPAKT ÜST BAR: Sekmeler + Gruplu Hedef Seçici + İkon Araçları + Sahne Renk Noktaları */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pr-9">
+        <div className="flex flex-wrap items-center justify-between gap-2 pr-[68px] lg:pr-9">
           <div className="flex items-center gap-1.5 flex-wrap">
             <div className="inline-flex items-center p-0.5 rounded-full bg-[#ECE7DD] border border-[#DFD9CE]">
               <button
@@ -371,20 +388,31 @@ export const QuickStyleAndMaterialDock: React.FC<QuickStyleAndMaterialDockProps>
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Kartela Panelini Kapat"
-            title="Kapat"
-            className="absolute top-3 right-3 w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 hover:text-white flex items-center justify-center transition cursor-pointer z-10"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="absolute top-3 right-3 flex items-center gap-1.5 z-10">
+            <button
+              type="button"
+              onClick={() => setMobileExpanded((v) => !v)}
+              aria-label={mobileExpanded ? "Paneli küçült" : "Paneli büyüt"}
+              title={mobileExpanded ? "Küçült" : "Tam Ekran"}
+              className="lg:hidden w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 hover:text-white flex items-center justify-center transition cursor-pointer focus:outline-none"
+            >
+              {mobileExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Kartela Panelini Kapat"
+              title="Kapat"
+              className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 hover:text-white flex items-center justify-center transition cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* SEKME 1: KOMPAKT KATEGORİ + ARAMA (Tek Satır) */}
         {activeTab === "swatches" && (
-          <div className="space-y-2">
+          <div className="space-y-2 flex-1 min-h-0 flex flex-col">
             {/* Gövde / Kapak / Tezgâh / Baza / Kulp Net Bölge Ayırımı */}
             <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
               {(
@@ -467,7 +495,7 @@ export const QuickStyleAndMaterialDock: React.FC<QuickStyleAndMaterialDockProps>
             </div>
 
             {/* Satır D: Canlı 3B Önizlemeli Kartela Izgarası */}
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-[300px] overflow-y-auto pr-1">
+            <div className={`grid grid-cols-3 sm:grid-cols-4 gap-2 overflow-y-auto pr-1 content-start ${mobileExpanded ? "flex-1 min-h-0 max-lg:max-h-none lg:max-h-[300px]" : "max-h-[300px]"}`}>
               {filteredMaterials.map((mat) => {
                 const isFav = favoriteIds.includes(mat.id);
                 const isUsed = inModelUsages.some((u) => u.material.id === mat.id);
@@ -560,7 +588,7 @@ export const QuickStyleAndMaterialDock: React.FC<QuickStyleAndMaterialDockProps>
 
         {/* SEKME 2: 8 MİMARİ BİRİM İMZA KOMBİNASYONU (TEK TIKLA ÇİFT TON PALET + HOVER 3B ÖNİZLEME) */}
         {activeTab === "moodboards" && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[340px] overflow-y-auto pr-1">
+          <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto pr-1 content-start ${mobileExpanded ? "flex-1 min-h-0 max-lg:max-h-none lg:max-h-[340px]" : "max-h-[340px]"}`}>
             {BIRIM_CURATED_MOODBOARDS.map((mb) => {
               const baseMat = matById.get(mb.baseFrontMaterialId);
               const wallMat = matById.get(mb.wallFrontMaterialId);

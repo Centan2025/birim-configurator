@@ -362,6 +362,7 @@ export function createViewport3DPointerUpAndContextMenu(ctx: CreateViewport3DPoi
           if (moved) return;
         }
 
+        if (!downPos) return;
         const clickTravel = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
         downPos = { x: -99999, y: -99999 };
         if (e.button !== 0) return;

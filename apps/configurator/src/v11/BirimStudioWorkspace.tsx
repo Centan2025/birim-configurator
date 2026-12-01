@@ -1915,7 +1915,7 @@ export const BirimStudioWorkspace: React.FC<BirimStudioWorkspaceProps> = ({
           role="status"
           data-testid="v11-autosave-recovery-banner"
           style={{ top: `${stageSafeInsets.topPx + 6}px` }}
-          className="fixed left-1/2 -translate-x-1/2 z-50 max-w-[min(92vw,540px)] px-4 py-2.5 rounded-2xl bg-[#141413]/95 backdrop-blur-md border border-amber-400/40 text-white text-xs shadow-xl flex flex-wrap items-center justify-between gap-3"
+          className="fixed left-1/2 -translate-x-1/2 z-50 max-w-[min(94vw,540px)] px-3.5 py-2 max-sm:!top-auto max-sm:bottom-16 max-sm:py-1.5 max-sm:px-3 rounded-2xl bg-[#141413]/95 backdrop-blur-md border border-amber-400/40 text-white text-[11px] sm:text-xs shadow-xl flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5"
         >
           <div className="min-w-0">
             <span className="font-semibold text-amber-300">Otomatik taslak bulundu:</span>{" "}

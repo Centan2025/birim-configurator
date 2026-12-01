@@ -41,6 +41,11 @@ export interface LeftCatalogDrawerTabProps {
 
 export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.memo((props) => {
   const [previewStyle, setPreviewStyle] = React.useState<CatalogPreviewStyle>("studio_3d");
+    const closeIfMobile = () => {
+      if (typeof window !== "undefined" && window.innerWidth < 1024) {
+        onChangeDrawer(null);
+      }
+    };
   const {
     activeGroup,
     classifyKitchenSub,
@@ -75,7 +80,7 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
             {/* SEKME 1: ÜRÜN & EŞYA KATALOĞU */}
             {renderedDrawer === "catalog" && (
               <>
-                <div className="px-4 pt-3 pb-2 space-y-2.5 shrink-0">
+                <div className="px-3 pt-2 pb-1.5 space-y-1.5 lg:px-4 lg:pt-3 lg:pb-2 lg:space-y-2.5 shrink-0">
                   {/* 4 Görsel Ağırlıklı Ana Kategori Kartı (Kayarak Giden Gölgeli Seçici) */}
                   <div className="relative grid grid-cols-4 gap-1.5 p-1.5 rounded-2xl bg-[#111622]/90 border border-white/[0.10] shadow-inner">
                     {!searchQuery && (
@@ -101,13 +106,13 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                             setSearchQuery("");
                             setActiveGroup(grp.id);
                           }}
-                          className={`relative z-10 py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-1 transition-all duration-250 cursor-pointer ${
+                          className={`relative z-10 py-1.5 lg:py-2 px-1 rounded-xl flex flex-row lg:flex-col items-center justify-center gap-1 transition-all duration-250 cursor-pointer ${
                             active
                               ? "text-[#F5DFC0]"
                               : "bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white border border-transparent hover:border-white/[0.08]"
                           }`}
                         >
-                          {renderPrimaryGroupVisualSvg(grp.id, active)}
+                          <span className="max-lg:hidden">{renderPrimaryGroupVisualSvg(grp.id, active)}</span>
                           <span className="text-[10px] font-bold leading-tight text-center">
                             {grp.label}
                           </span>
@@ -148,13 +153,13 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                               type="button"
                               data-testid={`v11-kitchen-subfilter-${sf.id}`}
                               onClick={() => setKitchenSubFilter(sf.id)}
-                              className={`relative z-10 py-1.5 px-1 rounded-xl flex flex-col items-center gap-0.5 transition-all duration-250 cursor-pointer ${
+                              className={`relative z-10 py-1 lg:py-1.5 px-1 rounded-xl flex flex-row lg:flex-col items-center justify-center gap-1 lg:gap-0.5 transition-all duration-250 cursor-pointer ${
                                 active
                                   ? "text-[#F5DFC0]"
                                   : "bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white"
                               }`}
                             >
-                              {renderKitchenSubFilterSvg(sf.id, active)}
+                              <span className="max-lg:hidden">{renderKitchenSubFilterSvg(sf.id, active)}</span>
                               <span className="text-[9.5px] font-bold leading-none mt-0.5">{sf.label}</span>
                               <span
                                 className={`text-[8.5px] font-mono ${
@@ -200,13 +205,13 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                               type="button"
                               data-testid={`v11-wardrobe-subfilter-${wf.id}`}
                               onClick={() => setWardrobeSubFilter(wf.id)}
-                              className={`relative z-10 py-1.5 px-1 rounded-xl flex flex-col items-center gap-0.5 transition-all duration-250 cursor-pointer ${
+                              className={`relative z-10 py-1 lg:py-1.5 px-1 rounded-xl flex flex-row lg:flex-col items-center justify-center gap-1 lg:gap-0.5 transition-all duration-250 cursor-pointer ${
                                 active
                                   ? "text-[#F5DFC0]"
                                   : "bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white"
                               }`}
                             >
-                              {renderWardrobeSubFilterSvg(wf.id, active)}
+                              <span className="max-lg:hidden">{renderWardrobeSubFilterSvg(wf.id, active)}</span>
                               <span className="text-[9.5px] font-bold leading-none mt-0.5">{wf.label}</span>
                               <span
                                 className={`text-[8.5px] font-mono ${
@@ -568,7 +573,7 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                 setIsDraggingCatalogItem(false);
                               }}
                               title="Sahneye sürükleyip bırakın veya tıklayarak ekleyin"
-                              className="group relative rounded-2xl bg-gradient-to-br from-[#1C2331] via-[#151B26] to-[#0F141D] hover:from-[#212A3A] hover:to-[#131924] border border-white/[0.11] hover:border-[#D4A76A]/55 p-3 flex items-center gap-2.5 transition-all duration-200 shadow-[0_10px_24px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.08)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.55),0_0_18px_rgba(212,167,106,0.12)] cursor-grab active:cursor-grabbing overflow-hidden h-[132px]"
+                              className="group relative rounded-2xl bg-gradient-to-br from-[#1C2331] via-[#151B26] to-[#0F141D] hover:from-[#212A3A] hover:to-[#131924] border border-white/[0.11] hover:border-[#D4A76A]/55 p-3 flex items-center gap-2.5 transition-all duration-200 shadow-[0_10px_24px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.08)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.55),0_0_18px_rgba(212,167,106,0.12)] cursor-grab active:cursor-grabbing overflow-hidden h-[108px] lg:h-[132px]"
                             >
                               <div
                                 className="pointer-events-none absolute -right-8 -top-8 w-36 h-36 rounded-full opacity-35 group-hover:opacity-55 transition"
@@ -581,7 +586,7 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                               <button
                                 type="button"
                                 draggable={false}
-                                onClick={() => onAddSceneObject(obj.catalogId)}
+                                onClick={() => { onAddSceneObject(obj.catalogId); closeIfMobile(); }}
                                 className="relative z-10 w-[52%] text-left flex flex-col justify-between h-full cursor-pointer pr-1"
                               >
                                 <div className="space-y-1">
@@ -601,7 +606,7 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                               <button
                                 type="button"
                                 draggable={false}
-                                onClick={() => onAddSceneObject(obj.catalogId)}
+                                onClick={() => { onAddSceneObject(obj.catalogId); closeIfMobile(); }}
                                 className="relative z-10 flex-1 h-[108px] flex items-center justify-center cursor-pointer pr-5 pointer-events-auto"
                               >
                                 <SceneObjectThumbnail item={obj} className="w-full h-full object-contain" />
@@ -610,7 +615,7 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                               <button
                                 type="button"
                                 draggable={false}
-                                onClick={() => onAddSceneObject(obj.catalogId)}
+                                onClick={() => { onAddSceneObject(obj.catalogId); closeIfMobile(); }}
                                 title="Sahneye Ekle"
                                 className="absolute bottom-2.5 right-2.5 z-20 w-7 h-7 rounded-lg bg-[#202735]/95 hover:bg-[#D4A76A] border border-[#D4A76A]/45 text-[#E5B87B] hover:text-[#11151C] flex items-center justify-center shadow-[0_6px_14px_rgba(0,0,0,0.45)] transition cursor-pointer"
                               >
@@ -682,7 +687,7 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                   setIsDraggingCatalogItem(false);
                                 }}
                                 title="3B sahneye sürükleyin veya tıklayarak uygulayın"
-                                className="group relative rounded-2xl bg-gradient-to-br from-[#1C2331] via-[#151B26] to-[#0F141D] hover:from-[#212A3A] hover:to-[#131924] border border-white/[0.11] hover:border-[#D4A76A]/55 p-3 flex items-stretch gap-2 transition-all duration-200 shadow-[0_12px_28px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] hover:shadow-[0_16px_34px_rgba(0,0,0,0.58),0_0_20px_rgba(212,167,106,0.12)] cursor-grab active:cursor-grabbing overflow-hidden h-[192px]"
+                                className="group relative rounded-2xl bg-gradient-to-br from-[#1C2331] via-[#151B26] to-[#0F141D] hover:from-[#212A3A] hover:to-[#131924] border border-white/[0.11] hover:border-[#D4A76A]/55 p-3 flex items-stretch gap-2 transition-all duration-200 shadow-[0_12px_28px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] hover:shadow-[0_16px_34px_rgba(0,0,0,0.58),0_0_20px_rgba(212,167,106,0.12)] cursor-grab active:cursor-grabbing overflow-hidden h-[138px] lg:h-[192px]"
                               >
                                 {/* Subtle warm ambient glow behind the 3D cutaway */}
                                 <div
@@ -698,7 +703,7 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                   <button
                                     type="button"
                                     draggable={false}
-                                    onClick={() => onApplyTemplateToActive(tpl.templateId)}
+                                    onClick={() => { onApplyTemplateToActive(tpl.templateId); closeIfMobile(); }}
                                     className="text-left cursor-pointer space-y-1.5"
                                   >
                                     {/* Minimalist Bronze-Framed Module Glyph */}
@@ -763,7 +768,7 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                       type="button"
                                       draggable={false}
                                       data-testid={`v40-add-left-${tpl.templateId}`}
-                                      onClick={() => onAppendTemplateAdjacent(tpl.templateId, "left")}
+                                      onClick={() => { onAppendTemplateAdjacent(tpl.templateId, "left"); closeIfMobile(); }}
                                       title="Seçili modülün SOL tarafına ekle"
                                       className="h-7 px-2 rounded-lg bg-[#1F2634]/90 hover:bg-[#2A3346] border border-white/[0.12] hover:border-white/[0.25] text-slate-200 hover:text-white text-[10px] font-semibold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
                                     >
@@ -773,7 +778,7 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                     <button
                                       type="button"
                                       draggable={false}
-                                      onClick={() => onApplyTemplateToActive(tpl.templateId)}
+                                      onClick={() => { onApplyTemplateToActive(tpl.templateId); closeIfMobile(); }}
                                       title="Seçili mevcut modülü bu modelle değiştir"
                                       className="h-7 px-2 rounded-lg bg-[#202735]/90 hover:bg-[#D4A76A]/20 border border-[#D4A76A]/40 text-[#E5B87B] text-[10px] font-semibold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
                                     >
@@ -787,8 +792,8 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                 <button
                                   type="button"
                                   draggable={false}
-                                  onClick={() => onApplyTemplateToActive(tpl.templateId)}
-                                  className="relative z-10 flex-1 flex items-center justify-center h-[176px] cursor-pointer pr-1"
+                                  onClick={() => { onApplyTemplateToActive(tpl.templateId); closeIfMobile(); }}
+                                  className="relative z-10 flex-1 flex items-center justify-center h-[122px] lg:h-[176px] cursor-pointer pr-1"
                                 >
                                   <V3StudioModuleThumbnail
                                     template={tpl}
@@ -802,7 +807,7 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                   type="button"
                                   draggable={false}
                                   data-testid={`v40-add-right-${tpl.templateId}`}
-                                  onClick={() => onAppendTemplateAdjacent(tpl.templateId, "right")}
+                                  onClick={() => { onAppendTemplateAdjacent(tpl.templateId, "right"); closeIfMobile(); }}
                                   title="Seçili modülün SAĞ tarafına ekle"
                                   className="absolute bottom-2.5 right-2.5 z-20 w-7 h-7 rounded-lg bg-[#202735]/95 hover:bg-[#D4A76A] border border-[#D4A76A]/45 text-[#E5B87B] hover:text-[#11151C] flex items-center justify-center shadow-[0_6px_14px_rgba(0,0,0,0.45)] transition cursor-pointer"
                                 >

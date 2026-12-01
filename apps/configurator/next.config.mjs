@@ -5,7 +5,15 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const packagesDir = path.resolve(__dirname, "../../packages");
 
 /** @type {import("next").NextConfig} */
+const APP_BUILD_ID =
+  process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ||
+  process.env.NEXT_PUBLIC_APP_BUILD_ID ||
+  `build_${Date.now()}`;
+
 const nextConfig = {
+  env: {
+    NEXT_PUBLIC_APP_BUILD_ID: APP_BUILD_ID,
+  },
   reactStrictMode: false,
   distDir: process.env.BIRIM_AUDIT_BUILD === "1" ? ".next-v41" : ".next",
   onDemandEntries: {
