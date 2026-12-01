@@ -86,85 +86,96 @@ export function tryBuildHardwareOrFittingMesh(ctx: ComponentMeshBuildContext): T
     const dirSign = isRightHinge ? -1 : 1;
     const doorYaw = comp.rotation?.[1] || 0;
     // NOTE: group origin is at door pivot (z_local = 0 is OUTER face of 18mm door, z_local = -18 is INNER back face of door).
-    // All hinge parts MUST stay at z_local <= -15 so NOTHING ever pokes through the front face of the door!
-    const cupX = dirSign * 21;
+    // All hinge parts stay strictly at z_local <= -15 so NOTHING pokes through the front face of the door!
+    const cupX = dirSign * 21.5;
 
-    // PART A (ROTATES WITH DOOR): Ø35mm Cylindrical Hinge Cup + Oval Flange strictly on INNER back face of door (z_local = -18.5)
+    // PART A (ROTATES WITH DOOR): Flush Ø35mm Cylindrical Hinge Cup + Flange + Connected Cup-to-Pivot Bridge
     const cupMesh = new THREE.Mesh(cylinder, chromeHardwareMat);
-    cupMesh.scale.set(35, 35, 5);
-    cupMesh.position.set(cupX, cy, -16.5);
+    cupMesh.scale.set(35, 35, 4.5);
+    cupMesh.position.set(cupX, cy, -16.8);
     tagSubMesh(cupMesh, userData, comp);
     group.add(cupMesh);
 
     const flangeMesh = new THREE.Mesh(box, chromeHardwareMat);
-    flangeMesh.scale.set(22, 58, 2.5);
-    flangeMesh.position.set(cupX, cy, -19.2);
+    flangeMesh.scale.set(22, 56, 2.2);
+    flangeMesh.position.set(cupX, cy, -19.0);
     tagSubMesh(flangeMesh, userData, comp);
     group.add(flangeMesh);
 
     [-22.5, 22.5].forEach((dy) => {
       const boss = new THREE.Mesh(cylinder, screwHeadMat);
-      boss.scale.set(8, 8, 3);
-      boss.position.set(cupX, cy + dy, -18.5);
+      boss.scale.set(7.5, 7.5, 2.8);
+      boss.position.set(cupX, cy + dy, -18.8);
       tagSubMesh(boss, userData, comp);
       group.add(boss);
     });
 
-    // PART B (STATIONARY ON CARCASS SIDE PANEL): Counter-rotate by -doorYaw around hinge pivot (0, cy, 0)
-    // Positioned inside the carcass at z_local = -42..-22 so it stays bolted to the inner side panel!
+    // Connected cup knuckle housing bridging continuously from cup center toward pivot axis
+    const cupBridge = new THREE.Mesh(box, chromeHardwareMat);
+    cupBridge.scale.set(14, 15, 6);
+    cupBridge.position.set(dirSign * 14.5, cy, -21.2);
+    tagSubMesh(cupBridge, userData, comp);
+    group.add(cupBridge);
+
+    // PART B (STATIONARY ON CARCASS SIDE PANEL): Cruciform mounting plate bolted FLUSH to inner gable + continuous hinge arm
     const carcassFixedGroup = new THREE.Group();
-    // On +45° diagonal corner doors, rotation[1] at closed state is +diagAngle (~0.785 rad),
-    // so counter-rotating by -(doorYaw) aligns with the front-return Z panel; shift plateX = -22 so it stays strictly inside x <= wingD - 14!
     carcassFixedGroup.rotation.y = -doorYaw;
 
-    const plateX = isDiag45Hinge ? -22 : dirSign * 5;
-    const plateZ = isDiag45Hinge ? -28 : -42;
+    const plateX = isDiag45Hinge ? -20 : dirSign * 1.8;
+    const plateZ = isDiag45Hinge ? -28 : -38;
+
+    // Cruciform vertical mounting wing (flush against inner carcass wall)
     const mountWingVert = new THREE.Mesh(box, chromeHardwareMat);
-    mountWingVert.scale.set(6, 54, 16);
+    mountWingVert.scale.set(3.6, 52, 14);
     mountWingVert.position.set(plateX, cy, plateZ);
     tagSubMesh(mountWingVert, userData, comp);
     carcassFixedGroup.add(mountWingVert);
 
+    // Horizontal clip-on base plate
     const mountWingHoriz = new THREE.Mesh(box, chromeHardwareMat);
-    mountWingHoriz.scale.set(8, 18, 32);
-    mountWingHoriz.position.set(plateX + dirSign * 2, cy, plateZ + 4);
+    mountWingHoriz.scale.set(7.5, 16, 28);
+    mountWingHoriz.position.set(plateX + dirSign * 3.2, cy, plateZ + 4);
     tagSubMesh(mountWingHoriz, userData, comp);
     carcassFixedGroup.add(mountWingHoriz);
 
+    // Two Euro-screw heads on cruciform plate
     [-16, 16].forEach((dy) => {
       const mountScrew = new THREE.Mesh(sphere, screwHeadMat);
-      mountScrew.scale.set(6.5, 6.5, 6.5);
-      mountScrew.position.set(plateX + dirSign * 3, cy + dy, plateZ);
+      mountScrew.scale.set(5.5, 5.5, 5.5);
+      mountScrew.position.set(plateX + dirSign * 2.2, cy + dy, plateZ);
       tagSubMesh(mountScrew, userData, comp);
       carcassFixedGroup.add(mountScrew);
     });
 
+    // Continuous sleek CLIP top hinge arm reaching all the way forward to the pivot knuckle (zero floating gap!)
     const armBody = new THREE.Mesh(box, chromeHardwareMat);
-    armBody.scale.set(13, 15, 24);
-    armBody.position.set(plateX + dirSign * 6, cy, -33);
+    armBody.scale.set(11.5, 13.5, 30);
+    armBody.position.set(plateX + dirSign * 6.5, cy, plateZ + 11);
     tagSubMesh(armBody, userData, comp);
     carcassFixedGroup.add(armBody);
 
-    const damperMesh = new THREE.Mesh(cylinder, darkDamperMat);
-    damperMesh.scale.set(10, 10, 20);
-    damperMesh.position.set(plateX + dirSign * 6, cy + 3, -32);
+    // Integrated top BLUMOTION cover cap
+    const damperMesh = new THREE.Mesh(box, darkDamperMat);
+    damperMesh.scale.set(9.5, 3.2, 22);
+    damperMesh.position.set(plateX + dirSign * 6.5, cy + 7.2, plateZ + 10);
     tagSubMesh(damperMesh, userData, comp);
     carcassFixedGroup.add(damperMesh);
 
     group.add(carcassFixedGroup);
 
-    // PART C (ARTICULATED FOLDING GOOSENECK LINKAGE ARM): Strictly behind inner door face (z_local = -25)
+    // PART C (CONNECTED ARTICULATED TWIN-LINK SCISSOR KNUCKLE): Bridges arm nose to cup bridge seamlessly
     const linkGroup = new THREE.Group();
-    linkGroup.rotation.y = -doorYaw * 0.48;
+    linkGroup.rotation.y = -doorYaw * 0.5;
+
     const neckLink = new THREE.Mesh(box, chromeHardwareMat);
-    neckLink.scale.set(14, 13, 14);
-    neckLink.position.set(dirSign * 13, cy, -25);
+    neckLink.scale.set(12, 12, 11);
+    neckLink.position.set(dirSign * 10.5, cy, -22.5);
     tagSubMesh(neckLink, userData, comp);
     linkGroup.add(neckLink);
 
     const pivotPin = new THREE.Mesh(cylinderY, screwHeadMat);
-    pivotPin.scale.set(6, 18, 6);
-    pivotPin.position.set(dirSign * 9, cy, -21);
+    pivotPin.scale.set(5.2, 16, 5.2);
+    pivotPin.position.set(dirSign * 8.5, cy, -21.5);
     tagSubMesh(pivotPin, userData, comp);
     linkGroup.add(pivotPin);
 
@@ -336,7 +347,7 @@ export function tryBuildHardwareOrFittingMesh(ctx: ComponentMeshBuildContext): T
     const lblLow = (comp.label || "").toLowerCase();
     const isHettich = lblLow.includes("hettich");
     const isBallBearingSide = lblLow.includes("teleskopik") || lblLow.includes("bilyalı") || lblLow.includes("yan ray");
-    const isWoodenUndermount = lblLow.includes("movento") || lblLow.includes("tandem") || lblLow.includes("gizli");
+    const isWoodenUndermount = lblLow.includes("movento") || lblLow.includes("tandem") || lblLow.includes("gizli") || lblLow.includes("çift");
     const inwardSign = isRightSlide ? -1 : 1;
     const railLen = Math.max(140, d);
     const pullExt = Math.max(0, comp.drawerPullExtensionMm || 0);
@@ -348,112 +359,164 @@ export function tryBuildHardwareOrFittingMesh(ctx: ComponentMeshBuildContext): T
     const darkPolymerMat = SHARED_DARK_POLYMER_MAT;
     const latchAccentMat = isHettich ? SHARED_LATCH_HETTICH_MAT : SHARED_LATCH_BLUM_MAT;
 
-    // A. Outer Carcass Mounting C-Channel (bolted flush to carcass side wall, strictly bounded to `h`)
-    const wallX = isRightSlide ? w - 2.2 : 2.2;
+    // A. Stage 1 — Fixed Outer Carcass Mounting Bracket (0% travel, bolted flush to carcass side wall)
+    // For Blum MOVENTO concealed undermount: outer web stays strictly in the 5mm side gap & below the 16mm wooden drawer side wall!
+    const wallX = isRightSlide ? w - 1.4 : 1.4;
     const outerWeb = new THREE.Mesh(box, zincSteelMat);
-    outerWeb.scale.set(2.8, Math.max(10, h * 0.92), railLen);
-    outerWeb.position.set(wallX, cy, cz);
+    outerWeb.scale.set(2.2, isWoodenUndermount ? Math.max(12, h * 0.56) : Math.max(12, h * 0.94), railLen);
+    outerWeb.position.set(wallX, isWoodenUndermount ? cy - h * 0.22 : cy, cz);
     tagSubMesh(outerWeb, userData, comp);
     group.add(outerWeb);
 
-    [-1, 1].forEach((vy) => {
-      const flange = new THREE.Mesh(box, zincSteelMat);
-      flange.scale.set(8.5, 2.0, railLen * 0.98);
-      flange.position.set(wallX + inwardSign * 3.8, cy + vy * (h * 0.42), cz);
-      tagSubMesh(flange, userData, comp);
-      group.add(flange);
-    });
+    // Lower horizontal L-return bracket passing UNDER the 16mm wooden drawer side wall into the underside recess
+    const lowerFlange = new THREE.Mesh(box, zincSteelMat);
+    lowerFlange.scale.set(isWoodenUndermount ? Math.min(26, w * 0.76) : 8.5, 2.2, railLen * 0.99);
+    lowerFlange.position.set(
+      wallX + inwardSign * (isWoodenUndermount ? Math.min(12.5, w * 0.38) : 3.8),
+      cy - h * 0.44,
+      cz
+    );
+    tagSubMesh(lowerFlange, userData, comp);
+    group.add(lowerFlange);
 
-    // System 32 Euro mounting screws (axis along X -> cylinderY rotated around Z by PI/2)
-    const screwOffsetsFromFront = [37, 69, Math.min(railLen - 45, 261), Math.max(110, railLen - 37)];
+    if (!isWoodenUndermount) {
+      const upperFlange = new THREE.Mesh(box, zincSteelMat);
+      upperFlange.scale.set(8.5, 2.0, railLen * 0.98);
+      upperFlange.position.set(wallX + inwardSign * 4.4, cy + h * 0.43, cz);
+      tagSubMesh(upperFlange, userData, comp);
+      group.add(upperFlange);
+    }
+
+    // System 32 Euro mounting screws (37mm, 69mm, 165mm, 261mm, rear)
+    const screwOffsetsFromFront = [37, 69, 165, Math.min(railLen - 45, 261), Math.max(110, railLen - 37)];
     screwOffsetsFromFront.forEach((zFromFront) => {
       const sz = d - zFromFront;
       if (sz < 16 || sz > d - 16) return;
       const screw = new THREE.Mesh(cylinderY, screwHeadMat);
       screw.rotation.z = Math.PI / 2;
-      screw.scale.set(5.0, 2.4, 5.0);
-      screw.position.set(wallX + inwardSign * 1.8, cy, sz);
+      screw.scale.set(5.2, 2.4, 5.2);
+      screw.position.set(wallX + inwardSign * 1.4, cy - (isWoodenUndermount ? h * 0.26 : 0), sz);
       tagSubMesh(screw, userData, comp);
       group.add(screw);
     });
 
-    // B. Middle Telescopic Synchronized Carriage + Ball/Roller Cage
-    const midX = wallX + inwardSign * 6.4;
+    // B. Stage 2 — Middle Synchronized Full-Extension Rail (Çift Açılım 50% kinematic stage, tucked UNDER wooden drawer box)
+    const midX = wallX + inwardSign * (isWoodenUndermount ? Math.min(21.5, w * 0.64) : 6.4);
+    const midStageGroup = new THREE.Group();
+    midStageGroup.position.set(0, 0, midTravelZ);
+
     const midCarriage = new THREE.Mesh(box, innerCarriageMat);
-    midCarriage.scale.set(4.8, Math.max(8, h * 0.52), railLen * 0.88);
-    midCarriage.position.set(midX, cy, cz + midTravelZ + railLen * 0.04);
+    midCarriage.scale.set(isWoodenUndermount ? 7.5 : 4.8, isWoodenUndermount ? 9.5 : Math.max(9, h * 0.44), railLen * 0.90);
+    midCarriage.position.set(midX, isWoodenUndermount ? cy - h * 0.14 : cy, cz + railLen * 0.03);
     tagSubMesh(midCarriage, userData, comp);
-    group.add(midCarriage);
+    midStageGroup.add(midCarriage);
 
+    // Blum signature dark-polymer synchronized roller carriage (makara kızağı)
     const rollerCage = new THREE.Mesh(box, darkPolymerMat);
-    rollerCage.scale.set(2.6, Math.min(7.5, h * 0.42), railLen * 0.56);
-    rollerCage.position.set(midX - inwardSign * 1.4, cy, cz + midTravelZ);
+    rollerCage.scale.set(3.8, isWoodenUndermount ? 7.5 : Math.min(9.0, h * 0.36), railLen * 0.64);
+    rollerCage.position.set(midX - inwardSign * 1.6, isWoodenUndermount ? cy - h * 0.16 : cy, cz + railLen * 0.04);
     tagSubMesh(rollerCage, userData, comp);
-    group.add(rollerCage);
+    midStageGroup.add(rollerCage);
 
-    // C. Inner Undermount Drawer Support L-Rail (flush against underside of drawer bottom!)
-    const innerX = wallX + inwardSign * 11.2;
+    // Precision synchronized carriage rollers (visible underneath when drawer pulls out in Çift Açılım)
+    if (isWoodenUndermount) {
+      [0.22, 0.42, 0.62, 0.80].forEach((tFrac) => {
+        const roller = new THREE.Mesh(cylinderY, chromeHardwareMat);
+        roller.rotation.z = Math.PI / 2;
+        roller.scale.set(4.8, 3.6, 4.8);
+        roller.position.set(midX + inwardSign * 0.8, cy - h * 0.18, railLen * tFrac);
+        tagSubMesh(roller, userData, comp);
+        midStageGroup.add(roller);
+      });
+    }
+
+    // C. Stage 3 — Inner Undermount Drawer Support Rail + T51.7601 4D Locking Device (100% travel, completely inside 13mm underside pocket)
+    const innerX = wallX + inwardSign * (isWoodenUndermount ? Math.min(26.5, w * 0.78) : 11.2);
+    const innerStageGroup = new THREE.Group();
+    innerStageGroup.position.set(0, 0, innerTravelZ);
+
+    // Horizontal undermount support blade cradling the 13mm wooden drawer bottom recess
     const supportShelf = new THREE.Mesh(box, zincSteelMat);
-    supportShelf.scale.set(8.8, 2.8, railLen * 0.94);
-    supportShelf.position.set(innerX, cy + h * 0.36, cz + innerTravelZ);
+    supportShelf.scale.set(isWoodenUndermount ? 12.5 : 8.8, 2.8, railLen * 0.95);
+    supportShelf.position.set(innerX, cy + h * 0.36, cz);
     tagSubMesh(supportShelf, userData, comp);
-    group.add(supportShelf);
+    innerStageGroup.add(supportShelf);
 
-    // D. Hydraulic Soft-Close Damper Cylinder (axis along Z -> `cylinder` with NO rotation!)
-    const damperLen = Math.min(115, railLen * 0.3);
-    const damperZ = Math.max(60, railLen * 0.26);
+    // Vertical inner runner stiffener web engaging the middle synchronized carriage
+    if (isWoodenUndermount) {
+      const innerWeb = new THREE.Mesh(box, zincSteelMat);
+      innerWeb.scale.set(2.2, Math.max(8, h * 0.36), railLen * 0.94);
+      innerWeb.position.set(innerX - inwardSign * 4.5, cy + h * 0.14, cz);
+      tagSubMesh(innerWeb, userData, comp);
+      innerStageGroup.add(innerWeb);
+    }
+
+    // D. BLUMOTION Hydraulic Soft-Close Damper Cylinder (fixed inside outer carcass rail)
+    const damperLen = Math.min(125, railLen * 0.32);
+    const damperZ = Math.max(58, railLen * 0.24);
     const damperBody = new THREE.Mesh(cylinder, darkPolymerMat);
-    damperBody.scale.set(7.5, 7.5, damperLen);
-    damperBody.position.set(midX + inwardSign * 1.2, cy - h * 0.24, damperZ);
+    damperBody.scale.set(7.8, 7.8, damperLen);
+    damperBody.position.set(midX + inwardSign * 1.4, cy - h * 0.28, damperZ);
     tagSubMesh(damperBody, userData, comp);
     group.add(damperBody);
 
     const damperRod = new THREE.Mesh(cylinder, chromeHardwareMat);
-    damperRod.scale.set(3.2, 3.2, damperLen * 0.65);
-    damperRod.position.set(midX + inwardSign * 1.2, cy - h * 0.24, damperZ + damperLen * 0.68);
+    damperRod.scale.set(3.2, 3.2, damperLen * 0.68);
+    damperRod.position.set(midX + inwardSign * 1.4, cy - h * 0.28, damperZ + damperLen * 0.68);
     tagSubMesh(damperRod, userData, comp);
     group.add(damperRod);
 
-    // E. Front 4D Locking Device Latch (Blum Orange / Hettich Slate)
+    // E. Blum Orange T51.7601 Front 4D Locking Device Latch (moves 100% with drawer inner rail)
     const frontLatch = new THREE.Mesh(box, latchAccentMat);
-    frontLatch.scale.set(14, 9.5, 32);
-    frontLatch.position.set(innerX + inwardSign * 3.5, cy + h * 0.22, d + innerTravelZ - 18);
+    frontLatch.scale.set(15.5, 9.5, 36);
+    frontLatch.position.set(innerX + inwardSign * 3.8, cy + h * 0.22, d - 20);
     tagSubMesh(frontLatch, userData, comp);
-    group.add(frontLatch);
+    innerStageGroup.add(frontLatch);
 
     if (!isBallBearingSide) {
       const latchTrigger = new THREE.Mesh(box, darkPolymerMat);
-      latchTrigger.scale.set(9, 4.5, 16);
-      latchTrigger.position.set(innerX + inwardSign * 5.2, cy + h * 0.05, d + innerTravelZ - 12);
+      latchTrigger.scale.set(10, 4.5, 18);
+      latchTrigger.position.set(innerX + inwardSign * 5.6, cy + h * 0.04, d - 13);
       tagSubMesh(latchTrigger, userData, comp);
-      group.add(latchTrigger);
+      innerStageGroup.add(latchTrigger);
 
-      // Authentic Blum MOVENTO / TANDEM rear steel locating hook pin (Ø6x10mm) engaging wooden drawer back
+      // Authentic Blum MOVENTO 760H rear steel locating hook pin (Ø6x10mm) + orange tilt-adjustment cam
       if (isWoodenUndermount) {
-        const rearHook = new THREE.Mesh(cylinderY, chromeHardwareMat);
-        rearHook.scale.set(5.5, 11, 5.5);
-        rearHook.position.set(innerX + inwardSign * 1.8, cy + h * 0.48 + 4.5, 14);
-        tagSubMesh(rearHook, userData, comp);
-        group.add(rearHook);
+        const rearHookPin = new THREE.Mesh(cylinderY, chromeHardwareMat);
+        rearHookPin.scale.set(5.5, 11.5, 5.5);
+        rearHookPin.position.set(innerX + inwardSign * 1.6, cy + h * 0.48 + 4.5, 14);
+        tagSubMesh(rearHookPin, userData, comp);
+        innerStageGroup.add(rearHookPin);
+
+        const rearTiltCam = new THREE.Mesh(box, latchAccentMat);
+        rearTiltCam.scale.set(7.5, 6.5, 14);
+        rearTiltCam.position.set(innerX + inwardSign * 0.8, cy + h * 0.28, 28);
+        tagSubMesh(rearTiltCam, userData, comp);
+        innerStageGroup.add(rearTiltCam);
       }
     } else {
-      // Side-mounted ball-bearing telescopic runner: visible chrome steel bearing balls along track
+      // Side-mounted ball-bearing telescopic runner: chrome steel bearing balls travel with middle cage (50%)
       for (let bi = 0; bi < 4; bi++) {
         const ball = new THREE.Mesh(cylinderY, chromeHardwareMat);
         ball.rotation.z = Math.PI / 2;
         ball.scale.set(3.2, 3.2, 3.2);
         ball.position.set(midX, cy, Math.max(24, (bi + 1) * (railLen / 5)));
         tagSubMesh(ball, userData, comp);
-        group.add(ball);
+        midStageGroup.add(ball);
       }
     }
 
-    // F. Rear Positioning Hook Pin (axis along Z -> `cylinder` with NO rotation!)
+    // F. Rear Positioning Hook Pin (moves 100% with inner drawer support rail)
     const rearHook = new THREE.Mesh(cylinder, chromeHardwareMat);
     rearHook.scale.set(4.5, 4.5, 14);
     rearHook.position.set(innerX, cy + h * 0.34, 10);
     tagSubMesh(rearHook, userData, comp);
-    group.add(rearHook);
+    innerStageGroup.add(rearHook);
+
+    group.add(midStageGroup);
+    group.add(innerStageGroup);
+    group.userData.drawerSlideMidStage = midStageGroup;
+    group.userData.drawerSlideInnerStage = innerStageGroup;
 
     return group;
   }

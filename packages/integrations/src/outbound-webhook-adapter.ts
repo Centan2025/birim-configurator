@@ -224,10 +224,17 @@ export function assertSafeOutboundWebhookUrl(rawUrl: string): URL {
  * Resolves DNS A/AAAA records on Node.js runtimes prior to outbound HTTP dispatch
  * to defeat DNS-rebinding domains pointing to internal VPC or cloud metadata IPs.
  */
-export async function verifyOutboundWebhookDnsSafety(parsedUrl: URL): Promise<void> {
+export interface VerifiedWebhookDnsPin {
+  address: string;
+  family: 4 | 6;
+}
+
+export async function verifyOutboundWebhookDnsSafety(
+  parsedUrl: URL
+): Promise<VerifiedWebhookDnsPin | null> {
   assertSafeOutboundWebhookUrl(parsedUrl.toString());
   const host = parsedUrl.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (typeof process === "undefined" || !process.versions?.node) return;
+  if (typeof process === "undefined" || !process.versions?.node) return null;
 
   try {
     // Dynamic require keeps client/Edge bundlers free of hard node:dns coupling
@@ -237,7 +244,7 @@ export async function verifyOutboundWebhookDnsSafety(parsedUrl: URL): Promise<vo
       if (process.env?.NODE_ENV === "production") {
         throw new Error(`SSRF koruması: Webhook alan adı (${host}) çözümlenemedi.`);
       }
-      return;
+      return null;
     }
     for (const rec of records) {
       if (isPrivateOrReservedIpAddress(rec.address)) {
@@ -246,6 +253,11 @@ export async function verifyOutboundWebhookDnsSafety(parsedUrl: URL): Promise<vo
         );
       }
     }
+    const primary = records[0];
+    return {
+      address: primary.address,
+      family: primary.family === 6 ? 6 : 4,
+    };
   } catch (err) {
     if (err instanceof Error && err.message.startsWith("SSRF koruması:")) {
       throw err;
@@ -257,6 +269,7 @@ export async function verifyOutboundWebhookDnsSafety(parsedUrl: URL): Promise<vo
         `SSRF koruması: Webhook hedef DNS doğrulaması başarısız (${host}).`
       );
     }
+    return null;
   }
 }
 
@@ -329,12 +342,33 @@ export class OutboundWebhookErpAdapter {
       record.updatedAt = new Date().toISOString();
       try {
         const parsedTarget = assertSafeOutboundWebhookUrl(this.endpointUrl);
-        await verifyOutboundWebhookDnsSafety(parsedTarget);
+        const pinnedDns = await verifyOutboundWebhookDnsSafety(parsedTarget);
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 15_000);
+        let pinnedDispatcher: { close?: () => Promise<void> } | undefined;
+        if (pinnedDns && typeof process !== "undefined" && process.env?.NODE_ENV === "production") {
+          try {
+            const undiciMod = require("undici") as {
+              Agent?: new (opts: unknown) => { close?: () => Promise<void> };
+            };
+            if (undiciMod?.Agent) {
+              pinnedDispatcher = new undiciMod.Agent({
+                connect: {
+                  lookup: (
+                    _hostname: string,
+                    _opts: unknown,
+                    cb: (err: Error | null, address: string, family: number) => void
+                  ) => cb(null, pinnedDns.address, pinnedDns.family),
+                },
+              });
+            }
+          } catch {
+            // Optional undici pin unavailable; redirect: "error" + pre-flight DNS safety remain active
+          }
+        }
         let res: Response;
         try {
-          res = await fetch(this.endpointUrl, {
+          const fetchInit: RequestInit & { dispatcher?: unknown } = {
             method: "POST",
             redirect: "error",
             headers: {
@@ -347,9 +381,12 @@ export class OutboundWebhookErpAdapter {
             },
             body: rawBody,
             signal: controller.signal,
-          });
+            ...(pinnedDispatcher ? { dispatcher: pinnedDispatcher } : {}),
+          };
+          res = await fetch(this.endpointUrl, fetchInit);
         } finally {
           clearTimeout(timer);
+          void pinnedDispatcher?.close?.();
         }
         record.lastHttpStatus = res.status;
         if (res.ok) {

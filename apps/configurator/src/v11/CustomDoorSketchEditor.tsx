@@ -1,24 +1,17 @@
 "use client";
-import { NumericInput } from "../components/ui/NumericInput";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  Upload,
-  Download,
-  Undo2,
-  Trash2,
-  MousePointer,
-  PenTool,
   X,
-  Ruler,
+  RotateCcw,
   Layers,
-  Plus,
-  Scissors,
-  ZoomIn,
-  ZoomOut,
-  AlertTriangle,
+  SlidersHorizontal,
   CheckCircle2,
+  AlertTriangle,
+  Sparkles,
+  Maximize2,
+  ZoomIn,
 } from "lucide-react";
 import type { DoorCrossSectionProfile } from "@birim/core";
 
@@ -36,6 +29,9 @@ export interface CustomDoorProfilePreset {
   svgPaths?: string[];
   customCadPolygon?: Array<{ x: number; y: number }>;
   thicknessMm?: number;
+  surfaceFinishId?: string;
+  surfacePattern?: SurfacePatternId;
+  edgeTreatment?: EdgeTreatmentId;
 }
 
 interface CustomDoorSketchEditorProps {
@@ -44,1110 +40,1092 @@ interface CustomDoorSketchEditorProps {
   onCancel: () => void;
 }
 
-type CadMode = "edit" | "polyline";
+type StarterKey = "flat" | "bevel_45" | "j_pull" | "shaker" | "cove" | "glass_rabbet";
+type SurfacePatternId = "flat" | "shaker" | "fluted" | "arched" | "center_glass";
+type EdgeTreatmentId = "pvc_08" | "bevel_paint" | "r2_soft" | "matte_lacquer";
 
-const MAX_PROF_W_MM = 80;
-const PAD_L = 34;
-const PAD_R = 20;
-const PAD_T = 26;
-const PAD_B = 28;
-const VB_W = 460;
-const VB_H = 260;
+interface SurfaceMaterialOption {
+  id: string;
+  label: string;
+  frontTop: string;
+  frontBot: string;
+  sideColor: string;
+  grain: boolean;
+  gloss: boolean;
+  glass: boolean;
+  swatch: string;
+}
+
+const SURFACE_MATERIALS: SurfaceMaterialOption[] = [
+  {
+    id: "natural_oak",
+    label: "Doğal Meşe",
+    frontTop: "#DFB584",
+    frontBot: "#B48350",
+    sideColor: "#8D5F34",
+    grain: true,
+    gloss: false,
+    glass: false,
+    swatch: "linear-gradient(135deg,#E2B98A,#9F6E40)",
+  },
+  {
+    id: "walnut",
+    label: "Ceviz Kaplama",
+    frontTop: "#8B5E3C",
+    frontBot: "#5A3820",
+    sideColor: "#422714",
+    grain: true,
+    gloss: false,
+    glass: false,
+    swatch: "linear-gradient(135deg,#8E613E,#4A2C18)",
+  },
+  {
+    id: "silk_matte_cream",
+    label: "İpek Mat Lake",
+    frontTop: "#ECE7DD",
+    frontBot: "#D4CEC2",
+    sideColor: "#B5AEA0",
+    grain: false,
+    gloss: false,
+    glass: false,
+    swatch: "linear-gradient(135deg,#F4F0E8,#CFC8BA)",
+  },
+  {
+    id: "high_gloss_white",
+    label: "High Gloss Beyaz",
+    frontTop: "#F8FAFC",
+    frontBot: "#E2E8F0",
+    sideColor: "#CBD5E1",
+    grain: false,
+    gloss: true,
+    glass: false,
+    swatch: "linear-gradient(135deg,#FFFFFF,#CBD5E1)",
+  },
+  {
+    id: "anthracite_matte",
+    label: "Antrasit Mat",
+    frontTop: "#475569",
+    frontBot: "#283241",
+    sideColor: "#1E2633",
+    grain: false,
+    gloss: false,
+    glass: false,
+    swatch: "linear-gradient(135deg,#526075,#222B38)",
+  },
+  {
+    id: "smoked_glass",
+    label: "Füme Cam + Alu",
+    frontTop: "#334155",
+    frontBot: "#1E293B",
+    sideColor: "#0F172A",
+    grain: false,
+    gloss: true,
+    glass: true,
+    swatch: "linear-gradient(135deg,#475569,#0F172A)",
+  },
+];
 
 const SECTION_STARTERS: Record<
-  "flat" | "bevel_45" | "j_pull" | "shaker" | "cove" | "glass_rabbet",
+  StarterKey,
   {
     label: string;
+    desc: string;
     baseProfile: DoorCrossSectionProfile;
+    defaultPattern: SurfacePatternId;
     isGlass: boolean;
     pts: (t: number) => CadPtMm[];
   }
 > = {
   flat: {
-    label: "Düz",
+    label: "Düz Modern",
+    desc: "Sade 90° kenar",
     baseProfile: "flat_slab",
+    defaultPattern: "flat",
     isGlass: false,
     pts: (t) => [
       { x: 0, y: t },
-      { x: 60, y: t },
+      { x: 65, y: t },
     ],
   },
   bevel_45: {
-    label: "45° Pah",
-    baseProfile: "custom_cad_profile",
+    label: "45° Pahlı",
+    desc: "Üst/yan eğimli tutuş",
+    baseProfile: "bevel_45",
+    defaultPattern: "flat",
     isGlass: false,
     pts: (t) => [
       { x: 0, y: Math.max(4, t - 10) },
       { x: 10, y: t },
-      { x: 60, y: t },
+      { x: 65, y: t },
     ],
   },
   j_pull: {
-    label: "J-Kulp",
-    baseProfile: "custom_cad_profile",
+    label: "J-Kulp Kanalı",
+    desc: "CNC gizli parmak oyuğu",
+    baseProfile: "j_pull_bevel",
+    defaultPattern: "flat",
     isGlass: false,
     pts: (t) => [
       { x: 0, y: Math.max(5, t - 11) },
-      { x: 16, y: Math.max(5, t - 11) },
-      { x: 24, y: t },
-      { x: 60, y: t },
+      { x: 6, y: Math.max(5, t - 11) },
+      { x: 12, y: Math.max(8, t - 5) },
+      { x: 18, y: t },
+      { x: 65, y: t },
     ],
   },
   shaker: {
-    label: "Shaker",
-    baseProfile: "custom_cad_profile",
+    label: "Çerçeveli Shaker",
+    desc: "65 mm seren + göbek",
+    baseProfile: "shaker_frame",
+    defaultPattern: "shaker",
     isGlass: false,
     pts: (t) => [
       { x: 0, y: t },
-      { x: 45, y: t },
-      { x: 48, y: Math.max(6, t - 6) },
-      { x: 75, y: Math.max(6, t - 6) },
+      { x: 46, y: t },
+      { x: 52, y: Math.max(8, t - 6) },
+      { x: 65, y: Math.max(8, t - 6) },
     ],
   },
   cove: {
-    label: "Kavisli",
-    baseProfile: "custom_cad_profile",
+    label: "Kemerli / Fitilli",
+    desc: "Yumuşak iç bükey kademe",
+    baseProfile: "cove_arch",
+    defaultPattern: "fluted",
     isGlass: false,
     pts: (t) => [
-      { x: 0, y: Math.max(6, t - 1) },
-      { x: 10, y: t },
-      { x: 22, y: Math.max(6, t - 5) },
-      { x: 38, y: Math.max(5, t - 9) },
-      { x: 54, y: Math.max(5, t - 10) },
-      { x: 70, y: Math.max(5, t - 10) },
+      { x: 0, y: t },
+      { x: 34, y: t },
+      { x: 40, y: Math.max(10, t - 3) },
+      { x: 48, y: Math.max(8, t - 6) },
+      { x: 65, y: Math.max(8, t - 6) },
     ],
   },
   glass_rabbet: {
     label: "Cam Lamba",
+    desc: "4 mm cam yuvası",
     baseProfile: "center_glass_frame",
+    defaultPattern: "center_glass",
     isGlass: true,
     pts: (t) => [
       { x: 0, y: t },
       { x: 44, y: t },
-      { x: 44, y: Math.max(4, t - 9) },
-      { x: 65, y: Math.max(4, t - 9) },
+      { x: 44, y: Math.max(6, t - 9) },
+      { x: 65, y: Math.max(6, t - 9) },
     ],
   },
 };
 
-function appendBulgeArc(
-  out: Array<[number, number]>,
-  p1: [number, number],
-  p2: [number, number],
-  bulge: number
-) {
-  if (Math.abs(bulge) < 1e-4) {
-    out.push(p2);
-    return;
-  }
-  const dx = p2[0] - p1[0];
-  const dy = p2[1] - p1[1];
-  const chord = Math.hypot(dx, dy);
-  if (chord < 1e-4) {
-    out.push(p2);
-    return;
-  }
-  const theta = 4 * Math.atan(bulge);
-  const r = chord / (2 * Math.sin(Math.abs(theta) / 2));
-  const mx = (p1[0] + p2[0]) / 2;
-  const my = (p1[1] + p2[1]) / 2;
-  const h = Math.sqrt(Math.max(0, r * r - (chord * chord) / 4)) * (bulge > 0 ? 1 : -1);
-  const nx = -dy / chord;
-  const ny = dx / chord;
-  const cx = mx + h * nx;
-  const cy = my + h * ny;
-  const a1 = Math.atan2(p1[1] - cy, p1[0] - cx);
-  const steps = 6;
-  for (let s = 1; s <= steps; s++) {
-    const ang = a1 + (theta * s) / steps;
-    out.push([cx + r * Math.cos(ang), cy + r * Math.sin(ang)]);
-  }
-}
+const SCALE_PRESETS = [
+  { id: "drawer", label: "Çekmece", w: 600, h: 180 },
+  { id: "wall", label: "Üst Dolap", w: 450, h: 720 },
+  { id: "wardrobe", label: "Gardırop", w: 500, h: 2200 },
+  { id: "wide", label: "Geniş Kapak", w: 800, h: 2400 },
+] as const;
 
-function parseDxfToPointsMm(text: string, thicknessMm: number): CadPtMm[] {
-  const lines = text.split(/\r?\n/).map((l) => l.trim());
-  let unitScale = 1;
-  for (let k = 0; k < lines.length - 3; k++) {
-    if (lines[k] === "$INSUNITS" && lines[k + 2] === "70") {
-      const u = Number(lines[k + 3]);
-      if (u === 5) unitScale = 10; // cm -> mm
-      else if (u === 6) unitScale = 1000; // m -> mm
-    }
-  }
-  const rawPts: Array<[number, number]> = [];
-  let i = 0;
-  while (i < lines.length - 1) {
-    if (lines[i] === "0" && lines[i + 1] === "LWPOLYLINE") {
-      const verts: Array<{ x: number; y: number; bulge: number }> = [];
-      let curX: number | null = null;
-      let curY: number | null = null;
-      i += 2;
-      while (i < lines.length - 1 && lines[i] !== "0") {
-        const code = lines[i];
-        const val = Number(lines[i + 1]);
-        if (code === "10") {
-          if (curX !== null && curY !== null) verts.push({ x: curX, y: curY, bulge: 0 });
-          curX = val * unitScale;
-          curY = null;
-        } else if (code === "20" && curX !== null) {
-          curY = val * unitScale;
-        } else if (code === "42" && verts.length > 0) {
-          verts[verts.length - 1].bulge = Number(lines[i + 1]) || 0;
-        } else if (code === "42" && curX !== null && curY !== null) {
-          verts.push({ x: curX, y: curY, bulge: Number(lines[i + 1]) || 0 });
-          curX = null;
-          curY = null;
-        }
-        i += 2;
-      }
-      if (curX !== null && curY !== null) verts.push({ x: curX, y: curY, bulge: 0 });
-      if (verts.length >= 2) {
-        rawPts.push([verts[0].x, verts[0].y]);
-        for (let v = 0; v < verts.length - 1; v++) {
-          appendBulgeArc(
-            rawPts,
-            [verts[v].x, verts[v].y],
-            [verts[v + 1].x, verts[v + 1].y],
-            verts[v].bulge
-          );
-        }
-        break;
-      }
-      continue;
-    }
-    if (lines[i] === "0" && lines[i + 1] === "ARC") {
-      let cx = 0, cy = 0, r = 10, a1 = 0, a2 = 90;
-      i += 2;
-      while (i < lines.length - 1 && lines[i] !== "0") {
-        const code = lines[i];
-        const val = Number(lines[i + 1]);
-        if (code === "10") cx = val * unitScale;
-        else if (code === "20") cy = val * unitScale;
-        else if (code === "40") r = val * unitScale;
-        else if (code === "50") a1 = val;
-        else if (code === "51") a2 = val;
-        i += 2;
-      }
-      const sweep = ((a2 - a1 + 360) % 360) || 360;
-      for (let s = 0; s <= 6; s++) {
-        const rad = ((a1 + (sweep * s) / 6) * Math.PI) / 180;
-        rawPts.push([cx + r * Math.cos(rad), cy + r * Math.sin(rad)]);
-      }
-      continue;
-    }
-    if (lines[i] === "0" && lines[i + 1] === "LINE") {
-      let x1 = 0, y1 = 0, x2 = 0, y2 = 0;
-      i += 2;
-      while (i < lines.length - 1 && lines[i] !== "0") {
-        const code = lines[i];
-        const val = Number(lines[i + 1]) * unitScale;
-        if (code === "10") x1 = val;
-        else if (code === "20") y1 = val;
-        else if (code === "11") x2 = val;
-        else if (code === "21") y2 = val;
-        i += 2;
-      }
-      rawPts.push([x1, y1], [x2, y2]);
-      continue;
-    }
-    i += 1;
-  }
-  if (rawPts.length < 2) return [];
-  const minX = Math.min(...rawPts.map((p) => p[0]));
-  const maxX = Math.max(...rawPts.map((p) => p[0]));
-  const minY = Math.min(...rawPts.map((p) => p[1]));
-  const maxY = Math.max(...rawPts.map((p) => p[1]));
-  const spanX = Math.max(1e-3, maxX - minX);
-  const spanY = Math.max(1e-3, maxY - minY);
-  const targetW = Math.min(MAX_PROF_W_MM, Math.max(20, spanX));
-  return rawPts.slice(0, 36).map(([x, y]) => ({
-    x: Number((((x - minX) / spanX) * targetW).toFixed(1)),
-    y: Number((((y - minY) / spanY) * thicknessMm).toFixed(1)),
-  }));
-}
-
-function parseSvgToPointsMm(text: string, thicknessMm: number): CadPtMm[] {
-  const doc = new DOMParser().parseFromString(text, "image/svg+xml");
-  const pts: Array<[number, number]> = [];
-  doc.querySelectorAll("polyline,polygon").forEach((el) => {
-    const nums = (el.getAttribute("points") || "").trim().split(/[\s,]+/).map(Number);
-    for (let k = 0; k + 1 < nums.length; k += 2) pts.push([nums[k], nums[k + 1]]);
-  });
-  doc.querySelectorAll("line").forEach((el) => {
-    pts.push(
-      [Number(el.getAttribute("x1") || 0), Number(el.getAttribute("y1") || 0)],
-      [Number(el.getAttribute("x2") || 0), Number(el.getAttribute("y2") || 0)]
-    );
-  });
-  if (pts.length < 2) return [];
-  const minX = Math.min(...pts.map((p) => p[0]));
-  const maxX = Math.max(...pts.map((p) => p[0]));
-  const minY = Math.min(...pts.map((p) => p[1]));
-  const maxY = Math.max(...pts.map((p) => p[1]));
-  const spanX = Math.max(1e-3, maxX - minX);
-  const spanY = Math.max(1e-3, maxY - minY);
-  return pts.slice(0, 24).map(([x, y]) => ({
-    x: Number((((x - minX) / spanX) * 65).toFixed(1)),
-    y: Number((((maxY - y) / spanY) * thicknessMm).toFixed(1)),
-  }));
-}
+const MAX_PROF_W_MM = 70;
+const VB_W = 360;
+const VB_H = 148;
+const PAD_L = 28;
+const PAD_R = 16;
+const PAD_T = 18;
+const PAD_B = 22;
 
 export const CustomDoorSketchEditor: React.FC<CustomDoorSketchEditorProps> = ({
   defaultTarget = "door",
   onSave,
   onCancel,
 }) => {
-  const [name, setName] = useState("");
+  const [mounted, setMounted] = useState(false);
   const [target, setTarget] = useState<"door" | "drawer">(defaultTarget);
-  const [thicknessMm, setThicknessMm] = useState(18);
-  const [snapStepMm, setSnapStepMm] = useState<0.5 | 1>(1);
-  const [mode, setMode] = useState<CadMode>("edit");
-  const [baseProfile, setBaseProfile] = useState<DoorCrossSectionProfile>("custom_cad_profile");
-  const [isGlass, setIsGlass] = useState(false);
+  const [label, setLabel] = useState(
+    defaultTarget === "drawer" ? "Özel Klapa Kesiti" : "Özel Kapak Kesiti"
+  );
+  const [thicknessMm, setThicknessMm] = useState<number>(18);
+  const [starter, setStarter] = useState<StarterKey>("shaker");
+  const [points, setPoints] = useState<CadPtMm[]>(() => SECTION_STARTERS.shaker.pts(18));
+  const [surfaceMatId, setSurfaceMatId] = useState<string>("natural_oak");
+  const [surfacePattern, setSurfacePattern] = useState<SurfacePatternId>("shaker");
+  const [edgeTreatment, setEdgeTreatment] = useState<EdgeTreatmentId>("bevel_paint");
 
-  const [pointsMm, setPointsMm] = useState<CadPtMm[]>(() => SECTION_STARTERS.shaker.pts(18));
-  const [history, setHistory] = useState<CadPtMm[][]>([]);
-  const [selectedIdx, setSelectedIdx] = useState<number | null>(1);
-  const [draggingIdx, setDraggingIdx] = useState<number | null>(null);
-  const [polyDraft, setPolyDraft] = useState<CadPtMm[]>([]);
-  const [hoverPt, setHoverPt] = useState<CadPtMm | null>(null);
-  const [chamferMm, setChamferMm] = useState(4);
-  const [filletMm, setFilletMm] = useState(3);
-  const [zoom, setZoom] = useState<1 | 1.5 | 2>(1);
-  const [shiftHeld, setShiftHeld] = useState(false);
-  const [importError, setImportError] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement | null>(null);
+  // 3D Preview & Scalability Tester states
+  const [yawDeg, setYawDeg] = useState<number>(-22);
+  const [previewZoom, setPreviewZoom] = useState<"full" | "section">("full");
+  const [testWidthMm, setTestWidthMm] = useState<number>(defaultTarget === "drawer" ? 600 : 500);
+  const [testHeightMm, setTestHeightMm] = useState<number>(defaultTarget === "drawer" ? 180 : 2200);
+  const [dragPtIdx, setDragPtIdx] = useState<number | null>(null);
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const orbitDragRef = useRef<{ startX: number; startYaw: number } | null>(null);
 
   useEffect(() => {
+    setMounted(true);
     const onKey = (e: KeyboardEvent) => {
-      setShiftHeld(e.shiftKey);
-      if (e.key === "Escape") {
-        if (polyDraft.length > 0) setPolyDraft([]);
-      }
+      if (e.key === "Escape") onCancel();
     };
     window.addEventListener("keydown", onKey);
-    window.addEventListener("keyup", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("keyup", onKey);
-    };
-  }, [polyDraft.length]);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
 
-  const pushHistory = (prev: CadPtMm[]) => setHistory((h) => [...h.slice(-15), prev]);
+  const activeMat = useMemo(
+    () => SURFACE_MATERIALS.find((m) => m.id === surfaceMatId) || SURFACE_MATERIALS[0],
+    [surfaceMatId]
+  );
 
-  const drawW = VB_W - PAD_L - PAD_R;
-  const drawH = VB_H - PAD_T - PAD_B;
-  const toSvgX = (mmX: number) => PAD_L + (mmX / MAX_PROF_W_MM) * drawW;
-  const toSvgY = (mmY: number) => PAD_T + ((thicknessMm - mmY) / thicknessMm) * drawH;
+  const applyStarter = (key: StarterKey) => {
+    setStarter(key);
+    setPoints(SECTION_STARTERS[key].pts(thicknessMm));
+    setSurfacePattern(SECTION_STARTERS[key].defaultPattern);
+    if (SECTION_STARTERS[key].isGlass) {
+      setSurfaceMatId("smoked_glass");
+    }
+  };
 
-  const snapVal = (v: number, min: number, max: number) =>
-    Math.max(min, Math.min(max, Math.round(v / snapStepMm) * snapStepMm));
+  const handleThicknessChange = (nextT: number) => {
+    setThicknessMm(nextT);
+    setPoints((prev) =>
+      prev.map((p) => ({
+        x: p.x,
+        y: Math.min(nextT, Math.max(2, Number(((p.y / thicknessMm) * nextT).toFixed(1)))),
+      }))
+    );
+  };
 
-  const getMmCoords = (e: React.MouseEvent<SVGSVGElement>, anchor?: CadPtMm): CadPtMm => {
-    const rect = e.currentTarget.getBoundingClientRect();
+  // 2D Cross-section SVG coordinate transforms
+  const plotW = VB_W - PAD_L - PAD_R;
+  const plotH = VB_H - PAD_T - PAD_B;
+  const toSvgX = (mmX: number) => PAD_L + (mmX / MAX_PROF_W_MM) * plotW;
+  const toSvgY = (mmY: number) => PAD_T + plotH - (mmY / Math.max(24, thicknessMm + 4)) * plotH;
+  const fromSvgX = (sx: number) =>
+    Math.max(0, Math.min(MAX_PROF_W_MM, Math.round(((sx - PAD_L) / plotW) * MAX_PROF_W_MM)));
+  const fromSvgY = (sy: number) =>
+    Math.max(
+      2,
+      Math.min(
+        thicknessMm,
+        Math.round(((PAD_T + plotH - sy) / plotH) * Math.max(24, thicknessMm + 4))
+      )
+    );
+
+  const handleSectionPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (dragPtIdx === null || !svgRef.current) return;
+    const rect = svgRef.current.getBoundingClientRect();
     const sx = ((e.clientX - rect.left) / rect.width) * VB_W;
     const sy = ((e.clientY - rect.top) / rect.height) * VB_H;
-    let mx = snapVal(((sx - PAD_L) / drawW) * MAX_PROF_W_MM, 0, MAX_PROF_W_MM);
-    let my = snapVal(thicknessMm - ((sy - PAD_T) / drawH) * thicknessMm, 2, thicknessMm);
-    if ((shiftHeld || e.shiftKey) && anchor) {
-      const dx = Math.abs(mx - anchor.x);
-      const dy = Math.abs(my - anchor.y);
-      if (dx > dy * 2) my = anchor.y;
-      else if (dy > dx * 2) mx = anchor.x;
-      else {
-        const d = Math.min(dx, dy);
-        mx = snapVal(anchor.x + Math.sign(mx - anchor.x) * d, 0, MAX_PROF_W_MM);
-        my = snapVal(anchor.y + Math.sign(my - anchor.y) * d, 2, thicknessMm);
-      }
+    const nextX = dragPtIdx === 0 ? 0 : dragPtIdx === points.length - 1 ? 65 : fromSvgX(sx);
+    const nextY = fromSvgY(sy);
+    setPoints((prev) =>
+      prev.map((p, idx) => (idx === dragPtIdx ? { x: nextX, y: nextY } : p))
+    );
+  };
+
+  // Closed polygon for 2D cross-section
+  const closedPolyMm = useMemo<CadPtMm[]>(() => {
+    const sorted = [...points].sort((a, b) => a.x - b.x);
+    return [{ x: 0, y: 0 }, ...sorted, { x: MAX_PROF_W_MM, y: sorted[sorted.length - 1]?.y ?? thicknessMm }, { x: MAX_PROF_W_MM, y: 0 }];
+  }, [points, thicknessMm]);
+
+  // Scalability & Manufacturability live engineering calculation
+  const scaleReport = useMemo(() => {
+    const frameW = surfacePattern === "shaker" || surfacePattern === "center_glass" ? 65 : 0;
+    const innerW = Math.max(0, testWidthMm - frameW * 2);
+    const innerH = Math.max(0, testHeightMm - frameW * 2);
+    const slatCount = surfacePattern === "fluted" ? Math.max(3, Math.floor((testWidthMm - 24) / 22)) : 0;
+    const hinges =
+      testHeightMm <= 900 ? 2 : testHeightMm <= 1600 ? 3 : testHeightMm <= 2150 ? 4 : 5;
+    const minGrooveThickness = Math.min(...points.map((p) => p.y));
+
+    if (frameW > 0 && (innerW < 60 || innerH < 40)) {
+      return {
+        level: "error" as const,
+        title: "Çerçeve Göbeği Sığmıyor",
+        detail: `${testWidthMm}×${testHeightMm} mm ölçüsünde 65 mm serenler çakışıyor. Daha dar kesit veya düz profil seçin.`,
+        innerW,
+        innerH,
+        slatCount,
+        hinges,
+      };
     }
-    return { x: Number(mx.toFixed(1)), y: Number(my.toFixed(1)) };
-  };
-
-  const applyChamferToSelected = () => {
-    if (selectedIdx === null || selectedIdx <= 0 || selectedIdx >= pointsMm.length - 1) return;
-    const pPrev = pointsMm[selectedIdx - 1];
-    const pCur = pointsMm[selectedIdx];
-    const pNext = pointsMm[selectedIdx + 1];
-    const d1 = Math.hypot(pCur.x - pPrev.x, pCur.y - pPrev.y);
-    const d2 = Math.hypot(pNext.x - pCur.x, pNext.y - pCur.y);
-    const c = Math.min(chamferMm, d1 * 0.45, d2 * 0.45);
-    if (c < 0.5) return;
-    const a: CadPtMm = {
-      x: Number((pCur.x - ((pCur.x - pPrev.x) / d1) * c).toFixed(1)),
-      y: Number((pCur.y - ((pCur.y - pPrev.y) / d1) * c).toFixed(1)),
-    };
-    const b: CadPtMm = {
-      x: Number((pCur.x + ((pNext.x - pCur.x) / d2) * c).toFixed(1)),
-      y: Number((pCur.y + ((pNext.y - pCur.y) / d2) * c).toFixed(1)),
-    };
-    pushHistory(pointsMm);
-    const next = [...pointsMm.slice(0, selectedIdx), a, b, ...pointsMm.slice(selectedIdx + 1)];
-    setPointsMm(next);
-    setSelectedIdx(selectedIdx);
-  };
-
-  const applyFilletToSelected = () => {
-    if (selectedIdx === null || selectedIdx <= 0 || selectedIdx >= pointsMm.length - 1) return;
-    const pPrev = pointsMm[selectedIdx - 1];
-    const pCur = pointsMm[selectedIdx];
-    const pNext = pointsMm[selectedIdx + 1];
-    const d1 = Math.hypot(pCur.x - pPrev.x, pCur.y - pPrev.y);
-    const d2 = Math.hypot(pNext.x - pCur.x, pNext.y - pCur.y);
-    const r = Math.min(filletMm, d1 * 0.45, d2 * 0.45);
-    if (r < 0.5) return;
-    const a: CadPtMm = {
-      x: pCur.x - ((pCur.x - pPrev.x) / d1) * r,
-      y: pCur.y - ((pCur.y - pPrev.y) / d1) * r,
-    };
-    const b: CadPtMm = {
-      x: pCur.x + ((pNext.x - pCur.x) / d2) * r,
-      y: pCur.y + ((pNext.y - pCur.y) / d2) * r,
-    };
-    const arcPts: CadPtMm[] = [];
-    const steps = 4;
-    for (let s = 0; s <= steps; s++) {
-      const t = s / steps;
-      const mt = 1 - t;
-      arcPts.push({
-        x: Number((mt * mt * a.x + 2 * mt * t * pCur.x + t * t * b.x).toFixed(1)),
-        y: Number((mt * mt * a.y + 2 * mt * t * pCur.y + t * t * b.y).toFixed(1)),
-      });
+    if (minGrooveThickness < 6) {
+      return {
+        level: "error" as const,
+        title: "Et Kalınlığı Çok İnce (<6 mm)",
+        detail: `Kesitteki en ince nokta ${minGrooveThickness} mm. CNC frezelemede kırılma riski var.`,
+        innerW,
+        innerH,
+        slatCount,
+        hinges,
+      };
     }
-    pushHistory(pointsMm);
-    const next = [...pointsMm.slice(0, selectedIdx), ...arcPts, ...pointsMm.slice(selectedIdx + 1)];
-    setPointsMm(next);
-    setSelectedIdx(selectedIdx + 2);
-  };
-
-  const exportCrossSectionDxf = () => {
-    const closed = [
-      ...pointsMm,
-      { x: pointsMm[pointsMm.length - 1]?.x ?? 60, y: 0 },
-      { x: pointsMm[0]?.x ?? 0, y: 0 },
-    ];
-    const dxf = [
-      "0", "SECTION", "2", "HEADER", "9", "$INSUNITS", "70", "4", "0", "ENDSEC",
-      "0", "SECTION", "2", "ENTITIES",
-      "0", "LWPOLYLINE", "8", "KESIT_PROFIL", "90", String(closed.length), "70", "1",
-      ...closed.flatMap((p) => ["10", p.x.toFixed(2), "20", p.y.toFixed(2)]),
-      "0", "ENDSEC", "0", "EOF",
-    ].join("\n");
-    const blob = new Blob([dxf], { type: "application/dxf;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${(name.trim() || "kapak_kesit").replace(/\s+/g, "_")}.dxf`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setImportError(null);
-    const text = await file.text();
-    const ext = file.name.toLowerCase();
-    const parsed = ext.endsWith(".dxf")
-      ? parseDxfToPointsMm(text, thicknessMm)
-      : parseSvgToPointsMm(text, thicknessMm);
-    if (parsed.length < 2) {
-      setImportError("Geçerli kesit geometrisi bulunamadı (.dxf LINE/LWPOLYLINE veya .svg polyline/line).");
-    } else {
-      pushHistory(pointsMm);
-      setPointsMm(parsed);
-      setBaseProfile("custom_cad_profile");
-      if (!name.trim()) setName(file.name.replace(/\.(svg|dxf)$/i, ""));
+    if (testHeightMm > 2100 || testWidthMm > 650) {
+      return {
+        level: "warn" as const,
+        title: "Ölçeklenir — Takviye Önerilir",
+        detail: `${hinges} menteşe + kapak düzleştirici (gergi çubuğu) ile ${testWidthMm}×${testHeightMm} mm güvenle üretilir.`,
+        innerW,
+        innerH,
+        slatCount,
+        hinges,
+      };
     }
-    e.target.value = "";
+    return {
+      level: "ok" as const,
+      title: "Sorunsuz Ölçeklenir",
+      detail: `${testWidthMm}×${testHeightMm} mm için 9-dilim parametrik ölçekleme ve ${hinges} menteşe yerleşimi tam uyumlu.`,
+      innerW,
+      innerH,
+      slatCount,
+      hinges,
+    };
+  }, [testWidthMm, testHeightMm, surfacePattern, points]);
+
+  // Live 3D Perspective Door Preview geometry driven by yawDeg + testWidthMm/testHeightMm + previewZoom
+  const preview3D = useMemo(() => {
+    const yawRad = (yawDeg * Math.PI) / 180;
+    const cosY = Math.cos(yawRad);
+    const sinY = Math.sin(yawRad);
+
+    // Normalize door aspect ratio to fit cleanly inside 300x260 canvas
+    const maxW = previewZoom === "section" ? 130 : 155;
+    const maxH = previewZoom === "section" ? 195 : 205;
+    const ratio = testWidthMm / Math.max(120, testHeightMm);
+    let drawW = maxH * ratio;
+    let drawH = maxH;
+    if (drawW > maxW) {
+      drawW = maxW;
+      drawH = Math.max(54, maxW / ratio);
+    }
+    if (drawW < 58) drawW = 58;
+
+    const projW = drawW * Math.max(0.55, Math.abs(cosY));
+    const depthPx = Math.max(8, (thicknessMm / 18) * (previewZoom === "section" ? 28 : 16)) * Math.abs(sinY) + (previewZoom === "section" ? 10 : 5);
+    const skewY = Math.round(sinY * (previewZoom === "section" ? 16 : 12));
+
+    const cx = 152;
+    const cy = 128;
+    const xL = cx - projW / 2;
+    const xR = cx + projW / 2;
+    const yT = cy - drawH / 2;
+    const yB = cy + drawH / 2;
+
+    const sideOnLeft = yawDeg <= 0;
+    const sideX = sideOnLeft ? xL - depthPx : xR + depthPx;
+
+    // Front face quad
+    const fTL: [number, number] = [xL, yT + (sideOnLeft ? 0 : skewY)];
+    const fTR: [number, number] = [xR, yT + (sideOnLeft ? -skewY : 0)];
+    const fBR: [number, number] = [xR, yB + (sideOnLeft ? -skewY : 0)];
+    const fBL: [number, number] = [xL, yB + (sideOnLeft ? 0 : skewY)];
+
+    // Side thickness quad
+    const sTop: [number, number] = sideOnLeft ? [sideX, fTL[1] - 4] : [sideX, fTR[1] - 4];
+    const sBot: [number, number] = sideOnLeft ? [sideX, fBL[1] - 4] : [sideX, fBR[1] - 4];
+
+    // Bilinear point helper on front face
+    const fp = (u: number, v: number): [number, number] => {
+      const tx = fTL[0] + (fTR[0] - fTL[0]) * u;
+      const ty = fTL[1] + (fTR[1] - fTL[1]) * u;
+      const bx = fBL[0] + (fBR[0] - fBL[0]) * u;
+      const by = fBL[1] + (fBR[1] - fBL[1]) * u;
+      return [tx + (bx - tx) * v, ty + (by - ty) * v];
+    };
+
+    const polyStr = (arr: Array<[number, number]>) =>
+      arr.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+
+    return { fTL, fTR, fBR, fBL, sTop, sBot, sideOnLeft, fp, polyStr, drawW, drawH };
+  }, [yawDeg, testWidthMm, testHeightMm, thicknessMm, previewZoom]);
+
+  const handleSave = () => {
+    const cleanName = label.trim() || "Özel Kapak Kesiti";
+    const resolvedBase: DoorCrossSectionProfile =
+      surfacePattern === "shaker"
+        ? "shaker_frame"
+        : surfacePattern === "fluted"
+        ? "fluted_ribbed"
+        : surfacePattern === "center_glass"
+        ? "center_glass_frame"
+        : SECTION_STARTERS[starter].baseProfile;
+
+    onSave({
+      id: `custom_door_${Date.now()}`,
+      label: cleanName,
+      target,
+      baseProfile: resolvedBase,
+      isGlass: surfacePattern === "center_glass" || activeMat.glass,
+      customCadPolygon: closedPolyMm,
+      thicknessMm,
+      surfaceFinishId: surfaceMatId,
+      surfacePattern,
+      edgeTreatment,
+    });
   };
 
-  // Closed polygon path for rendering the solid cross-section
-  const closedSectionSvgD = useMemo(() => {
-    if (pointsMm.length < 2) return "";
-    const topStr = pointsMm
-      .map((p, idx) => `${idx === 0 ? "M" : "L"} ${toSvgX(p.x).toFixed(1)} ${toSvgY(p.y).toFixed(1)}`)
-      .join(" ");
-    const lastX = pointsMm[pointsMm.length - 1].x;
-    const firstX = pointsMm[0].x;
-    return `${topStr} L ${toSvgX(lastX).toFixed(1)} ${toSvgY(0).toFixed(1)} L ${toSvgX(firstX).toFixed(1)} ${toSvgY(0).toFixed(1)} Z`;
-  }, [pointsMm, thicknessMm]);
+  if (!mounted) return null;
 
-  // Normalized 0..1 polygon for 3D Extrude/Sweep in componentMesh.ts
-  const normalizedPolygon = useMemo(() => {
-    const maxX = Math.max(10, ...pointsMm.map((p) => p.x));
-    return pointsMm.map((p) => ({
-      x: Number(Math.max(0, Math.min(1, p.x / maxX)).toFixed(4)),
-      y: Number(Math.max(0.05, Math.min(1, p.y / thicknessMm)).toFixed(4)),
-    }));
-  }, [pointsMm, thicknessMm]);
-
-  // Compact icon SVG path for card thumbnail
-  const iconSvgPaths = useMemo(() => {
-    const maxX = Math.max(10, ...pointsMm.map((p) => p.x));
-    const d = pointsMm
-      .map((p, idx) => {
-        const ix = (10 + (p.x / maxX) * 100).toFixed(1);
-        const iy = (130 - (p.y / thicknessMm) * 90).toFixed(1);
-        return `${idx === 0 ? "M" : "L"} ${ix} ${iy}`;
-      })
-      .join(" ");
-    return [d];
-  }, [pointsMm, thicknessMm]);
-
-  const minWallMm = useMemo(
-    () => Number(Math.min(...pointsMm.map((p) => p.y)).toFixed(1)),
-    [pointsMm]
-  );
-  const maxDepthCutMm = useMemo(
-    () => Number((thicknessMm - minWallMm).toFixed(1)),
-    [thicknessMm, minWallMm]
-  );
-  const profileSpanMm = useMemo(
-    () => Number(Math.max(...pointsMm.map((p) => p.x)).toFixed(1)),
-    [pointsMm]
-  );
-
-  const selectedPt = selectedIdx !== null ? pointsMm[selectedIdx] : null;
-
-  const modalContent = (
-    <div className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-5xl rounded-3xl bg-[#FAF8F4] border border-[#DFD9CE] shadow-[0_28px_80px_rgba(20,20,19,0.3)] overflow-hidden flex flex-col max-h-[92vh]">
+  return createPortal(
+    <div
+      data-testid="v11-custom-door-sketch-modal"
+      className="fixed inset-0 z-[240] bg-[#090D16]/75 backdrop-blur-sm flex items-center justify-center p-3 md:p-6"
+      onClick={onCancel}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-4xl max-h-[92dvh] flex flex-col rounded-[26px] bg-[#161D2A]/98 border border-white/16 shadow-[0_28px_80px_rgba(0,0,0,0.65)] text-slate-100 overflow-hidden"
+      >
         {/* Header */}
-        <div className="px-6 py-4 bg-white border-b border-[#E5DFD3] flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-2xl bg-[#141413] text-white flex items-center justify-center">
-              <Ruler className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-[#141413]">
-                CAD Kapak & Klapa Kesit Editörü (1:1 mm)
-              </h3>
-              <p className="text-[11px] text-[#78716C]">
-                Gerçek kesit poligonu 3B sahnede profil süpürme (sweep) ile işlenir • Shift: Dik/45° Kilit
+        <div className="px-5 py-3.5 border-b border-white/12 flex items-center justify-between gap-3 shrink-0 bg-[#1B2333]/90">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#0284C7] text-white flex items-center justify-center shadow-[0_0_16px_rgba(37,99,235,0.45)] shrink-0">
+              <Layers className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-white truncate">
+                Kapak Kesit, Yüzey İşlemi &amp; Ölçeklenebilirlik Stüdyosu
+              </h2>
+              <p className="text-[11px] text-slate-400 truncate">
+                Kenar kesitini ve yüzey işlemini birlikte tasarlayın, canlı 3B önizlemede farklı ölçülerde test edin
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onCancel}
-            className="w-8 h-8 rounded-full hover:bg-[#F5F2EA] flex items-center justify-center text-[#57534E] cursor-pointer"
+            aria-label="Kapat"
+            className="w-8 h-8 rounded-full bg-white/8 hover:bg-white/16 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Body */}
-        <div className="p-5 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Left: Precision mm Cross-Section Canvas */}
-          <div className="lg:col-span-8 space-y-3">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="inline-flex items-center gap-1 bg-white p-1 rounded-xl border border-[#DED8CC]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode("edit");
-                    setPolyDraft([]);
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-                    mode === "edit" ? "bg-[#141413] text-white" : "text-[#57534E] hover:bg-[#F5F2EA]"
-                  }`}
-                >
-                  <MousePointer className="w-3.5 h-3.5" />
-                  <span>Nokta Düzenle</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode("polyline");
-                    setPolyDraft([]);
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-                    mode === "polyline" ? "bg-[#141413] text-white" : "text-[#57534E] hover:bg-[#F5F2EA]"
-                  }`}
-                >
-                  <PenTool className="w-3.5 h-3.5" />
-                  <span>Polyline Çiz</span>
-                </button>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  title="Yakınlaştır / Sıfırla"
-                  onClick={() => setZoom((z) => (z === 1 ? 1.5 : z === 1.5 ? 2 : 1))}
-                  className="h-8 px-2.5 rounded-xl bg-white border border-[#DED8CC] text-[11px] font-mono font-semibold inline-flex items-center gap-1 hover:bg-[#F5F2EA] cursor-pointer"
-                >
-                  {zoom > 1 ? <ZoomOut className="w-3.5 h-3.5" /> : <ZoomIn className="w-3.5 h-3.5" />}
-                  <span>{zoom}x</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSnapStepMm((s) => (s === 1 ? 0.5 : 1))}
-                  className="h-8 px-2.5 rounded-xl bg-white border border-[#DED8CC] text-[11px] font-mono font-semibold hover:bg-[#F5F2EA] cursor-pointer"
-                >
-                  Snap: {snapStepMm} mm
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const prev = history[history.length - 1];
-                    if (prev) {
-                      setHistory((h) => h.slice(0, -1));
-                      setPointsMm(prev);
-                    }
-                  }}
-                  disabled={history.length === 0}
-                  className="h-8 px-2.5 rounded-xl bg-white border border-[#DED8CC] text-xs font-semibold inline-flex items-center gap-1 hover:bg-[#F5F2EA] disabled:opacity-35 cursor-pointer"
-                >
-                  <Undo2 className="w-3.5 h-3.5" />
-                  <span>Geri</span>
-                </button>
-                <button
-                  type="button"
-                  title="Kesiti 1:1 mm .DXF olarak indir"
-                  onClick={exportCrossSectionDxf}
-                  className="h-8 px-2.5 rounded-xl bg-white border border-[#DED8CC] text-xs font-semibold inline-flex items-center gap-1 hover:bg-[#F5F2EA] cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>.DXF</span>
-                </button>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept=".svg,.dxf"
-                  onChange={handleFileImport}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="h-8 px-3 rounded-xl bg-[#141413] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Yükle</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="rounded-2xl bg-white border border-[#DED8CC] p-3 space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-semibold text-[#57534E]">
-                <span>KESİT GÖRÜNÜŞÜ (SOL: DIŞ KENAR 0 mm • ALT: ARKA YÜZEY 0 mm • ÜST: ÖN YÜZEY {thicknessMm} mm)</span>
-                {hoverPt && (
-                  <span className="font-mono text-[#141413]">
-                    X: {hoverPt.x} mm • Y: {hoverPt.y} mm
-                  </span>
-                )}
-              </div>
-
-              <div className="overflow-auto rounded-xl border border-[#E5DFD3] bg-[#FCFBF8]">
-                <svg
-                  viewBox={`0 0 ${VB_W} ${VB_H}`}
-                  style={{ width: `${zoom * 100}%` }}
-                  onPointerMove={(e) => {
-                  const anchor =
-                    mode === "polyline" && polyDraft.length > 0
-                      ? polyDraft[polyDraft.length - 1]
-                      : draggingIdx !== null && draggingIdx > 0
-                      ? pointsMm[draggingIdx - 1]
-                      : undefined;
-                  const pt = getMmCoords(e, anchor);
-                  setHoverPt(pt);
-                  if (mode === "edit" && draggingIdx !== null) {
-                    setPointsMm((prev) =>
-                      prev.map((p, idx) =>
-                        idx === draggingIdx
-                          ? {
-                              x: idx === 0 ? 0 : pt.x,
-                              y: pt.y,
-                            }
-                          : p
-                      )
-                    );
-                  }
-                }}
-                onPointerUp={() => {
-                  if (draggingIdx !== null) setDraggingIdx(null);
-                }}
-                onClick={(e) => {
-                  if (mode !== "polyline") return;
-                  const anchor = polyDraft.length > 0 ? polyDraft[polyDraft.length - 1] : undefined;
-                  const pt = getMmCoords(e, anchor);
-                  const nextPt = polyDraft.length === 0 ? { x: 0, y: pt.y } : pt;
-                  setPolyDraft((prev) => [...prev, nextPt]);
-                }}
-                className="w-full h-72 rounded-xl bg-[#FCFBF8] border border-[#E5DFD3] touch-none select-none cursor-crosshair"
-              >
-                {/* 5mm vertical grid + 2mm horizontal grid */}
-                {[0, 10, 20, 30, 40, 50, 60, 70, 80].map((gx) => (
-                  <g key={`gx_${gx}`}>
-                    <line
-                      x1={toSvgX(gx)}
-                      y1={PAD_T}
-                      x2={toSvgX(gx)}
-                      y2={VB_H - PAD_B}
-                      stroke="#EDE7DB"
-                      strokeWidth="0.8"
-                    />
-                    <text
-                      x={toSvgX(gx)}
-                      y={VB_H - 10}
-                      textAnchor="middle"
-                      fontSize="8"
-                      fill="#78716C"
-                      fontFamily="monospace"
-                    >
-                      {gx}
-                    </text>
-                  </g>
-                ))}
-                {[0, 4, 8, 12, 16, thicknessMm].map((gy) => (
-                  <g key={`gy_${gy}`}>
-                    <line
-                      x1={PAD_L}
-                      y1={toSvgY(gy)}
-                      x2={VB_W - PAD_R}
-                      y2={toSvgY(gy)}
-                      stroke={gy === thicknessMm || gy === 0 ? "#C7BFA9" : "#F1ECE2"}
-                      strokeWidth={gy === thicknessMm || gy === 0 ? "1.1" : "0.7"}
-                    />
-                    <text
-                      x={PAD_L - 6}
-                      y={toSvgY(gy) + 3}
-                      textAnchor="end"
-                      fontSize="8"
-                      fill="#78716C"
-                      fontFamily="monospace"
-                    >
-                      {gy}
-                    </text>
-                  </g>
-                ))}
-
-                {/* Solid Cross-Section Fill */}
-                {closedSectionSvgD && (
-                  <path
-                    d={closedSectionSvgD}
-                    fill="#D6C7B2"
-                    fillOpacity="0.45"
-                    stroke="#E2E8F0"
-                    strokeWidth="2.2"
-                    strokeLinejoin="round"
-                  />
-                )}
-
-                {/* Segment length labels & midpoint insert handles in edit mode */}
-                {mode === "edit" &&
-                  pointsMm.slice(0, -1).map((p, idx) => {
-                    const q = pointsMm[idx + 1];
-                    const mx = (p.x + q.x) / 2;
-                    const my = (p.y + q.y) / 2;
-                    const len = Math.hypot(q.x - p.x, q.y - p.y).toFixed(1);
-                    return (
-                      <g key={`seg_${idx}`}>
-                        <text
-                          x={toSvgX(mx)}
-                          y={toSvgY(my) - 7}
-                          textAnchor="middle"
-                          fontSize="7.5"
-                          fontWeight="700"
-                          fill="#CBD5E1"
-                          fontFamily="monospace"
-                        >
-                          {len}mm
-                        </text>
-                        <circle
-                          cx={toSvgX(mx)}
-                          cy={toSvgY(my)}
-                          r="3.2"
-                          fill="#FFFFFF"
-                          stroke="#78716C"
-                          strokeWidth="1"
-                          className="cursor-pointer hover:fill-amber-400"
-                          onClick={(ev) => {
-                            ev.stopPropagation();
-                            pushHistory(pointsMm);
-                            const ins = { x: Number(mx.toFixed(1)), y: Number(my.toFixed(1)) };
-                            setPointsMm([
-                              ...pointsMm.slice(0, idx + 1),
-                              ins,
-                              ...pointsMm.slice(idx + 1),
-                            ]);
-                            setSelectedIdx(idx + 1);
-                          }}
-                        />
-                      </g>
-                    );
-                  })}
-
-                {/* Vertices */}
-                {mode === "edit" &&
-                  pointsMm.map((p, idx) => {
-                    const isSel = selectedIdx === idx;
-                    return (
-                      <circle
-                        key={`pt_${idx}`}
-                        cx={toSvgX(p.x)}
-                        cy={toSvgY(p.y)}
-                        r={isSel ? 6 : 4.5}
-                        fill={isSel ? "#D97706" : "#141413"}
-                        stroke="#FFFFFF"
-                        strokeWidth="1.5"
-                        className="cursor-grab active:cursor-grabbing"
-                        onPointerDown={(ev) => {
-                          ev.stopPropagation();
-                          pushHistory(pointsMm);
-                          setSelectedIdx(idx);
-                          setDraggingIdx(idx);
-                        }}
-                      />
-                    );
-                  })}
-
-                {/* Polyline Draft */}
-                {mode === "polyline" && polyDraft.length > 0 && (
-                  <>
-                    <path
-                      d={polyDraft
-                        .map(
-                          (p, idx) =>
-                            `${idx === 0 ? "M" : "L"} ${toSvgX(p.x).toFixed(1)} ${toSvgY(p.y).toFixed(1)}`
-                        )
-                        .join(" ")}
-                      fill="none"
-                      stroke="#D97706"
-                      strokeWidth="2.2"
-                    />
-                    {hoverPt && (
-                      <line
-                        x1={toSvgX(polyDraft[polyDraft.length - 1].x)}
-                        y1={toSvgY(polyDraft[polyDraft.length - 1].y)}
-                        x2={toSvgX(hoverPt.x)}
-                        y2={toSvgY(hoverPt.y)}
-                        stroke="#D97706"
-                        strokeWidth="1.6"
-                        strokeDasharray="4 2"
-                      />
-                    )}
-                  </>
-                )}
-              </svg>
-              </div>
-
-              {mode === "polyline" && polyDraft.length >= 2 && (
-                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs">
-                  <span className="font-semibold text-amber-900">
-                    {polyDraft.length} nokta çizildi
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setPolyDraft([])}
-                      className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 font-semibold cursor-pointer"
-                    >
-                      İptal
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        pushHistory(pointsMm);
-                        setPointsMm(polyDraft);
-                        setPolyDraft([]);
-                        setMode("edit");
-                        setBaseProfile("custom_cad_profile");
-                      }}
-                      className="px-3 py-1 rounded-lg bg-[#141413] text-white font-semibold cursor-pointer"
-                    >
-                      Kesiti Uygula
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Starters + Vertex Precision Controls */}
-              <div className="flex items-center justify-between flex-wrap gap-2 pt-1">
-                <div className="flex items-center gap-1 flex-wrap">
-                  <span className="text-[10.5px] font-semibold text-[#78716C] mr-1">Şablon:</span>
-                  {(Object.entries(SECTION_STARTERS) as Array<
-                    [keyof typeof SECTION_STARTERS, (typeof SECTION_STARTERS)[keyof typeof SECTION_STARTERS]]
-                  >).map(([key, st]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => {
-                        pushHistory(pointsMm);
-                        setPointsMm(st.pts(thicknessMm));
-                        setBaseProfile(st.baseProfile);
-                        setIsGlass(st.isGlass);
-                        setSelectedIdx(1);
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-[#F5F2EA] hover:bg-[#EAE3D5] text-[10.5px] font-semibold text-[#141413] cursor-pointer"
-                    >
-                      {st.label}
-                    </button>
-                  ))}
-                </div>
-
-                {selectedPt && selectedIdx !== null && (
-                  <div className="flex items-center gap-1.5 bg-[#F5F2EA] px-2.5 py-1 rounded-xl text-[11px]">
-                    <span className="font-bold text-[#141413]">N{selectedIdx + 1}:</span>
-                    <NumericInput
-                      type="number" inputMode="decimal"
-                      step={0.5}
-                      min={0}
-                      max={MAX_PROF_W_MM}
-                      disabled={selectedIdx === 0}
-                      value={selectedPt.x}
-                      onChange={(e) => {
-                        const nx = Math.max(0, Math.min(MAX_PROF_W_MM, Number(e.target.value) || 0));
-                        setPointsMm((prev) =>
-                          prev.map((p, i) => (i === selectedIdx ? { ...p, x: nx } : p))
-                        );
-                      }}
-                      className="w-14 h-7 px-1.5 rounded-lg bg-white border border-[#DED8CC] font-mono text-center font-semibold"
-                    />
-                    <span className="text-[#78716C]">×</span>
-                    <NumericInput
-                      type="number" inputMode="decimal"
-                      step={0.5}
-                      min={2}
-                      max={thicknessMm}
-                      value={selectedPt.y}
-                      onChange={(e) => {
-                        const ny = Math.max(2, Math.min(thicknessMm, Number(e.target.value) || 2));
-                        setPointsMm((prev) =>
-                          prev.map((p, i) => (i === selectedIdx ? { ...p, y: ny } : p))
-                        );
-                      }}
-                      className="w-14 h-7 px-1.5 rounded-lg bg-white border border-[#DED8CC] font-mono text-center font-semibold"
-                    />
-                    <button
-                      type="button"
-                      title="Seçili köşeye pah kır"
-                      onClick={applyChamferToSelected}
-                      disabled={selectedIdx <= 0 || selectedIdx >= pointsMm.length - 1}
-                      className="h-7 px-2 rounded-lg bg-white border border-[#DED8CC] hover:bg-[#141413] hover:text-white font-semibold inline-flex items-center gap-1 disabled:opacity-35 cursor-pointer"
-                    >
-                      <Scissors className="w-3 h-3" />
-                      <span>Pah {chamferMm}mm</span>
-                    </button>
-                    <button
-                      type="button"
-                      title="Seçili köşeye R radyüs ver"
-                      onClick={applyFilletToSelected}
-                      disabled={selectedIdx <= 0 || selectedIdx >= pointsMm.length - 1}
-                      className="h-7 px-2 rounded-lg bg-white border border-[#DED8CC] hover:bg-[#141413] hover:text-white font-semibold inline-flex items-center gap-1 disabled:opacity-35 cursor-pointer"
-                    >
-                      <span>R{filletMm}</span>
-                    </button>
-                    {pointsMm.length > 2 && selectedIdx > 0 && (
-                      <button
-                        type="button"
-                        title="Noktayı Sil"
-                        onClick={() => {
-                          pushHistory(pointsMm);
-                          setPointsMm((prev) => prev.filter((_, i) => i !== selectedIdx));
-                          setSelectedIdx(Math.max(0, selectedIdx - 1));
-                        }}
-                        className="w-7 h-7 rounded-lg bg-white border border-[#DED8CC] hover:bg-rose-50 hover:text-rose-700 flex items-center justify-center cursor-pointer"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-              {importError && <div className="text-xs text-rose-700 font-medium">{importError}</div>}
-            </div>
-          </div>
-
-          {/* Right: Parameters + Synchronized Elevation Preview */}
-          <div className="lg:col-span-4 space-y-3">
-            <div className="rounded-2xl bg-white border border-[#DED8CC] p-4 space-y-3">
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-[#57534E]">Model Adı</span>
-                <input
-                  type="text"
-                  placeholder="ör. 18mm Özel J-Pah Kesit"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full h-9 px-3 rounded-xl bg-[#FAF8F4] border border-[#DED8CC] text-xs font-semibold"
-                />
-              </label>
-
-              <div className="space-y-1">
-                <span className="text-xs font-semibold text-[#57534E] block">Kullanım Alanı</span>
-                <div className="grid grid-cols-2 gap-1.5">
+        {/* Main 2-Column Workspace */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 md:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {/* LEFT COLUMN: Cross-Section Profile + Surface Treatment */}
+          <div className="lg:col-span-7 space-y-3.5">
+            {/* Target, Name & Thickness */}
+            <div className="p-3 rounded-2xl bg-[#1E2636]/90 border border-white/10 space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex p-0.5 rounded-full bg-[#131924] border border-white/10">
                   {(
                     [
-                      { id: "door", label: "Dolap Kapağı" },
-                      { id: "drawer", label: "Çekmece Klapası" },
+                      { id: "door", lbl: "Kapak" },
+                      { id: "drawer", lbl: "Çekmece Klapası" },
                     ] as const
                   ).map((t) => (
                     <button
                       key={t.id}
                       type="button"
-                      onClick={() => setTarget(t.id)}
-                      className={`h-9 rounded-xl text-xs font-semibold cursor-pointer ${
+                      onClick={() => {
+                        setTarget(t.id);
+                        if (t.id === "drawer") {
+                          setTestWidthMm(600);
+                          setTestHeightMm(180);
+                        } else {
+                          setTestWidthMm(500);
+                          setTestHeightMm(2200);
+                        }
+                      }}
+                      className={`px-3 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer ${
                         target === t.id
-                          ? "bg-[#141413] text-white"
-                          : "bg-[#F5F2EA] hover:bg-[#EAE3D5] text-[#44403C]"
+                          ? "bg-[#0284C7] text-white"
+                          : "text-slate-400 hover:text-white"
                       }`}
                     >
-                      {t.label}
+                      {t.lbl}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
+                  placeholder="Profil adı..."
+                  className="flex-1 min-w-[140px] px-3 py-1.5 rounded-xl bg-[#131924] border border-white/14 text-xs text-white focus:border-[#38BDF8] outline-none"
+                />
+                <div className="inline-flex items-center gap-1 bg-[#131924] p-0.5 rounded-xl border border-white/10">
+                  {[18, 19, 22].map((th) => (
+                    <button
+                      key={th}
+                      type="button"
+                      onClick={() => handleThicknessChange(th)}
+                      className={`px-2 py-1 rounded-lg text-[10.5px] font-mono font-bold transition cursor-pointer ${
+                        thicknessMm === th
+                          ? "bg-[#38BDF8] text-[#090D16]"
+                          : "text-slate-300 hover:text-white"
+                      }`}
+                    >
+                      {th}mm
                     </button>
                   ))}
                 </div>
               </div>
+            </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                <label className="space-y-1">
-                  <span className="text-[11px] text-[#57534E]">Kalınlık</span>
-                  <select
-                    value={thicknessMm}
-                    onChange={(e) => setThicknessMm(Number(e.target.value))}
-                    className="w-full h-9 px-2 rounded-xl bg-[#FAF8F4] border border-[#DED8CC] font-mono text-xs font-semibold"
-                  >
-                    <option value={18}>18 mm</option>
-                    <option value={20}>20 mm</option>
-                    <option value={22}>22 mm</option>
-                  </select>
-                </label>
-                <label className="space-y-1">
-                  <span className="text-[11px] text-[#57534E]">Pah (mm)</span>
-                  <NumericInput
-                    type="number" inputMode="decimal"
-                    min={1}
-                    max={15}
-                    step={0.5}
-                    value={chamferMm}
-                    onChange={(e) => setChamferMm(Math.max(1, Math.min(15, Number(e.target.value) || 4)))}
-                    className="w-full h-9 px-2 rounded-xl bg-[#FAF8F4] border border-[#DED8CC] font-mono text-xs font-semibold text-center"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-[11px] text-[#57534E]">Radyüs (R)</span>
-                  <NumericInput
-                    type="number" inputMode="decimal"
-                    min={1}
-                    max={12}
-                    step={0.5}
-                    value={filletMm}
-                    onChange={(e) => setFilletMm(Math.max(1, Math.min(12, Number(e.target.value) || 3)))}
-                    className="w-full h-9 px-2 rounded-xl bg-[#FAF8F4] border border-[#DED8CC] font-mono text-xs font-semibold text-center"
-                  />
-                </label>
-              </div>
-
-              <div
-                className={`px-3 py-2 rounded-xl border text-[11px] font-semibold flex items-center gap-2 ${
-                  minWallMm < 4
-                    ? "bg-rose-50 border-rose-200 text-rose-800"
-                    : "bg-emerald-50 border-emerald-200 text-emerald-800"
-                }`}
-              >
-                {minWallMm < 4 ? (
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                ) : (
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                )}
-                <span>
-                  {minWallMm < 4
-                    ? `Et kalınlığı ${minWallMm} mm (min. 4 mm önerilir)`
-                    : `CNC Üretime Uygun (Min. Et: ${minWallMm} mm)`}
+            {/* 1. Cross-Section Starters + Interactive 2D Profile */}
+            <div className="p-3 rounded-2xl bg-[#1E2636]/90 border border-white/10 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-100">
+                  1. Kenar Kesit Profili (Noktaları sürükleyerek düzenleyin)
                 </span>
+                <button
+                  type="button"
+                  onClick={() => applyStarter(starter)}
+                  className="text-[10.5px] text-sky-300 hover:text-sky-200 flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Sıfırla</span>
+                </button>
               </div>
 
-              <label className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#F5F2EA] text-xs font-semibold cursor-pointer">
-                <span>Ortası Camlı / Vitrin</span>
-                <input
-                  type="checkbox"
-                  checked={isGlass}
-                  onChange={(e) => setIsGlass(e.target.checked)}
-                  className="accent-[#141413] w-4 h-4"
-                />
-              </label>
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                {(Object.keys(SECTION_STARTERS) as StarterKey[]).map((key) => {
+                  const st = SECTION_STARTERS[key];
+                  const active = starter === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => applyStarter(key)}
+                      className={`py-1.5 px-1.5 rounded-xl border text-center transition cursor-pointer ${
+                        active
+                          ? "bg-[#1B2C47] border-[#38BDF8] text-white shadow-[0_0_12px_rgba(56,189,248,0.25)]"
+                          : "bg-[#141A26] hover:bg-[#1B2333] border-white/10 text-slate-300"
+                      }`}
+                    >
+                      <div className="text-[10px] font-bold leading-tight">{st.label}</div>
+                    </button>
+                  );
+                })}
+              </div>
 
-              {/* Synchronized Front Elevation Preview */}
-              <div className="pt-2 border-t border-[#F0ECE3] flex items-center gap-3">
-                <svg viewBox="0 0 80 100" className="w-20 h-24 shrink-0 rounded-xl bg-[#FCFBF8] border border-[#E5DFD3]">
-                  <rect x="6" y="6" width="68" height="88" rx="2" fill="#F5F2EA" stroke="#E2E8F0" strokeWidth="2" />
-                  {(() => {
-                    const inset = Math.min(24, Math.max(6, Math.round(profileSpanMm * 0.25)));
-                    return (
-                      <rect
-                        x={6 + inset}
-                        y={6 + inset}
-                        width={Math.max(16, 68 - inset * 2)}
-                        height={Math.max(16, 88 - inset * 2)}
-                        fill={isGlass ? "#94A3B8" : "#E6DEC8"}
-                        fillOpacity={isGlass ? 0.35 : 0.65}
-                        stroke="#E2E8F0"
-                        strokeWidth="1.2"
+              {/* Clean Interactive 2D Cross-Section SVG */}
+              <div className="rounded-xl bg-[#111722] border border-white/10 overflow-hidden">
+                <svg
+                  ref={svgRef}
+                  viewBox={`0 0 ${VB_W} ${VB_H}`}
+                  className="w-full h-[142px] block select-none touch-none"
+                  onPointerMove={handleSectionPointerMove}
+                  onPointerUp={() => setDragPtIdx(null)}
+                  onPointerLeave={() => setDragPtIdx(null)}
+                >
+                  {/* Grid lines */}
+                  {[0, 10, 20, 30, 40, 50, 60, 70].map((gx) => (
+                    <g key={gx}>
+                      <line
+                        x1={toSvgX(gx)}
+                        y1={PAD_T}
+                        x2={toSvgX(gx)}
+                        y2={PAD_T + plotH}
+                        stroke="#334155"
+                        strokeOpacity="0.45"
+                        strokeWidth="0.7"
                       />
-                    );
-                  })()}
+                      <text
+                        x={toSvgX(gx)}
+                        y={VB_H - 6}
+                        fill="#64748B"
+                        fontSize="8.5"
+                        fontFamily="ui-monospace, monospace"
+                        textAnchor="middle"
+                      >
+                        {gx}
+                      </text>
+                    </g>
+                  ))}
+                  {[0, 9, thicknessMm].map((gy) => (
+                    <g key={gy}>
+                      <line
+                        x1={PAD_L}
+                        y1={toSvgY(gy)}
+                        x2={VB_W - PAD_R}
+                        y2={toSvgY(gy)}
+                        stroke="#334155"
+                        strokeOpacity="0.5"
+                        strokeWidth="0.7"
+                      />
+                      <text
+                        x={PAD_L - 5}
+                        y={toSvgY(gy) + 3}
+                        fill="#94A3B8"
+                        fontSize="8.5"
+                        fontFamily="ui-monospace, monospace"
+                        textAnchor="end"
+                      >
+                        {gy}
+                      </text>
+                    </g>
+                  ))}
+
+                  {/* Filled door cross-section */}
+                  <polygon
+                    points={closedPolyMm.map((p) => `${toSvgX(p.x)},${toSvgY(p.y)}`).join(" ")}
+                    fill={activeMat.frontBot}
+                    fillOpacity="0.48"
+                    stroke="#38BDF8"
+                    strokeWidth="1.8"
+                    strokeLinejoin="round"
+                  />
+
+                  {/* Draggable profile control nodes */}
+                  {points.map((pt, idx) => (
+                    <g
+                      key={idx}
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        setDragPtIdx(idx);
+                      }}
+                      className="cursor-grab active:cursor-grabbing"
+                    >
+                      <circle cx={toSvgX(pt.x)} cy={toSvgY(pt.y)} r="8" fill="transparent" />
+                      <circle
+                        cx={toSvgX(pt.x)}
+                        cy={toSvgY(pt.y)}
+                        r="4.2"
+                        fill={dragPtIdx === idx ? "#F59E0B" : "#38BDF8"}
+                        stroke="#FFFFFF"
+                        strokeWidth="1.5"
+                      />
+                    </g>
+                  ))}
+
+                  <text x={PAD_L + 4} y={12} fill="#94A3B8" fontSize="8.5" fontWeight="600">
+                    Dış Kenar (0 mm) → İç Göbek ({MAX_PROF_W_MM} mm) • Kalınlık: {thicknessMm} mm
+                  </text>
                 </svg>
-                <div className="text-[11px] text-[#57534E] space-y-1">
-                  <div className="font-bold text-[#141413] inline-flex items-center gap-1">
-                    <Layers className="w-3.5 h-3.5" />
-                    <span>Ön Görünüş &amp; Kesit Özeti</span>
+              </div>
+            </div>
+
+            {/* 2. Integrated Surface Finish & CNC Treatment */}
+            <div className="p-3 rounded-2xl bg-[#1E2636]/90 border border-white/10 space-y-3">
+              <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+                <span>2. Kapak Yüzey İşlemi &amp; Desen</span>
+              </div>
+
+              {/* Surface Material Swatches */}
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                {SURFACE_MATERIALS.map((mat) => {
+                  const sel = surfaceMatId === mat.id;
+                  return (
+                    <button
+                      key={mat.id}
+                      type="button"
+                      onClick={() => setSurfaceMatId(mat.id)}
+                      className={`p-1.5 rounded-xl border flex flex-col items-center gap-1 transition cursor-pointer ${
+                        sel
+                          ? "bg-[#1B2C47] border-[#38BDF8] text-white"
+                          : "bg-[#141A26] hover:bg-[#1B2333] border-white/10 text-slate-300"
+                      }`}
+                    >
+                      <span
+                        className="w-full h-5 rounded-lg border border-white/20"
+                        style={{ background: mat.swatch }}
+                      />
+                      <span className="text-[9.5px] font-semibold leading-tight text-center">
+                        {mat.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* CNC Pattern + Edge Banding */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="space-y-1">
+                  <div className="text-[10.5px] font-semibold text-slate-400">Yüzey İşleme / Desen</div>
+                  <div className="flex flex-wrap gap-1">
+                    {(
+                      [
+                        { id: "flat", lbl: "Düz" },
+                        { id: "shaker", lbl: "Çerçeveli" },
+                        { id: "fluted", lbl: "Çıtalı / Fitilli" },
+                        { id: "arched", lbl: "Kemerli" },
+                        { id: "center_glass", lbl: "Ortası Cam" },
+                      ] as const
+                    ).map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setSurfacePattern(p.id)}
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border transition cursor-pointer ${
+                          surfacePattern === p.id
+                            ? "bg-[#0284C7] border-sky-400 text-white"
+                            : "bg-[#141A26] border-white/10 text-slate-300 hover:text-white"
+                        }`}
+                      >
+                        {p.lbl}
+                      </button>
+                    ))}
                   </div>
-                  <div>Profil Genişliği: <span className="font-mono font-semibold text-[#141413]">{profileSpanMm} mm</span></div>
-                  <div>Maks. Freze Derinliği: <span className="font-mono font-semibold text-[#141413]">{maxDepthCutMm} mm</span></div>
-                  <div>Nokta Sayısı: <span className="font-mono font-semibold text-[#141413]">{pointsMm.length}</span></div>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="text-[10.5px] font-semibold text-slate-400">Kenar Bandı &amp; Yüzey Cila</div>
+                  <div className="flex flex-wrap gap-1">
+                    {(
+                      [
+                        { id: "pvc_08", lbl: "0.8mm PVC" },
+                        { id: "bevel_paint", lbl: "45° Boyalı Pah" },
+                        { id: "r2_soft", lbl: "R2 Yumuşak" },
+                        { id: "matte_lacquer", lbl: "İpek Vernik" },
+                      ] as const
+                    ).map((et) => (
+                      <button
+                        key={et.id}
+                        type="button"
+                        onClick={() => setEdgeTreatment(et.id)}
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border transition cursor-pointer ${
+                          edgeTreatment === et.id
+                            ? "bg-[#0284C7] border-sky-400 text-white"
+                            : "bg-[#141A26] border-white/10 text-slate-300 hover:text-white"
+                        }`}
+                      >
+                        {et.lbl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT COLUMN: Live Interactive 3D Preview + Scalability Tester */}
+          <div className="lg:col-span-5 space-y-3.5 flex flex-col">
+            {/* 3D Interactive Door Preview */}
+            <div className="p-3 rounded-2xl bg-[#1E2636]/90 border border-white/10 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-100">
+                  Canlı 3B Önizleme (Sürükleyip Döndür)
+                </span>
+                <div className="inline-flex p-0.5 rounded-lg bg-[#131924] border border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewZoom("full")}
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-semibold flex items-center gap-1 cursor-pointer ${
+                      previewZoom === "full" ? "bg-[#0284C7] text-white" : "text-slate-400"
+                    }`}
+                  >
+                    <Maximize2 className="w-2.5 h-2.5" />
+                    <span>Tam</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewZoom("section")}
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-semibold flex items-center gap-1 cursor-pointer ${
+                      previewZoom === "section" ? "bg-[#0284C7] text-white" : "text-slate-400"
+                    }`}
+                  >
+                    <ZoomIn className="w-2.5 h-2.5" />
+                    <span>Kesit</span>
+                  </button>
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  pushHistory(pointsMm);
-                  const last = pointsMm[pointsMm.length - 1] || { x: 40, y: thicknessMm };
-                  setPointsMm([...pointsMm, { x: Math.min(MAX_PROF_W_MM, last.x + 10), y: last.y }]);
-                  setSelectedIdx(pointsMm.length);
+              <div
+                className="relative rounded-xl bg-gradient-to-b from-[#131B2A] to-[#0E1420] border border-white/10 overflow-hidden cursor-grab active:cursor-grabbing select-none"
+                onPointerDown={(e) => {
+                  orbitDragRef.current = { startX: e.clientX, startYaw: yawDeg };
                 }}
-                className="w-full h-8 rounded-xl bg-[#F5F2EA] hover:bg-[#EAE3D5] text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
+                onPointerMove={(e) => {
+                  if (!orbitDragRef.current) return;
+                  const dx = e.clientX - orbitDragRef.current.startX;
+                  setYawDeg(Math.max(-42, Math.min(42, Math.round(orbitDragRef.current.startYaw + dx * 0.45))));
+                }}
+                onPointerUp={() => {
+                  orbitDragRef.current = null;
+                }}
+                onPointerLeave={() => {
+                  orbitDragRef.current = null;
+                }}
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Sona Yeni Kesit Noktası Ekle</span>
-              </button>
+                <svg viewBox="0 0 304 252" className="w-full h-[228px] block" fill="none">
+                  <defs>
+                    <linearGradient id="cd_front_mat" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor={activeMat.frontTop} />
+                      <stop offset="100%" stopColor={activeMat.frontBot} />
+                    </linearGradient>
+                    <linearGradient id="cd_glass_sheen" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.26" />
+                      <stop offset="50%" stopColor="#94A3B8" stopOpacity="0.06" />
+                      <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.16" />
+                    </linearGradient>
+                  </defs>
+
+                  {/* Soft studio floor shadow */}
+                  <ellipse cx="152" cy="236" rx="74" ry="8" fill="#000" fillOpacity="0.4" />
+
+                  {/* 3D Side Thickness Face */}
+                  <polygon
+                    points={
+                      preview3D.sideOnLeft
+                        ? preview3D.polyStr([preview3D.sTop, preview3D.fTL, preview3D.fBL, preview3D.sBot])
+                        : preview3D.polyStr([preview3D.fTR, preview3D.sTop, preview3D.sBot, preview3D.fBR])
+                    }
+                    fill={activeMat.sideColor}
+                    stroke="#E2E8F0"
+                    strokeOpacity="0.32"
+                    strokeWidth="0.9"
+                  />
+
+                  {/* Main 3D Door Front Face */}
+                  <polygon
+                    points={preview3D.polyStr([preview3D.fTL, preview3D.fTR, preview3D.fBR, preview3D.fBL])}
+                    fill="url(#cd_front_mat)"
+                    stroke="#F8FAFC"
+                    strokeOpacity="0.38"
+                    strokeWidth="1"
+                  />
+
+                  {/* Wood grain vertical streaks */}
+                  {activeMat.grain &&
+                    [0.14, 0.28, 0.44, 0.62, 0.78, 0.90].map((u) => {
+                      const p1 = preview3D.fp(u, 0.01);
+                      const p2 = preview3D.fp(u, 0.99);
+                      return (
+                        <line
+                          key={u}
+                          x1={p1[0]}
+                          y1={p1[1]}
+                          x2={p2[0]}
+                          y2={p2[1]}
+                          stroke="#3E230E"
+                          strokeOpacity="0.22"
+                          strokeWidth="1"
+                        />
+                      );
+                    })}
+
+                  {/* Surface Pattern Rendering (Live 9-slice parametric scaling!) */}
+                  {(surfacePattern === "shaker" || surfacePattern === "center_glass") &&
+                    scaleReport.innerW >= 60 &&
+                    scaleReport.innerH >= 40 && (() => {
+                      const uPad = Math.min(0.32, 65 / Math.max(200, testWidthMm));
+                      const vPad = Math.min(0.32, 65 / Math.max(180, testHeightMm));
+                      const iTL = preview3D.fp(uPad, vPad);
+                      const iTR = preview3D.fp(1 - uPad, vPad);
+                      const iBR = preview3D.fp(1 - uPad, 1 - vPad);
+                      const iBL = preview3D.fp(uPad, 1 - vPad);
+                      return (
+                        <polygon
+                          points={preview3D.polyStr([iTL, iTR, iBR, iBL])}
+                          fill={surfacePattern === "center_glass" ? "#0F172A" : activeMat.sideColor}
+                          fillOpacity={surfacePattern === "center_glass" ? "0.72" : "0.42"}
+                          stroke={surfacePattern === "center_glass" ? "#7DD3FC" : "#000"}
+                          strokeOpacity={surfacePattern === "center_glass" ? "0.55" : "0.35"}
+                          strokeWidth="1.1"
+                        />
+                      );
+                    })()}
+
+                  {surfacePattern === "fluted" &&
+                    Array.from({ length: Math.min(20, Math.max(4, scaleReport.slatCount)) }).map(
+                      (_, idx, arr) => {
+                        const u = (idx + 1) / (arr.length + 1);
+                        const p1 = preview3D.fp(u, 0.015);
+                        const p2 = preview3D.fp(u, 0.985);
+                        return (
+                          <line
+                            key={idx}
+                            x1={p1[0]}
+                            y1={p1[1]}
+                            x2={p2[0]}
+                            y2={p2[1]}
+                            stroke="#1E120A"
+                            strokeOpacity="0.42"
+                            strokeWidth="1.2"
+                          />
+                        );
+                      }
+                    )}
+
+                  {surfacePattern === "arched" && (() => {
+                    const aL = preview3D.fp(0.14, 0.24);
+                    const aC = preview3D.fp(0.5, 0.08);
+                    const aR = preview3D.fp(0.86, 0.24);
+                    const bR = preview3D.fp(0.86, 0.88);
+                    const bL = preview3D.fp(0.14, 0.88);
+                    return (
+                      <path
+                        d={`M ${bL[0]} ${bL[1]} L ${aL[0]} ${aL[1]} Q ${aC[0]} ${aC[1]} ${aR[0]} ${aR[1]} L ${bR[0]} ${bR[1]} Z`}
+                        fill={activeMat.sideColor}
+                        fillOpacity="0.34"
+                        stroke="#F8FAFC"
+                        strokeOpacity="0.32"
+                        strokeWidth="1"
+                      />
+                    );
+                  })()}
+
+                  {/* Gloss / Glass reflection */}
+                  {(activeMat.gloss || activeMat.glass) && (
+                    <polygon
+                      points={preview3D.polyStr([
+                        preview3D.fp(0.05, 0.04),
+                        preview3D.fp(0.52, 0.04),
+                        preview3D.fp(0.28, 0.96),
+                        preview3D.fp(0.05, 0.96),
+                      ])}
+                      fill="url(#cd_glass_sheen)"
+                    />
+                  )}
+
+                  {/* Edge bevel / J-pull highlight */}
+                  {(starter === "bevel_45" || starter === "j_pull") && (
+                    <line
+                      x1={preview3D.fTL[0]}
+                      y1={preview3D.fTL[1] + 5}
+                      x2={preview3D.fTR[0]}
+                      y2={preview3D.fTR[1] + 5}
+                      stroke="#38BDF8"
+                      strokeOpacity="0.85"
+                      strokeWidth="1.8"
+                    />
+                  )}
+
+                  {/* Dimension badges on 3D preview */}
+                  <text x="152" y="16" fill="#94A3B8" fontSize="9.5" fontFamily="ui-monospace, monospace" textAnchor="middle">
+                    {testWidthMm} × {testHeightMm} × {thicknessMm} mm • Açı: {yawDeg}°
+                  </text>
+                </svg>
+
+                {/* Orbit angle slider */}
+                <div className="px-3 py-1.5 bg-[#121824]/90 border-t border-white/10 flex items-center gap-2">
+                  <span className="text-[10px] text-slate-400 shrink-0">3B Açı</span>
+                  <input
+                    type="range"
+                    min={-42}
+                    max={42}
+                    value={yawDeg}
+                    onChange={(e) => setYawDeg(Number(e.target.value))}
+                    className="flex-1 accent-[#38BDF8] cursor-pointer"
+                  />
+                  <span className="text-[10px] font-mono text-sky-300 w-9 text-right">{yawDeg}°</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Live Scalability & Ratio Tester */}
+            <div className="p-3 rounded-2xl bg-[#1E2636]/90 border border-white/10 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Ölçeklenebilirlik Testi</span>
+                </span>
+                <span className="text-[10px] font-mono text-slate-400">
+                  {scaleReport.hinges} Menteşe
+                </span>
+              </div>
+
+              <div className="grid grid-cols-4 gap-1">
+                {SCALE_PRESETS.map((sp) => {
+                  const sel = testWidthMm === sp.w && testHeightMm === sp.h;
+                  return (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      onClick={() => {
+                        setTestWidthMm(sp.w);
+                        setTestHeightMm(sp.h);
+                      }}
+                      className={`py-1 px-1 rounded-lg border text-center transition cursor-pointer ${
+                        sel
+                          ? "bg-[#0284C7] border-sky-400 text-white"
+                          : "bg-[#141A26] hover:bg-[#1B2333] border-white/10 text-slate-300"
+                      }`}
+                    >
+                      <div className="text-[9.5px] font-bold leading-tight">{sp.label}</div>
+                      <div className="text-[8.5px] font-mono opacity-80">
+                        {sp.w}×{sp.h}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-slate-400">Test Genişlik</span>
+                    <span className="font-mono font-bold text-white">{testWidthMm} mm</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={250}
+                    max={900}
+                    step={10}
+                    value={testWidthMm}
+                    onChange={(e) => setTestWidthMm(Number(e.target.value))}
+                    className="w-full accent-[#38BDF8] cursor-pointer"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-slate-400">Test Yükseklik</span>
+                    <span className="font-mono font-bold text-white">{testHeightMm} mm</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={140}
+                    max={2600}
+                    step={20}
+                    value={testHeightMm}
+                    onChange={(e) => setTestHeightMm(Number(e.target.value))}
+                    className="w-full accent-[#38BDF8] cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              {/* Scalability Verdict */}
+              <div
+                className={`p-2.5 rounded-xl border flex items-start gap-2 text-[10.5px] ${
+                  scaleReport.level === "error"
+                    ? "bg-red-500/12 border-red-400/40 text-red-200"
+                    : scaleReport.level === "warn"
+                    ? "bg-amber-500/12 border-amber-400/40 text-amber-200"
+                    : "bg-emerald-500/12 border-emerald-400/40 text-emerald-200"
+                }`}
+              >
+                {scaleReport.level === "ok" ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
+                )}
+                <div className="min-w-0">
+                  <div className="font-bold">{scaleReport.title}</div>
+                  <div className="text-[10px] opacity-90 leading-snug">{scaleReport.detail}</div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 bg-white border-t border-[#E5DFD3] flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="px-4 py-2 rounded-xl bg-[#EAE3D5] text-[#44403C] text-xs font-semibold cursor-pointer"
-          >
-            İptal
-          </button>
-          <button
-            type="button"
-            disabled={!name.trim() || pointsMm.length < 2}
-            onClick={() =>
-              onSave({
-                id: `custom_door_${Date.now()}`,
-                label: name.trim(),
-                target,
-                baseProfile: isGlass ? "center_glass_frame" : baseProfile,
-                isGlass,
-                svgPaths: iconSvgPaths,
-                customCadPolygon: normalizedPolygon,
-                thicknessMm,
-              })
-            }
-            className="px-5 py-2 rounded-xl bg-[#141413] text-white text-xs font-semibold disabled:opacity-40 cursor-pointer"
-          >
-            Kaydet &amp; 3B&apos;ye Uygula
-          </button>
+        <div className="px-5 py-3 border-t border-white/12 bg-[#1B2333]/90 flex items-center justify-between gap-2 shrink-0">
+          <span className="text-[10.5px] text-slate-400">
+            Yüzey: <strong className="text-slate-200">{activeMat.label}</strong> • Kalınlık:{" "}
+            <strong className="text-slate-200">{thicknessMm} mm</strong>
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="px-4 py-1.5 rounded-full bg-white/8 hover:bg-white/15 border border-white/12 text-xs font-semibold text-slate-200 cursor-pointer transition"
+            >
+              Vazgeç
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={scaleReport.level === "error"}
+              className="px-5 py-1.5 rounded-full bg-gradient-to-r from-[#2563EB] to-[#0284C7] hover:brightness-110 disabled:opacity-45 text-xs font-bold text-white shadow-[0_0_16px_rgba(37,99,235,0.45)] cursor-pointer transition"
+            >
+              Kesiti Kaydet ve Uygula
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
-
-  if (typeof document === "undefined") return null;
-  return createPortal(modalContent, document.body);
 };
+
+export default CustomDoorSketchEditor;

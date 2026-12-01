@@ -205,7 +205,7 @@ export function createMultiSelectSpaceAndTenantSlice(set: StoreSet, get: StoreGe
                 : "hw_blum_legrabox_m40"
               : targetSys === "metal_box_tandembox"
               ? "hw_blum_tandembox_m30"
-              : "hw_blum_movento_40";
+              : "hw_blum_movento_760h";
         });
       });
     }

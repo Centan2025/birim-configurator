@@ -1049,7 +1049,7 @@ export function createModuleAndInteriorSlice(set: StoreSet, get: StoreGet): Part
           ? "hw_blum_legrabox_m40"
           : resolvedBoxSys === "metal_box_tandembox"
           ? "hw_blum_tandembox_m30"
-          : "hw_blum_movento_40";
+          : "hw_blum_movento_760h";
       bay.drawers.push({
         id: `drw_${bayIdx}_${Date.now()}`,
         bayIndex: bayIdx,
@@ -1108,7 +1108,7 @@ export function createModuleAndInteriorSlice(set: StoreSet, get: StoreGet): Part
           ? drwH >= 220 ? "hw_blum_legrabox_c70" : "hw_blum_legrabox_m40"
           : resolvedBoxSys2 === "metal_box_tandembox"
           ? "hw_blum_tandembox_m30"
-          : "hw_blum_movento_40";
+          : "hw_blum_movento_760h";
       bay.drawers.push({
         id: `drw_${bayIdx}_${Date.now()}`,
         bayIndex: bayIdx,

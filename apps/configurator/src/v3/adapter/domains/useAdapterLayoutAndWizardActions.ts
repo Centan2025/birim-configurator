@@ -343,8 +343,8 @@ const emptyFallbackModule = useMemo(
           drawers:
             bIdx === 0
               ? [
-                  { id: `${islId}_drw_${bIdx}_0`, bayIndex: bIdx, elevationY: 0, height: 280, slideType: "soft_close" as const },
-                  { id: `${islId}_drw_${bIdx}_1`, bayIndex: bIdx, elevationY: 284, height: 280, slideType: "soft_close" as const },
+                  { id: `${islId}_drw_${bIdx}_0`, bayIndex: bIdx, elevationY: 0, height: 280, slideType: "soft_close" as const, boxSystemType: "wooden_undermount" as const, hardwareProductId: "hw_blum_movento_760h" },
+                  { id: `${islId}_drw_${bIdx}_1`, bayIndex: bIdx, elevationY: 284, height: 280, slideType: "soft_close" as const, boxSystemType: "wooden_undermount" as const, hardwareProductId: "hw_blum_movento_760h" },
                 ]
               : [],
           hangingRails: [],
@@ -473,8 +473,29 @@ const emptyFallbackModule = useMemo(
     if (!mod) return;
 
     const delta = typeof deltaDeg === "number" ? deltaDeg : 90;
-    const curRotY = mod.rotation?.y || 0;
-    const nextRotY = (((curRotY + delta) % 360) + 360) % 360;
+    const curRotY = (((mod.rotation?.y || 0) % 360) + 360) % 360;
+    const isFreeOrTableEarly =
+      mod.complementaryRole === "attached_table" ||
+      mod.category === "kitchen_island" ||
+      Boolean(mod.carcass.hullShape && mod.carcass.hullShape !== "rectangular");
+
+    // Wall-mounted cabinets cycle strictly across room-inward wall orientations (0° back wall -> 90° left wall -> 270° right wall),
+    // skipping 180° so the cabinet NEVER turns its front doors face-first into the back wall!
+    let nextRotY = (((curRotY + delta) % 360) + 360) % 360;
+    if (!isFreeOrTableEarly && Math.abs(delta) === 90) {
+      const hasFrontWall = (curProj.space?.walls || []).some((w) => {
+        const wy = Math.round((((w.rotationY || 0) % 360) + 360) % 360);
+        return wy === 180;
+      });
+      const wallCycle = hasFrontWall ? [0, 90, 180, 270] : [0, 90, 270];
+      const curIdx = wallCycle.indexOf(curRotY);
+      if (curIdx >= 0) {
+        const step = delta > 0 ? 1 : -1;
+        nextRotY = wallCycle[(curIdx + step + wallCycle.length) % wallCycle.length];
+      } else {
+        nextRotY = wallCycle[0];
+      }
+    }
     // Preserve world center when rotating freestanding / table / island modules so they rotate in place cleanly!
     const curPlace = calculateModulePlacement(mod);
     const curRad = curPlace.rotationYRad;
@@ -511,9 +532,28 @@ const emptyFallbackModule = useMemo(
       i === idx
         ? {
             ...m,
-            position: isFreeOrTable
-              ? { ...m.position, x: centeredPos.x, z: centeredPos.z }
-              : m.position,
+            position: (() => {
+              if (isFreeOrTable) {
+                return { ...m.position, x: centeredPos.x, z: centeredPos.z };
+              }
+              const roomW = curProj.space?.walls?.[0]?.length || 4000;
+              const roomD = curProj.space?.walls?.[1]?.length || 3500;
+              const modW = m.dimensions.width;
+              const modD = m.dimensions.depth;
+              if (nextRotY === 0) {
+                // Back wall (z = 0, facing +Z into room)
+                return { ...m.position, x: Math.max(0, Math.min(roomW - modW, m.position.x)), z: 0 };
+              }
+              if (nextRotY === 90) {
+                // Left wall (x = 0, facing +X into room)
+                return { ...m.position, x: 0, z: Math.max(0, Math.min(roomD - modW, m.position.z)) };
+              }
+              if (nextRotY === 270) {
+                // Right wall (back flush against x = roomW, facing -X into room)
+                return { ...m.position, x: Math.max(0, roomW - modD), z: Math.max(0, Math.min(roomD - modW, m.position.z)) };
+              }
+              return { ...m.position, x: centeredPos.x, z: centeredPos.z };
+            })(),
             rotation: { x: 0, y: nextRotY, z: 0 },
             attachedTableConfig: m.attachedTableConfig
               ? {

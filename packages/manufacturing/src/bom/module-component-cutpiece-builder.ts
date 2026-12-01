@@ -764,25 +764,38 @@ export function appendModuleComponentCutPiecesAndHardware(ctx: ModuleComponentCu
       ) {
         if (comp.role === "drawer_bottom" && !comp.id.endsWith("_plinth_drawer_box")) {
           const drawerCfg = bay?.drawers.find((d) => `${d.id}_bottom` === comp.id);
-          const drHw = getHardwareProductById(drawerCfg?.hardwareProductId);
+          const effectiveBoxSys = drawerCfg?.boxSystemType || module.carcass.drawerBoxSystem;
+          const isWoodenBoxDefault =
+            effectiveBoxSys === "wooden_undermount" ||
+            (!effectiveBoxSys &&
+              !String(drawerCfg?.hardwareProductId || "").toLowerCase().includes("legrabox") &&
+              !String(drawerCfg?.hardwareProductId || "").toLowerCase().includes("tandembox") &&
+              !String(drawerCfg?.hardwareProductId || "").toLowerCase().includes("avantech"));
+          const drHw =
+            getHardwareProductById(drawerCfg?.hardwareProductId) ||
+            (isWoodenBoxDefault ? getHardwareProductById("hw_blum_movento_760h") : undefined);
           const optimalNl =
             drawerCfg?.nominalLengthMm ||
             selectOptimalRunnerLengthMm(fourSpace.usableInternal.netInnerDepthMm);
-          const runnerSku = drHw ? `${drHw.sku}_NL${optimalNl}` : "HW_BLUM_TANDEM_BOX";
+          const runnerSku = drHw
+            ? `${drHw.sku}_NL${optimalNl}`
+            : isWoodenBoxDefault
+            ? `760H5000S_NL${optimalNl}`
+            : "HW_BLUM_TANDEM_BOX";
           const runnerName = drHw
             ? `${drHw.name} (NL=${optimalNl}mm)`
+            : isWoodenBoxDefault
+            ? `Blum MOVENTO 760H (40kg) Çift Açılımlı Frenli Ahşap Çekmece Gizli Ray Takımı (NL=${optimalNl}mm)`
             : `Blum Antaro / Tandembox Çekmece Rayı Frenli ${optimalNl}mm`;
-          const runnerPrice = drHw?.unitPriceEur || 28.0;
+          const runnerPrice = drHw?.unitPriceEur || (isWoodenBoxDefault ? 24.5 : 28.0);
           addHardware(runnerSku, runnerName, "slide", 1, "takım", runnerPrice);
-          const effectiveBoxSys = drawerCfg?.boxSystemType || module.carcass.drawerBoxSystem;
           const isWoodenUndermountRunner =
-            effectiveBoxSys === "wooden_undermount" ||
-            (!effectiveBoxSys &&
-              Boolean(drHw && (drHw.sku.startsWith("760H") || drHw.sku.startsWith("560H"))));
+            isWoodenBoxDefault ||
+            Boolean(drHw && (drHw.sku.startsWith("760H") || drHw.sku.startsWith("560H")));
           if (isWoodenUndermountRunner) {
             addHardware(
-              "T51.1700",
-              "Blum MOVENTO / TANDEM Gizli Ray Ön Mandal Seti (Sağ+Sol)",
+              "T51.7601",
+              "Blum MOVENTO Çift Açılım 4D Ön Kilit Mandalı Seti (Sağ+Sol)",
               "connector",
               1,
               "takım",

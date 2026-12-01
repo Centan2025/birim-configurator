@@ -987,7 +987,7 @@ const BASE_V4_HARDWARE_CATALOG: HardwareProductRecord[] = [
     manufacturerName: "Julius Blum GmbH",
     familyId: "fam_runner_concealed",
     sku: "760H5000S",
-    name: "Blum MOVENTO 760H (40kg) Ahşap Çekmece Gizli Ray Takımı",
+    name: "Blum MOVENTO 760H (40kg) Çift Açılımlı Frenli Ahşap Çekmece Gizli Ray Takımı",
     revision: "2024.1",
     lifecycleStatus: "PREFERRED_SUPPLIER",
     loadCapacityKg: 40,

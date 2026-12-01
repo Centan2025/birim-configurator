@@ -30,3 +30,6 @@ birim-configurator-saf-kod.zip
 .vercel/
 supabase/.temp/
 __pycache__/
+
+# Runtime stores & build caches
+.modul-saas-persistent-ledger.json

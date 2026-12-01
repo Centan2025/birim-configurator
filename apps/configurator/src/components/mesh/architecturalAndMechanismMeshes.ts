@@ -106,17 +106,17 @@ export function tryBuildArchitecturalOrMechanismMesh(ctx: ComponentMeshBuildCont
     tagSubMesh(rubberStrip, userData, comp);
     group.add(rubberStrip);
 
-    // Wide-span (>= 850 mm) center support collar + vertical rod connected FLUSH to the ceiling or shelf directly above
+    // Wide-span (>= 850 mm) center support bracket: ONLY mount when an overhead shelf/top panel sits within standard bracket reach (20..150 mm)
     if (w >= 850) {
-      const collar = new THREE.Mesh(cylinderY, chromeHardwareMat);
-      collar.rotation.z = Math.PI / 2;
-      collar.scale.set(31, 20, 20);
-      collar.position.set(cx, cy, cz);
-      tagSubMesh(collar, userData, comp);
-      group.add(collar);
-
       const overheadDist = typeof comp.supportStemHeightMm === "number" ? comp.supportStemHeightMm : 0;
-      if (overheadDist > 12 && overheadDist <= 360) {
+      if (overheadDist >= 20 && overheadDist <= 150) {
+        const collar = new THREE.Mesh(cylinderY, chromeHardwareMat);
+        collar.rotation.z = Math.PI / 2;
+        collar.scale.set(31, 20, 20);
+        collar.position.set(cx, cy, cz);
+        tagSubMesh(collar, userData, comp);
+        group.add(collar);
+
         const stemH = Math.max(12, overheadDist - 2);
         const stem = new THREE.Mesh(cylinderY, chromeHardwareMat);
         stem.scale.set(11, stemH, 11);

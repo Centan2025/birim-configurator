@@ -7,9 +7,10 @@ export type ElevationDisplayUnit = "mm" | "cm";
 const DETAIL_LEVEL_STORAGE_KEY = "birim_v4_elev_detail_level";
 const DISPLAY_UNIT_STORAGE_KEY = "birim_v4_elev_display_unit";
 
+import { safeLocalStorageGet, safeLocalStorageSet } from "../../../lib/safeStorage";
+
 export function loadElevationDetailLevel(): ElevationDetailLevel {
-  if (typeof window === "undefined") return "selected";
-  const saved = window.localStorage.getItem(DETAIL_LEVEL_STORAGE_KEY);
+  const saved = safeLocalStorageGet(DETAIL_LEVEL_STORAGE_KEY);
   if (saved === "clean" || saved === "selected" || saved === "technical") {
     return saved;
   }
@@ -17,14 +18,11 @@ export function loadElevationDetailLevel(): ElevationDetailLevel {
 }
 
 export function saveElevationDetailLevel(level: ElevationDetailLevel): void {
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(DETAIL_LEVEL_STORAGE_KEY, level);
-  }
+  safeLocalStorageSet(DETAIL_LEVEL_STORAGE_KEY, level);
 }
 
 export function loadElevationDisplayUnit(): ElevationDisplayUnit {
-  if (typeof window === "undefined") return "mm";
-  const saved = window.localStorage.getItem(DISPLAY_UNIT_STORAGE_KEY);
+  const saved = safeLocalStorageGet(DISPLAY_UNIT_STORAGE_KEY);
   if (saved === "mm" || saved === "cm") {
     return saved;
   }
@@ -32,9 +30,7 @@ export function loadElevationDisplayUnit(): ElevationDisplayUnit {
 }
 
 export function saveElevationDisplayUnit(unit: ElevationDisplayUnit): void {
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(DISPLAY_UNIT_STORAGE_KEY, unit);
-  }
+  safeLocalStorageSet(DISPLAY_UNIT_STORAGE_KEY, unit);
 }
 
 /**

@@ -62,7 +62,7 @@ export interface ComponentGeometry {
   /** Exact drawer open travel (mm) for 3-stage telescopic runner kinematics (outer 0%, middle 50%, inner 100%) */
   drawerPullExtensionMm?: number;
   crossSectionProfile?: import("@birim/core").DoorCrossSectionProfile;
-  jPullEdge?: "top" | "bottom";
+  jPullEdge?: "top" | "bottom" | "left" | "right";
   customCadPolygon?: { x: number; y: number }[];
   /** Optional explicit grain orientation for 3D UV projection */
   grainDirection?: "lengthwise" | "crosswise" | "none";

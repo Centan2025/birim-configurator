@@ -865,7 +865,7 @@ export const RightParametricInspector: React.FC<RightParametricInspectorProps> =
             </div>
           )}
 
-          <div className="relative grid grid-cols-4 gap-1 p-1 rounded-2xl bg-slate-900/[0.07] border border-white/55">
+          <div className="relative grid grid-cols-4 gap-1 p-1 rounded-full bg-[#0E141F]/80 border border-white/14 shadow-[inset_0_1px_2px_rgba(0,0,0,0.4)]">
             <span
               aria-hidden="true"
               style={{
@@ -880,7 +880,7 @@ export const RightParametricInspector: React.FC<RightParametricInspectorProps> =
                     : 1
                 } * (100% + 4px)), 0, 0)`,
               }}
-              className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-xl bg-gradient-to-br from-[#0284C7] via-[#1D4ED8] to-[#1E3A8A] border border-[#38BDF8]/60 shadow-[0_0_20px_rgba(29,78,216,0.58),0_4px_14px_rgba(37,99,235,0.45)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-full bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] border border-[#60A5FA]/65 shadow-[0_0_18px_rgba(37,99,235,0.62)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
             />
             {(
               [
@@ -897,10 +897,10 @@ export const RightParametricInspector: React.FC<RightParametricInspectorProps> =
                   type="button"
                   data-testid={`v11-tab-${tb.id}`}
                   onClick={() => onChangeTab(tb.id)}
-                  className={`relative z-10 py-2 px-1 rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap truncate transition-colors duration-200 cursor-pointer ${
+                  className={`relative z-10 py-1.5 px-1 rounded-full text-[11px] sm:text-xs font-semibold whitespace-nowrap truncate transition-colors duration-200 cursor-pointer ${
                     active
                       ? "text-white"
-                      : "text-slate-700 hover:text-[#18181B]"
+                      : "text-slate-300 hover:text-white"
                   }`}
                 >
                   {tb.label}
@@ -1258,7 +1258,7 @@ export const RightParametricInspector: React.FC<RightParametricInspectorProps> =
                 <div className="text-[11px] font-bold text-[#57534E] px-0.5">
                   {safeBayIdx + 1}. Bölme Hazır İç Düzeni
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-4 gap-1.5">
                   {V11_INTERIOR_PRESETS.map((pr) => {
                     const isMultiShelf = pr.id === "shelves_5";
                     return (
@@ -1279,15 +1279,15 @@ export const RightParametricInspector: React.FC<RightParametricInspectorProps> =
                               onApplyBayPreset(safeBayIdx, pr.id);
                             }
                           }}
-                          className={`w-full p-2.5 rounded-2xl bg-white hover:bg-[#F5F2EA] border flex items-center gap-2.5 text-left transition cursor-pointer ${
+                          className={`w-full h-full py-2 px-1.5 rounded-2xl bg-[#1F2736]/85 hover:bg-[#273144] border flex flex-col items-center justify-start gap-1.5 text-center transition cursor-pointer ${
                             isMultiShelf && multiShelfOpen
-                              ? "border-[#141413] ring-1 ring-[#141413]/20"
-                              : "border-[#E5DFD3] hover:border-[#141413]/40"
+                              ? "border-[#38BDF8] shadow-[0_0_12px_rgba(56,189,248,0.2)]"
+                              : "border-white/12 hover:border-[#38BDF8]/50"
                           }`}
                         >
                           {renderPresetSvg(pr.diagram)}
-                          <div className="min-w-0 pr-4">
-                            <div className="font-bold text-[#141413] text-[11.5px] leading-tight">{pr.title}</div>
+                          <div className="font-semibold text-slate-100 text-[10px] leading-tight">
+                            {pr.title}
                           </div>
                         </button>
                         {isMultiShelf && (
@@ -1637,7 +1637,7 @@ export const RightParametricInspector: React.FC<RightParametricInspectorProps> =
                         }
                       }}
                       title={`${item.label} — Tıklayın veya basılı tutup doğrudan 3B dolabın içine taşıyın`}
-                      className="group relative p-2 rounded-2xl bg-white hover:bg-[#F5F2EA] border border-[#E5DFD3] hover:border-[#38BDF8]/70 flex flex-col items-stretch gap-1.5 text-left transition cursor-grab active:cursor-grabbing touch-none select-none"
+                      className="group relative p-2 rounded-2xl bg-[#1F2736]/90 hover:bg-[#273144] border border-white/12 hover:border-[#38BDF8]/70 shadow-[0_6px_18px_rgba(0,0,0,0.22)] flex flex-col items-stretch gap-1.5 text-left transition cursor-grab active:cursor-grabbing touch-none select-none"
                     >
                       <div className="relative h-[76px] w-full rounded-xl bg-[#181D27]/85 border border-white/12 flex items-center justify-center overflow-hidden">
                         {renderInteriorItemSvg(item.visual, item.id)}
@@ -1651,7 +1651,7 @@ export const RightParametricInspector: React.FC<RightParametricInspectorProps> =
                           {item.count > 0 ? item.count : "+"}
                         </span>
                       </div>
-                      <span className="font-bold text-[#141413] text-[11.5px] leading-tight text-center px-0.5 truncate">
+                      <span className="font-semibold text-slate-100 text-[11px] leading-tight text-center px-0.5 truncate">
                         {item.label}
                       </span>
                     </button>

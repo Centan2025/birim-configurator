@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfiguratorStore } from "../store/useConfiguratorStore";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Box,
@@ -10,6 +11,7 @@ import {
   ChevronUp,
   DoorOpen,
   FileText,
+  Grid3x3,
   Maximize2,
   Minimize2,
   Moon,
@@ -54,6 +56,8 @@ export const ShowroomPresentationOverlay: React.FC<ShowroomPresentationOverlayPr
     }) => {
       const [summaryOpen, setSummaryOpen] = useState(true);
       const [lighting, setLighting] = useState<LightingPreset>("daylight");
+      const viewportRenderStyle = useConfiguratorStore((s) => s.viewportRenderStyle);
+      const setViewportRenderStyle = useConfiguratorStore((s) => s.setViewportRenderStyle);
     const [activeCamPreset, setActiveCamPreset] = useState<"hero" | "front" | "side">("hero");
       const [isFullscreen, setIsFullscreen] = useState(false);
       const [matScope, setMatScope] = useState<"doors" | "carcass" | "all_module">("doors");
@@ -432,6 +436,49 @@ export const ShowroomPresentationOverlay: React.FC<ShowroomPresentationOverlayPr
                 >
                   <Moon className="w-3.5 h-3.5 shrink-0" />
                   <span className="hidden xl:inline whitespace-nowrap">Gece</span>
+                </button>
+              </div>
+
+              {/* Grup 2B: Sunum Görünüm Modu (Gerçekçi / Katı / Tel Kafes) */}
+              <div className="flex items-center gap-0.5 p-0.5 rounded-full bg-white/[0.06] border border-white/[0.09]">
+                <button
+                  type="button"
+                  onClick={() => setViewportRenderStyle("solid")}
+                  title="Gerçekçi Görünüm"
+                  className={`h-8 px-2.5 max-xl:w-8 max-xl:px-0 rounded-full text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                    viewportRenderStyle === "solid"
+                      ? "bg-gradient-to-br from-[#0284C7] via-[#1D4ED8] to-[#1E3A8A] text-white shadow-xs"
+                      : "text-slate-200 hover:bg-white/[0.12]"
+                  }`}
+                >
+                  <Eye className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden xl:inline whitespace-nowrap">Gerçekçi</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewportRenderStyle(viewportRenderStyle === "clay" ? "solid" : "clay")}
+                  title="Katı Model"
+                  className={`h-8 px-2.5 max-xl:w-8 max-xl:px-0 rounded-full text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                    viewportRenderStyle === "clay"
+                      ? "bg-gradient-to-br from-[#0284C7] via-[#1D4ED8] to-[#1E3A8A] text-white shadow-xs"
+                      : "text-slate-200 hover:bg-white/[0.12]"
+                  }`}
+                >
+                  <Box className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden xl:inline whitespace-nowrap">Katı</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewportRenderStyle(viewportRenderStyle === "wireframe" ? "solid" : "wireframe")}
+                  title="Tel Kafes"
+                  className={`h-8 px-2.5 max-xl:w-8 max-xl:px-0 rounded-full text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                    viewportRenderStyle === "wireframe"
+                      ? "bg-gradient-to-br from-[#0284C7] via-[#1D4ED8] to-[#1E3A8A] text-white shadow-xs"
+                      : "text-slate-200 hover:bg-white/[0.12]"
+                  }`}
+                >
+                  <Grid3x3 className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden xl:inline whitespace-nowrap">Tel Kafes</span>
                 </button>
               </div>
 

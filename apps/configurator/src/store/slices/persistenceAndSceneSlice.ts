@@ -268,7 +268,7 @@ export function createPersistenceAndSceneSlice(set: StoreSet, get: StoreGet): Pa
         door: { id: `door_${i}`, bayIndex: i, type: optimalBays === 1 ? "double" : "single_left", softClose: true },
         shelves: [{ id: `shelf_${i}_top`, bayIndex: i, elevationY: 1800, isAdjustable: false }],
         hangingRails: [{ id: `rail_${i}_1`, bayIndex: i, elevationY: 1730 }],
-        drawers: i === 0 ? [{ id: `drw_${i}_1`, bayIndex: i, elevationY: 0, height: 180, slideType: "soft_close" }] : [],
+        drawers: i === 0 ? [{ id: `drw_${i}_1`, bayIndex: i, elevationY: 0, height: 180, slideType: "soft_close", boxSystemType: "wooden_undermount", hardwareProductId: "hw_blum_movento_760h" }] : [],
         specialFittings: [],
       });
     }

@@ -1,5 +1,6 @@
 "use client";
 import { NumericInput } from "../../components/ui/NumericInput";
+import { DrawerSystemVisualSvg, LedPlacementVisualSvg } from "./InspectorInteriorVisuals";
 
 import React from "react";
 import { Lightbulb, Lock, ArrowUpDown } from "lucide-react";
@@ -71,10 +72,10 @@ export const InspectorInternalDrawerBlindCard: React.FC<InspectorInternalDrawerB
                       internalDrawerHingeSolution: opt.id,
                     })
                   }
-                  className={`py-2 px-1.5 rounded-xl border text-center transition cursor-pointer flex flex-col items-center gap-1 ${
+                  className={`py-2.5 px-1.5 rounded-2xl border text-center transition cursor-pointer flex flex-col items-center gap-1.5 ${
                     isSel
-                      ? "bg-[#141413] text-white border-[#38BDF8] ring-1 ring-[#38BDF8]/40"
-                      : "bg-[#F5F2EA] hover:bg-[#EAE3D5] border-[#E5DFD3] text-[#44403C]"
+                      ? "bg-[#1B2C47]/95 text-white border-[#38BDF8] shadow-[0_0_16px_rgba(56,189,248,0.22)]"
+                      : "bg-[#1F2736]/85 hover:bg-[#273144] border-white/12 text-slate-200"
                   }`}
                 >
                   {renderInternalDrawerSolutionIcon(opt.id)}
@@ -245,7 +246,7 @@ export const InspectorDrawerBoxSystemCard: React.FC<InspectorDrawerBoxSystemCard
                     </span>
                     <span className="text-[10px] text-[#8C7A6B]">Çekmece mekanizma seçimi</span>
                   </div>
-                  <div className="grid grid-cols-6 gap-1">
+                  <div className="grid grid-cols-3 gap-2">
                     {[
                       {
                         id: "metal_box_legrabox" as const,
@@ -284,13 +285,13 @@ export const InspectorDrawerBoxSystemCard: React.FC<InspectorDrawerBoxSystemCard
                             onUpdateCarcassConfig({ drawerBoxSystem: hw.id });
                           }}
                           title={`${hw.label} — Modüldeki çekmecelerin ray ve kasa sistemini günceller`}
-                          className={`p-2 rounded-2xl border flex flex-col items-center justify-center gap-1 text-center transition cursor-pointer ${
+                          className={`p-2 rounded-2xl border flex flex-col items-center justify-center gap-1.5 text-center transition cursor-pointer ${
                             activeSys
-                              ? "bg-[#141413] text-white border-[#141413] shadow-xs"
-                              : "bg-white hover:bg-[#F5F2EA] text-[#141413] border-[#E5DFD3] hover:border-[#8C7A6B]"
+                              ? "bg-[#1B2C47]/95 text-white border-[#38BDF8] shadow-[0_0_16px_rgba(56,189,248,0.22)]"
+                              : "bg-[#1F2736]/85 hover:bg-[#273144] text-slate-200 border-white/12 hover:border-white/25"
                           }`}
                         >
-                          {renderHardwareTechnicalSvg(hw.icon)}
+                          <DrawerSystemVisualSvg kind={hw.id} />
                           <span className="font-semibold text-[10px] leading-tight">
                             {hw.label}
                           </span>
@@ -713,32 +714,48 @@ export const InspectorLedLightingCard: React.FC<InspectorLedLightingCardProps> =
                 </div>
 
                 <div className="space-y-2 pt-1">
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {(
-                      [
-                        { k: 2700, label: "2700K Sıcak" },
-                        { k: 3000, label: "3000K Doğal" },
-                        { k: 4000, label: "4000K Gün" },
-                      ] as const
-                    ).map((temp) => {
-                      const active =
-                        Boolean(activeModule.carcass.ledLightingEnabled) &&
-                        (activeModule.carcass.ledColorTempK || 3000) === temp.k;
-                      return (
-                        <button
-                          key={temp.k}
-                          type="button"
-                          onClick={() => onToggleModuleLed(true, { colorTempK: temp.k })}
-                          className={`py-1.5 rounded-xl text-[10.5px] font-semibold cursor-pointer ${
-                            active
-                              ? "bg-[#141413] text-white"
-                              : "bg-[#F5F2EA] hover:bg-[#EAE3D5] text-[#44403C]"
-                          }`}
-                        >
-                          {temp.label}
-                        </button>
-                      );
-                    })}
+                  {/* Warm-to-Cool Kelvin Gradient Bar (2700K - 3000K - 4000K) */}
+                  <div className="space-y-1.5 pt-0.5">
+                    <div className="relative h-2.5 rounded-full bg-gradient-to-r from-[#F59E0B] via-[#FDE68A] to-[#BAE6FD] shadow-inner border border-white/15">
+                      <div
+                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-white border-2 border-[#0F172A] shadow-[0_0_10px_rgba(255,255,255,0.85)] transition-all duration-200 pointer-events-none"
+                        style={{
+                          left:
+                            (activeModule.carcass.ledColorTempK || 3000) === 2700
+                              ? "14%"
+                              : (activeModule.carcass.ledColorTempK || 3000) === 4000
+                              ? "86%"
+                              : "50%",
+                        }}
+                      />
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(
+                        [
+                          { k: 2700, label: "2700K Sıcak" },
+                          { k: 3000, label: "3000K Doğal" },
+                          { k: 4000, label: "4000K Gün" },
+                        ] as const
+                      ).map((temp) => {
+                        const active =
+                          Boolean(activeModule.carcass.ledLightingEnabled) &&
+                          (activeModule.carcass.ledColorTempK || 3000) === temp.k;
+                        return (
+                          <button
+                            key={temp.k}
+                            type="button"
+                            onClick={() => onToggleModuleLed(true, { colorTempK: temp.k })}
+                            className={`py-1 rounded-lg text-[10px] font-semibold transition cursor-pointer ${
+                              active
+                                ? "text-amber-300 bg-white/10"
+                                : "text-slate-300 hover:text-white hover:bg-white/5"
+                            }`}
+                          >
+                            {temp.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-[#F0ECE3]">
                     {(() => {
@@ -803,13 +820,13 @@ export const InspectorLedLightingCard: React.FC<InspectorLedLightingCardProps> =
                           key={lt.id}
                           type="button"
                           onClick={lt.onClick}
-                          className={`py-1.5 px-2 rounded-xl text-[10.5px] font-semibold cursor-pointer flex items-center gap-2 text-left ${
+                          className={`py-2 px-2 rounded-2xl border text-[10.5px] font-semibold transition cursor-pointer flex flex-col items-center gap-1 text-center ${
                             lt.isSel
-                              ? "bg-amber-700 text-white"
-                              : "bg-[#F5F2EA] hover:bg-[#EAE3D5] text-[#44403C]"
+                              ? "bg-[#2C251C]/95 border-amber-400/80 text-amber-200 shadow-[0_0_16px_rgba(245,158,11,0.22)]"
+                              : "bg-[#1F2736]/85 hover:bg-[#273144] border-white/12 text-slate-200"
                           }`}
                         >
-                          {renderLedPlacementIcon(lt.id, lt.isSel)}
+                          <LedPlacementVisualSvg kind={lt.id as "led_profile" | "led_vertical_strip" | "led_rod_strip" | "full_showcase"} active={lt.isSel} />
                           <span className="truncate">{lt.label}</span>
                         </button>
                       ));
@@ -832,10 +849,10 @@ export const InspectorLedLightingCard: React.FC<InspectorLedLightingCardProps> =
                             key={sn.id}
                             type="button"
                             onClick={() => onToggleModuleLed(true, { sensorType: sn.id })}
-                            className={`py-1 rounded-lg text-[10px] font-semibold cursor-pointer ${
+                            className={`py-1.5 rounded-full border text-[10px] font-semibold transition cursor-pointer ${
                               curSn === sn.id
-                                ? "bg-[#141413] text-white"
-                                : "bg-[#F5F2EA] text-[#44403C]"
+                                ? "bg-[#1D4ED8] border-sky-400/60 text-white shadow-[0_0_12px_rgba(37,99,235,0.4)]"
+                                : "bg-[#1F2736]/85 hover:bg-[#273144] border-white/12 text-slate-200"
                             }`}
                           >
                             {sn.label}

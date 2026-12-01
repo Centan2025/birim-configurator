@@ -274,12 +274,27 @@ export function finalizeHandlesIslandAndHardwareGeometry(
       if (prof) {
         c.crossSectionProfile = prof;
         if (prof === "j_pull_bevel") {
+          const isDrawerFront = c.role === "drawer_front";
           const isUpperWallMod =
-            c.role !== "drawer_front" &&
+            !isDrawerFront &&
             (module.category === "kitchen_wall" ||
               module.moduleFamilyId === "fam_kitchen_wall" ||
               (module.position?.y ?? 0) >= 1100);
-          c.jPullEdge = isUpperWallMod ? "bottom" : "top";
+          const isTallDoor =
+            !isDrawerFront &&
+            !isUpperWallMod &&
+            c.dimensions.height > 1050;
+          if (isTallDoor) {
+            const isRightHinged =
+              c.role === "door_right" ||
+              c.id.includes("_right") ||
+              bayObj?.door?.type === "single_right" ||
+              bayObj?.door?.type === "inset_right" ||
+              bayObj?.door?.type === "half_overlay_right";
+            c.jPullEdge = isRightHinged ? "left" : "right";
+          } else {
+            c.jPullEdge = isUpperWallMod ? "bottom" : "top";
+          }
         }
       }
       if (poly && poly.length >= 3) {

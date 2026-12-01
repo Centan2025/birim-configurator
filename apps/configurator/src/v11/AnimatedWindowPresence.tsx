@@ -1,52 +1,141 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 export interface AnimatedModalPresenceProps {
   isOpen: boolean;
   durationMs?: number;
+  ariaLabel?: string;
+  onRequestClose?: () => void;
   children: (renderOpen: boolean) => React.ReactNode;
 }
 
+const FOCUSABLE_SELECTOR = [
+  "a[href]:not([tabindex='-1'])",
+  "button:not(:disabled):not([tabindex='-1'])",
+  "input:not(:disabled):not([type='hidden']):not([tabindex='-1'])",
+  "select:not(:disabled):not([tabindex='-1'])",
+  "textarea:not(:disabled):not([tabindex='-1'])",
+  "[tabindex]:not([tabindex='-1'])",
+].join(", ");
+
 /**
- * Keeps any modal/dialog mounted during its closing animation (`durationMs`) while passing
- * `renderOpen = true` to the child modal so inner `if (!isOpen) return null` guards do not
- * prematurely unmount the DOM before the smooth CSS exit transition finishes.
+ * Keeps any modal/dialog mounted during its closing animation (`durationMs`) while providing
+ * centralized WAI-ARIA `role="dialog"`, `aria-modal="true"`, `Tab` / `Shift+Tab` focus trapping,
+ * `Escape` dismissal, and automatic focus restoration to the trigger element on close.
  */
 export const AnimatedModalPresence: React.FC<AnimatedModalPresenceProps> = ({
   isOpen,
   durationMs = 230,
+  ariaLabel = "Stüdyo Penceresi",
+  onRequestClose,
   children,
 }) => {
   const [shouldRender, setShouldRender] = useState<boolean>(isOpen);
   const [phase, setPhase] = useState<"entering" | "open" | "exiting">(
     isOpen ? "open" : "exiting"
   );
+  const stageRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (isOpen) {
+      if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+        previousFocusRef.current = document.activeElement;
+      }
       setShouldRender(true);
       setPhase("entering");
+      let raf2 = 0;
       const raf1 = requestAnimationFrame(() => {
-        const raf2 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
           setPhase("open");
+          const stage = stageRef.current;
+          if (stage && typeof document !== "undefined" && !stage.contains(document.activeElement)) {
+            const firstFocusable = stage.querySelector<HTMLElement>(
+              "input:not(:disabled), [autofocus], button:not(:disabled)"
+            );
+            firstFocusable?.focus({ preventScroll: true });
+          }
         });
-        return () => cancelAnimationFrame(raf2);
       });
-      return () => cancelAnimationFrame(raf1);
+      return () => {
+        cancelAnimationFrame(raf1);
+        if (raf2) cancelAnimationFrame(raf2);
+      };
     }
 
     setPhase("exiting");
     const timer = setTimeout(() => {
       setShouldRender(false);
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prev && typeof document !== "undefined" && document.contains(prev)) {
+        try {
+          prev.focus({ preventScroll: true });
+        } catch {
+          // ignore
+        }
+      }
     }, durationMs);
     return () => clearTimeout(timer);
   }, [isOpen, durationMs]);
+
+  useEffect(() => {
+    if (!isOpen || !shouldRender) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const stage = stageRef.current;
+      if (!stage) return;
+
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        if (onRequestClose) {
+          e.stopPropagation();
+          onRequestClose();
+          return;
+        }
+        // Trigger explicit close button inside dialog if modal didn't attach its own Escape listener
+        const closeBtn = stage.querySelector<HTMLButtonElement>(
+          "button[data-modal-close], button[aria-label*='Kapat'], button[title*='Kapat']"
+        );
+        if (closeBtn) {
+          e.stopPropagation();
+          closeBtn.click();
+        }
+        return;
+      }
+
+      if (e.key === "Tab") {
+        const focusables = Array.from(
+          stage.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        ).filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+
+        if (e.shiftKey) {
+          if (!active || active === first || !stage.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !stage.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, shouldRender, onRequestClose]);
 
   if (!shouldRender) return null;
 
   return (
     <div
+      ref={stageRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={ariaLabel}
       data-birim-modal-stage={phase}
       className="birim-animated-modal-stage"
     >
@@ -64,10 +153,6 @@ export interface AnimatedPopoverPresenceProps {
   children: React.ReactNode;
 }
 
-/**
- * Smooth spring-eased open AND close animation wrapper for floating popovers, dropdown menus,
- * and floating docks so no floating panel ever snaps in or out abruptly.
- */
 export const AnimatedPopoverPresence: React.FC<AnimatedPopoverPresenceProps> = ({
   isOpen,
   origin = "top-left",
@@ -132,7 +217,6 @@ export const AnimatedPopoverPresence: React.FC<AnimatedPopoverPresenceProps> = (
       ? "opacity-100 scale-100 translate-x-0"
       : "opacity-100 scale-y-100 translate-y-0";
 
-  // V92: Calm, overshoot-free unfold (zero upward bounce/jump), dropping transform once settled for true frosted glass!
   const animClasses =
     visible && settled
       ? ""
@@ -147,18 +231,12 @@ export const AnimatedPopoverPresence: React.FC<AnimatedPopoverPresenceProps> = (
   );
 };
 
-
 export interface AnimatedValuePresenceProps<T> {
   value: T | null | undefined;
   durationMs?: number;
   children: (latchedValue: T) => React.ReactNode;
 }
 
-/**
- * Latches the last non-null value during the smooth exit transition so modals/popovers
- * driven by nullable tab/target state (`bomModalTab`, `sceneHubTab`, `hardwareSwapTarget`)
- * animate closed cleanly without losing their props mid-exit.
- */
 export function AnimatedValuePresence<T>({
   value,
   durationMs = 230,

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { PLAN_ENTITLEMENTS_MATRIX, type SaasPlanId } from "@birim/core";
 import {
   TenantSecurityError,
+  assertSameOriginMutation,
   assertTenantPermissionAndEntitlement,
   resolveTenantRequestContext,
 } from "../../../../lib/tenant-auth-guard";
@@ -35,6 +36,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    assertSameOriginMutation(req);
     const body = (await req.json()) as {
       provider?: BillingProviderId;
       targetPlanId?: SaasPlanId;

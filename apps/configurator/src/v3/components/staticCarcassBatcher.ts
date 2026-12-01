@@ -7,11 +7,19 @@ const BATCHABLE_STRUCTURAL_AND_INTERIOR_ROLES = new Set<string>([
   "carcass_top",
   "carcass_bottom",
   "carcass_back",
+  "back_panel",
   "carcass_plinth",
   "carcass_divider",
   "carcass_stretcher",
   "plinth",
+  "plinth_leg",
+  "adjustable_leg",
+  "leveling_foot",
   "end_panel",
+  "filler_panel",
+  "wall_filler",
+  "crown_molding",
+  "light_valance",
   "countertop",
   "shelf",
   "shelf_fixed",
@@ -46,11 +54,6 @@ export interface BatchedPartFaceRange {
 }
 
 export interface BatchStaticModuleOptions {
-  /**
-   * Kapak/çekmece/patlatma sürgüleri kapalıyken (`0`) inaktif modüllerin kapak,
-   * çekmece, kulp ve menteşelerini de malzeme bazında birleştirerek 50 modülde
-   * draw call sayısını ~1.158'den <150 seviyesine indirir.
-   */
   includeInteriorAndClosedFronts?: boolean;
 }
 
@@ -115,21 +118,22 @@ export function findBatchedSourceMeshByFaceIndex(
 }
 
 /**
- * Birleştirilmiş (`isStaticCarcassBatch`) modül grubunu orijinal tekil `THREE.Mesh`
- * görünürlüğüne geri döndürür ve geçici birleştirilmiş `BufferGeometry` belleğini temizler.
- * Aktif modül değiştiğinde veya malzeme fast-path güncellemesi öncesinde çağrılır.
+ * Restores individual THREE.Mesh & THREE.LineSegments visibility on a previously batched
+ * module container and disposes temporary merged BufferGeometries.
  */
 export function unbatchStaticModuleMeshes(modContainer: THREE.Group): number {
   let restoredCount = 0;
-  const toRemove: THREE.Mesh[] = [];
+  const toRemove: THREE.Object3D[] = [];
 
   for (const child of modContainer.children) {
-    if (child instanceof THREE.Mesh && child.userData?.isStaticCarcassBatch) {
-      const hiddenSources = child.userData.batchedSourceMeshes as THREE.Mesh[] | undefined;
+    if (child.userData?.isStaticCarcassBatch) {
+      const hiddenSources = child.userData.batchedSourceMeshes as THREE.Object3D[] | undefined;
       if (Array.isArray(hiddenSources)) {
         for (const src of hiddenSources) {
           src.visible = true;
-          delete src.userData.__hiddenByStaticBatch;
+          if (src.userData) {
+            delete src.userData.__hiddenByStaticBatch;
+          }
           restoredCount += 1;
         }
       }
@@ -141,10 +145,11 @@ export function unbatchStaticModuleMeshes(modContainer: THREE.Group): number {
     return 0;
   }
 
-  for (const batchMesh of toRemove) {
-    modContainer.remove(batchMesh);
-    if (batchMesh.geometry && !batchMesh.geometry.userData?.__isSharedGeometry) {
-      batchMesh.geometry.dispose();
+  for (const batchObj of toRemove) {
+    modContainer.remove(batchObj);
+    const geo = (batchObj as THREE.Mesh | THREE.LineSegments).geometry;
+    if (geo && !geo.userData?.__isSharedGeometry) {
+      geo.dispose();
     }
   }
 
@@ -152,22 +157,15 @@ export function unbatchStaticModuleMeshes(modContainer: THREE.Group): number {
 }
 
 /**
- * Aktif olmayan (seçili/düzenlenmeyen) modüllerdeki aynı materyalli statik gövde,
- * iç donatı ve (kinematik kapalıyken) kapak/çekmece/kulp parçalarını tek `THREE.Mesh`
- * içinde birleştirir.
- *
- * - Özel `faceIndex -> sourceMesh` ikili arama (O(log k)) raycast delegasyonu sayesinde
- *   inaktif modülün herhangi bir kapağına, rafına, çekmecesine veya kulpuna tıklandığında /
- *   üzerine gelindiğinde / boya fırçası sürüldüğünde %100 orijinal tekil `sourceMesh` döner!
- * - Aktif modülde çağrılmaz; böylece tekil parça sürükleme, kesit ve X-Ray %100 korunur.
- * - 50 modüllü sahnelerde toplam draw call sayısını ~1.158'den ~110-145 bandına indirir.
+ * Merges static carcass, interior, leg, and (when kinematics are closed) front meshes
+ * AND panel edge LineSegments by material UUID per inactive module.
+ * Preserves 100% per-triangle O(log k) raycast delegation to original source meshes!
  */
 export function batchStaticModuleCarcassMeshes(
   modContainer: THREE.Group,
   moduleIndex: number,
   options?: BatchStaticModuleOptions
 ): number {
-  // Idempotency guard: clear any stale batch on this container before re-batching
   unbatchStaticModuleMeshes(modContainer);
 
   const includeClosedFronts = options?.includeInteriorAndClosedFronts !== false;
@@ -178,11 +176,13 @@ export function batchStaticModuleCarcassMeshes(
     string,
     { material: THREE.Material; meshes: THREE.Mesh[]; roles: string[] }
   >();
+  const lineGroupsByMat = new Map<
+    string,
+    { material: THREE.Material; lines: THREE.LineSegments[] }
+  >();
 
   modContainer.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh) || obj instanceof THREE.InstancedMesh) return;
     if (!obj.visible) return;
-    if (Array.isArray(obj.material)) return;
     if (
       obj.userData?.isStaticCarcassBatch ||
       obj.userData?.isResizeHandle3D ||
@@ -192,6 +192,35 @@ export function batchStaticModuleCarcassMeshes(
     ) {
       return;
     }
+
+    // Batch decorative architectural edge LineSegments on eligible parent components
+    if (obj instanceof THREE.LineSegments && !Array.isArray(obj.material)) {
+      let p: THREE.Object3D | null = obj.parent;
+      let parentRole = "";
+      while (p && !p.userData?.isModuleRoot) {
+        if (typeof p.userData?.role === "string") {
+          parentRole = p.userData.role;
+          break;
+        }
+        p = p.parent;
+      }
+      const lineAllowed =
+        BATCHABLE_STRUCTURAL_AND_INTERIOR_ROLES.has(parentRole) ||
+        (includeClosedFronts && BATCHABLE_CLOSED_KINEMATIC_ROLES.has(parentRole));
+      if (lineAllowed && obj.geometry instanceof THREE.BufferGeometry && obj.geometry.attributes.position) {
+        const lKey = obj.material.uuid;
+        let lBucket = lineGroupsByMat.get(lKey);
+        if (!lBucket) {
+          lBucket = { material: obj.material, lines: [] };
+          lineGroupsByMat.set(lKey, lBucket);
+        }
+        lBucket.lines.push(obj);
+      }
+      return;
+    }
+
+    if (!(obj instanceof THREE.Mesh) || obj instanceof THREE.InstancedMesh) return;
+    if (Array.isArray(obj.material)) return;
 
     const role = String(obj.userData?.role || obj.parent?.userData?.role || "");
     const isAllowedRole =
@@ -233,7 +262,6 @@ export function batchStaticModuleCarcassMeshes(
         break;
       }
       const cloned = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-      // Normalize attribute set so mergeGeometries never fails on mismatched optional attributes
       for (const attrName of Object.keys(cloned.attributes)) {
         if (attrName !== "position" && attrName !== "normal" && attrName !== "uv") {
           cloned.deleteAttribute(attrName);
@@ -284,9 +312,6 @@ export function batchStaticModuleCarcassMeshes(
       batchedFaceRanges: faceRanges,
     };
 
-    // Exact per-triangle raycast delegation: returns the exact original `sourceMesh`
-    // (door, shelf, drawer, handle, or panel) so hover outlines, click selection,
-    // paint-bucket brush, and cross-module interior drag-drop behave 100% identically!
     batchedMesh.raycast = function (
       raycaster: THREE.Raycaster,
       intersects: THREE.Intersection[]
@@ -315,6 +340,43 @@ export function batchStaticModuleCarcassMeshes(
     }
     modContainer.add(batchedMesh);
     savedDrawCalls += bucket.meshes.length - 1;
+  }
+
+  // Merge static architectural edge LineSegments per LineBasicMaterial
+  for (const lBucket of lineGroupsByMat.values()) {
+    if (lBucket.lines.length < 2) continue;
+    const preparedLines: THREE.BufferGeometry[] = [];
+    for (const ls of lBucket.lines) {
+      const cloned = ls.geometry.index ? ls.geometry.toNonIndexed() : ls.geometry.clone();
+      for (const attrName of Object.keys(cloned.attributes)) {
+        if (attrName !== "position") {
+          cloned.deleteAttribute(attrName);
+        }
+      }
+      relMatrix.multiplyMatrices(invContainer, ls.matrixWorld);
+      cloned.applyMatrix4(relMatrix);
+      preparedLines.push(cloned);
+    }
+    const mergedLinesGeo = mergeGeometries(preparedLines, false);
+    for (const g of preparedLines) g.dispose();
+    if (!mergedLinesGeo) continue;
+
+    const batchedLines = new THREE.LineSegments(mergedLinesGeo, lBucket.material);
+    batchedLines.raycast = () => {};
+    batchedLines.updateMatrix();
+    batchedLines.matrixAutoUpdate = false;
+    batchedLines.userData = {
+      isStaticCarcassBatch: true,
+      moduleIndex,
+      batchedSourceMeshes: lBucket.lines,
+    };
+    for (const ls of lBucket.lines) {
+      ls.visible = false;
+      ls.userData = ls.userData || {};
+      ls.userData.__hiddenByStaticBatch = true;
+    }
+    modContainer.add(batchedLines);
+    savedDrawCalls += lBucket.lines.length - 1;
   }
 
   return savedDrawCalls;

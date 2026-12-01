@@ -153,8 +153,9 @@ export function appendBayDoorLeafGeometry(ctx: BayDoorLeafGeometryContext) {
           dType !== "tambour" &&
           leafSpec.leafCount === 2));
 
-      const effCarcassBayStartX = isBlindCornerCab ? doorX0 : bayStartX;
-      const effCarcassBayW = isBlindCornerCab ? fullDoorW : bayW;
+      const hasKlapaHingeShift = isBlindCornerCab || klapaLeftW > 0 || klapaRightW > 0;
+      const effCarcassBayStartX = hasKlapaHingeShift ? doorX0 : bayStartX;
+      const effCarcassBayW = hasKlapaHingeShift ? fullDoorW : bayW;
       const closedDoorZ0 = leafSpec.doorZ0Mm ?? depth;
       const closedDoorY0 = leafSpec.doorY0Mm ?? (plinthHeight + doorPerimeterGap);
 

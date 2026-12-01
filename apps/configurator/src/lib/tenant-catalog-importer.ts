@@ -7,6 +7,7 @@ import {
 } from "@birim/core";
 import { generateBOMForProject } from "@birim/manufacturing";
 import { TenantSecurityError } from "./tenant-auth-guard";
+import { flushSaasPersistentLedger, readSaasPersistentLedger } from "./saas-persistent-ledger";
 
 export interface TenantPublishedTemplate {
   id: string;
@@ -22,6 +23,38 @@ export interface TenantPublishedTemplate {
 
 const TENANT_MATERIALS_STORE = new Map<string, MaterialDefinition[]>();
 const TENANT_TEMPLATES_STORE = new Map<string, TenantPublishedTemplate[]>();
+let catalogHydratedFromLedger = false;
+
+function hydrateTenantCatalogFromLedgerOnce(): void {
+  if (catalogHydratedFromLedger) return;
+  catalogHydratedFromLedger = true;
+  try {
+    const ledger = readSaasPersistentLedger();
+    if (ledger.tenantMaterialsByTenant && typeof ledger.tenantMaterialsByTenant === "object") {
+      for (const [tid, mats] of Object.entries(ledger.tenantMaterialsByTenant)) {
+        if (Array.isArray(mats)) TENANT_MATERIALS_STORE.set(tid, mats as MaterialDefinition[]);
+      }
+    }
+    if (ledger.tenantTemplatesByTenant && typeof ledger.tenantTemplatesByTenant === "object") {
+      for (const [tid, tpls] of Object.entries(ledger.tenantTemplatesByTenant)) {
+        if (Array.isArray(tpls)) TENANT_TEMPLATES_STORE.set(tid, tpls as TenantPublishedTemplate[]);
+      }
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
+function persistTenantCatalogToLedger(): void {
+  try {
+    const ledger = readSaasPersistentLedger();
+    ledger.tenantMaterialsByTenant = Object.fromEntries(TENANT_MATERIALS_STORE.entries());
+    ledger.tenantTemplatesByTenant = Object.fromEntries(TENANT_TEMPLATES_STORE.entries());
+    flushSaasPersistentLedger();
+  } catch {
+    // Non-fatal
+  }
+}
 
 const VALID_CATEGORIES = new Set<MaterialDefinition["category"]>([
   "wood",
@@ -79,6 +112,7 @@ export function importTenantMaterialsFromCsv(
     );
   }
 
+  hydrateTenantCatalogFromLedgerOnce();
   const existing = TENANT_MATERIALS_STORE.get(tenantId) || [];
   const byId = new Map<string, MaterialDefinition>(existing.map((m) => [m.id, m]));
   const newlyImported: MaterialDefinition[] = [];
@@ -125,10 +159,12 @@ export function importTenantMaterialsFromCsv(
 
   const merged = Array.from(byId.values());
   TENANT_MATERIALS_STORE.set(tenantId, merged);
+  persistTenantCatalogToLedger();
   return { importedCount: newlyImported.length, materials: newlyImported };
 }
 
 export function listTenantCustomMaterials(tenantId: string): MaterialDefinition[] {
+  hydrateTenantCatalogFromLedgerOnce();
   return [...(TENANT_MATERIALS_STORE.get(tenantId) || [])];
 }
 
@@ -203,9 +239,11 @@ export function publishTenantModuleTemplate(params: {
   };
   existing.unshift(published);
   TENANT_TEMPLATES_STORE.set(params.tenantId, existing);
+  persistTenantCatalogToLedger();
   return published;
 }
 
 export function listTenantPublishedTemplates(tenantId: string): TenantPublishedTemplate[] {
+  hydrateTenantCatalogFromLedgerOnce();
   return [...(TENANT_TEMPLATES_STORE.get(tenantId) || [])];
 }

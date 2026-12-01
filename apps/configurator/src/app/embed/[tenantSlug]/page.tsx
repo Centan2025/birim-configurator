@@ -64,14 +64,17 @@ function TenantWhiteLabelEmbedPageInner() {
       const hasExplicitAllowlist = Boolean(
         resolved.allowedEmbedOrigins && resolved.allowedEmbedOrigins.length > 0
       );
-      if (!hasExplicitAllowlist || isOriginAllowedForTenantEmbed(candidateOrigin, resolved)) {
+      const safeReadyTarget =
+        candidateOrigin ||
+        (!hasExplicitAllowlist && process.env.NODE_ENV !== "production" ? "*" : null);
+      if (safeReadyTarget && (!hasExplicitAllowlist || isOriginAllowedForTenantEmbed(candidateOrigin, resolved))) {
         window.parent.postMessage(
           {
             namespace: "modul-embed-v1",
             type: "MODUL_READY",
             tenantSlug: resolved.slug,
           },
-          candidateOrigin || "*"
+          safeReadyTarget
         );
       }
     }
@@ -120,6 +123,10 @@ function TenantWhiteLabelEmbedPageInner() {
             if (hasExplicitAllowlist && !isOriginAllowedForTenantEmbed(targetOrigin, activeTenantProfile)) {
               return;
             }
+            const safeCartTarget =
+              targetOrigin ||
+              (!hasExplicitAllowlist && process.env.NODE_ENV !== "production" ? "*" : null);
+            if (!safeCartTarget) return;
             window.parent.postMessage(
               {
                 namespace: "modul-embed-v1",
@@ -134,7 +141,7 @@ function TenantWhiteLabelEmbedPageInner() {
                   totalWithVatTry: pricing.totalWithVatTry,
                 },
               },
-              targetOrigin || "*"
+              safeCartTarget
             );
           }
         }}

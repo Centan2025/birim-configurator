@@ -14,6 +14,11 @@ import {
 } from "@birim/core";
 import { TenantSecurityError, recordTenantAuditEvent } from "./tenant-auth-guard";
 import {
+  flushSaasPersistentLedger,
+  readSaasPersistentLedger,
+  syncRowToSaasPostgrest,
+} from "./saas-persistent-ledger";
+import {
   consumeTenantUsageQuota,
   updateTenantSubscriptionStatus,
 } from "./saas-billing-and-metering";
@@ -103,8 +108,54 @@ const INVITES_BY_TOKEN = new Map<string, SaasMemberInvitation>();
 const PROJECTS_BY_TENANT = new Map<string, CloudProjectRecord[]>();
 const VERSIONS_BY_TENANT_PROJECT = new Map<string, CloudProjectVersionRecord[]>();
 
+let accountsHydratedFromLedger = false;
+
+function persistAuthDirectoryToLedger(): void {
+  try {
+    const ledger = readSaasPersistentLedger();
+    ledger.usersByEmail = Object.fromEntries(USERS_BY_EMAIL.entries());
+    ledger.membershipsByTenant = Object.fromEntries(MEMBERSHIPS_BY_TENANT.entries());
+    ledger.invitesByToken = Object.fromEntries(INVITES_BY_TOKEN.entries());
+    flushSaasPersistentLedger();
+  } catch {
+    // Non-fatal on read-only containers
+  }
+}
+
+function hydrateAuthDirectoryFromLedgerOnce(): void {
+  if (accountsHydratedFromLedger) return;
+  accountsHydratedFromLedger = true;
+  try {
+    const ledger = readSaasPersistentLedger();
+    if (ledger.usersByEmail && typeof ledger.usersByEmail === "object") {
+      for (const [email, u] of Object.entries(ledger.usersByEmail)) {
+        if (u && typeof u === "object") {
+          USERS_BY_EMAIL.set(email, u as SaasUserAccount);
+        }
+      }
+    }
+    if (ledger.membershipsByTenant && typeof ledger.membershipsByTenant === "object") {
+      for (const [tid, list] of Object.entries(ledger.membershipsByTenant)) {
+        if (Array.isArray(list)) {
+          MEMBERSHIPS_BY_TENANT.set(tid, list as SaasOrganizationMembership[]);
+        }
+      }
+    }
+    if (ledger.invitesByToken && typeof ledger.invitesByToken === "object") {
+      for (const [tok, inv] of Object.entries(ledger.invitesByToken)) {
+        if (inv && typeof inv === "object") {
+          INVITES_BY_TOKEN.set(tok, inv as SaasMemberInvitation);
+        }
+      }
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
 function seedInitialAccountsOnce(): void {
-  if (USERS_BY_EMAIL.size > 0) return;
+  hydrateAuthDirectoryFromLedgerOnce();
+  if (USERS_BY_EMAIL.has("info@birim.com")) return;
   if (process.env.NODE_ENV === "production" && process.env.MODUL_ALLOW_DEMO_ACCOUNTS !== "true") {
     return;
   }
@@ -341,6 +392,17 @@ export class ModulPostgresRepository {
       createdAt: new Date().toISOString(),
     };
     MEMBERSHIPS_BY_TENANT.set(tenantId, [membership]);
+    persistAuthDirectoryToLedger();
+    void syncRowToSaasPostgrest("modul_organization_members", tenantId, {
+      id: membership.id,
+      tenant_id: tenantId,
+      user_id: user.id,
+      user_email: user.email,
+      user_full_name: user.fullName,
+      role: membership.role,
+      branch_code: membership.branchCode || "HQ",
+      is_active: true,
+    });
 
     await this.postgrestRequest("modul_organizations", tenantId, {
       method: "POST",
@@ -399,6 +461,15 @@ export class ModulPostgresRepository {
       acceptedAt: null,
     };
     INVITES_BY_TOKEN.set(token, inv);
+    persistAuthDirectoryToLedger();
+    void syncRowToSaasPostgrest("modul_member_invitations", params.tenantId, {
+      invite_token: inv.inviteToken,
+      tenant_id: inv.tenantId,
+      invited_email: inv.invitedEmail,
+      role: inv.role,
+      invited_by_user_id: inv.invitedByUserId,
+      expires_at: inv.expiresAt,
+    });
     return { ...inv };
   }
 
@@ -407,6 +478,7 @@ export class ModulPostgresRepository {
     fullName: string;
     password: string;
   }): SaasOrganizationMembership {
+    hydrateAuthDirectoryFromLedgerOnce();
     const inv = INVITES_BY_TOKEN.get(params.inviteToken);
     if (!inv || inv.acceptedAt || Date.parse(inv.expiresAt) < Date.now()) {
       throw new TenantSecurityError("INVALID_INVITE_TOKEN", "Davet bağlantısı geçersiz veya süresi dolmuş.", 400);
@@ -439,6 +511,17 @@ export class ModulPostgresRepository {
     };
     list.push(membership);
     MEMBERSHIPS_BY_TENANT.set(inv.tenantId, list);
+    persistAuthDirectoryToLedger();
+    void syncRowToSaasPostgrest("modul_organization_members", inv.tenantId, {
+      id: membership.id,
+      tenant_id: inv.tenantId,
+      user_id: user.id,
+      user_email: user.email,
+      user_full_name: user.fullName,
+      role: membership.role,
+      branch_code: membership.branchCode || "HQ",
+      is_active: true,
+    });
     return { ...membership };
   }
 

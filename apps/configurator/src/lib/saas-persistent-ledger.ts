@@ -8,6 +8,12 @@ export interface PersistentSaasLedgerState {
   usageCounters: Record<string, number>;
   usageIdempotencyKeys: string[];
   outboxByTenant: Record<string, unknown[]>;
+  usersByEmail?: Record<string, unknown>;
+  membershipsByTenant?: Record<string, unknown[]>;
+  invitesByToken?: Record<string, unknown>;
+  tenantMaterialsByTenant?: Record<string, unknown[]>;
+  tenantTemplatesByTenant?: Record<string, unknown[]>;
+  rateLimitBuckets?: Record<string, { count: number; resetAtMs: number }>;
 }
 
 const DEFAULT_LEDGER: PersistentSaasLedgerState = {
@@ -16,9 +22,18 @@ const DEFAULT_LEDGER: PersistentSaasLedgerState = {
   usageCounters: {},
   usageIdempotencyKeys: [],
   outboxByTenant: {},
+  usersByEmail: {},
+  membershipsByTenant: {},
+  invitesByToken: {},
+  tenantMaterialsByTenant: {},
+  tenantTemplatesByTenant: {},
+  rateLimitBuckets: {},
 };
 
 let cachedLedger: PersistentSaasLedgerState | null = null;
+let pendingFlushTimer: ReturnType<typeof setTimeout> | null = null;
+let flushInFlight = false;
+let flushRequestedWhileBusy = false;
 
 export function getSaasLedgerFilePath(): string {
   const dir = process.env.MODUL_SAAS_DATA_DIR || os.tmpdir();
@@ -39,6 +54,12 @@ export function readSaasPersistentLedger(): PersistentSaasLedgerState {
           ? parsed.usageIdempotencyKeys
           : [],
         outboxByTenant: parsed.outboxByTenant || {},
+        usersByEmail: parsed.usersByEmail || {},
+        membershipsByTenant: parsed.membershipsByTenant || {},
+        invitesByToken: parsed.invitesByToken || {},
+        tenantMaterialsByTenant: parsed.tenantMaterialsByTenant || {},
+        tenantTemplatesByTenant: parsed.tenantTemplatesByTenant || {},
+        rateLimitBuckets: parsed.rateLimitBuckets || {},
       };
       return cachedLedger;
     }
@@ -49,14 +70,41 @@ export function readSaasPersistentLedger(): PersistentSaasLedgerState {
   return cachedLedger;
 }
 
-export function flushSaasPersistentLedger(): void {
+async function runAtomicAsyncLedgerWrite(): Promise<void> {
   if (!cachedLedger) return;
+  if (flushInFlight) {
+    flushRequestedWhileBusy = true;
+    return;
+  }
+  flushInFlight = true;
   try {
     const file = getSaasLedgerFilePath();
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(cachedLedger, null, 2), "utf8");
+    const dir = path.dirname(file);
+    await fs.promises.mkdir(dir, { recursive: true });
+    const tmpFile = `${file}.${process.pid}.${Date.now()}.tmp`;
+    const serialized = JSON.stringify(cachedLedger, null, 2);
+    await fs.promises.writeFile(tmpFile, serialized, "utf8");
+    await fs.promises.rename(tmpFile, file);
   } catch {
     // Non-fatal on read-only serverless container
+  } finally {
+    flushInFlight = false;
+    if (flushRequestedWhileBusy) {
+      flushRequestedWhileBusy = false;
+      void runAtomicAsyncLedgerWrite();
+    }
+  }
+}
+
+export function flushSaasPersistentLedger(): void {
+  if (!cachedLedger) return;
+  if (pendingFlushTimer) return;
+  pendingFlushTimer = setTimeout(() => {
+    pendingFlushTimer = null;
+    void runAtomicAsyncLedgerWrite();
+  }, 60);
+  if (typeof (pendingFlushTimer as { unref?: () => void }).unref === "function") {
+    (pendingFlushTimer as { unref: () => void }).unref();
   }
 }
 
@@ -77,7 +125,9 @@ export async function syncRowToSaasPostgrest(
     | "modul_subscriptions"
     | "modul_integration_events"
     | "modul_verified_quotes"
-    | "modul_billing_webhook_events",
+    | "modul_billing_webhook_events"
+    | "modul_organization_members"
+    | "modul_member_invitations",
   tenantId: string,
   rowPayload: Record<string, unknown>
 ): Promise<boolean> {

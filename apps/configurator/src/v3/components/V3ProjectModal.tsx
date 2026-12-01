@@ -6,6 +6,7 @@ import { useV3Adapter } from "../adapter/useV3Adapter";
 import { SavedProjectMeta, useConfiguratorStore } from "../../store/useConfiguratorStore";
 import { FolderOpen, Save, Trash2, Check, X, Share2, Copy, Cloud, Lock } from "lucide-react";
 import { startZeroLagModalDrag } from "../design-system/zeroLagDrag";
+import { safeLocalStorageGet, safeLocalStorageSet } from "../../lib/safeStorage";
 import { buildProjectShareQrSvg } from "../utils/projectShareCodec";
 
 interface CloudVersionItem {
@@ -44,18 +45,14 @@ export const V3ProjectModal: React.FC<{
   );
 
   const buildAuthHeaders = useCallback((): Record<string, string> => {
-    const token =
-      typeof window !== "undefined" ? window.localStorage.getItem("modul_saas_session_token") : null;
     return {
       "Content-Type": "application/json",
-      ...(token
-        ? { "x-modul-session-token": token }
-        : { "x-modul-tenant-id": activeTenantId }),
+      "x-modul-tenant-id": activeTenantId,
     };
   }, [activeTenantId]);
 
   const refreshCloudVersions = useCallback(async () => {
-    if (typeof window !== "undefined" && !window.localStorage.getItem("modul_saas_session_token")) {
+    if (typeof window === "undefined") {
       return;
     }
     try {
@@ -210,10 +207,10 @@ export const V3ProjectModal: React.FC<{
 
   const handleDelete = (id: string) => {
     try {
-      const raw = localStorage.getItem(tenantStorageKey);
+      const raw = safeLocalStorageGet(tenantStorageKey);
       if (raw) {
         const parsed: SavedProjectMeta[] = JSON.parse(raw);
-        localStorage.setItem(
+        safeLocalStorageSet(
           tenantStorageKey,
           JSON.stringify(parsed.filter((p) => p.id !== id))
         );

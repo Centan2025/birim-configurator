@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import fs from "fs";
+import os from "os";
 import path from "path";
 import type { VerifiedQuoteRecord } from "./quote-codec";
 import { queryRowsFromSaasPostgrest, syncRowToSaasPostgrest } from "./saas-persistent-ledger";
@@ -7,7 +8,7 @@ import { queryRowsFromSaasPostgrest, syncRowToSaasPostgrest } from "./saas-persi
 const MEMORY_QUOTES = new Map<string, VerifiedQuoteRecord>();
 
 function getStoreFilePath(): string {
-  const customDir = process.env.BIRIM_QUOTES_DATA_DIR || process.cwd();
+  const customDir = process.env.BIRIM_QUOTES_DATA_DIR || process.env.MODUL_SAAS_DATA_DIR || os.tmpdir();
   return path.join(customDir, ".birim-quotes-store.json");
 }
 
@@ -37,13 +38,27 @@ function loadDiskQuotesOnce(): void {
   }
 }
 
+let quoteFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
 function persistDiskQuotes(): void {
-  try {
-    const file = getStoreFilePath();
-    const list = Array.from(MEMORY_QUOTES.values()).slice(-500);
-    fs.writeFileSync(file, JSON.stringify(list, null, 2), "utf8");
-  } catch {
-    // Ignore EROFS in read-only edge/serverless deployments
+  if (quoteFlushTimer) return;
+  quoteFlushTimer = setTimeout(() => {
+    quoteFlushTimer = null;
+    void (async () => {
+      try {
+        const file = getStoreFilePath();
+        await fs.promises.mkdir(path.dirname(file), { recursive: true });
+        const tmpFile = `${file}.${process.pid}.${Date.now()}.tmp`;
+        const list = Array.from(MEMORY_QUOTES.values()).slice(-500);
+        await fs.promises.writeFile(tmpFile, JSON.stringify(list, null, 2), "utf8");
+        await fs.promises.rename(tmpFile, file);
+      } catch {
+        // Ignore EROFS in read-only edge/serverless deployments
+      }
+    })();
+  }, 50);
+  if (typeof (quoteFlushTimer as { unref?: () => void }).unref === "function") {
+    (quoteFlushTimer as { unref: () => void }).unref();
   }
 }
 

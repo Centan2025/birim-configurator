@@ -23,6 +23,16 @@ import {
 import { useConfiguratorStore } from "../../store/useConfiguratorStore";
 import { renderPlinthIcon, renderMultiHoleIcon, renderBackPanelIcon } from "./inspectorSvgIcons";
 import { StudioToggleSwitch, StudioSelect } from "./InspectorControls";
+import {
+  BackPanelJoineryArtSvg,
+  BaseboardNotchIconSvg,
+  DimensionWireframeCard,
+  GrainContinuityIconSvg,
+  HullShapeVisualSvg,
+  MultiHoleCabinetDiagramSvg,
+  PlinthVisualArtSvg,
+  RoofSlopeVisualSvg,
+} from "./InspectorBodyVisuals";
 import type { V11InspectorTab } from "../v11Constants";
 
 import type { RightParametricInspectorProps } from "../RightParametricInspector";
@@ -125,6 +135,7 @@ const DimensionNumberInput: React.FC<DimensionNumberInputProps> = ({
 
 export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = React.memo((props) => {
   const [autoBayPartition, setAutoBayPartition] = React.useState<boolean>(false);
+  const [activeCompactDim, setActiveCompactDim] = React.useState<"width" | "height" | "depth">("width");
   const loadSummary = React.useMemo(
     () => computeModuleLoadCapacitySummary(props.activeModule),
     [props.activeModule]
@@ -181,7 +192,7 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = Rea
           {activeTab === "dimensions" && (
             <>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#78716C]">Ölçü Birimi</span>
+                <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-300">Gövde: Ölçü &amp; Form</span>
                 <div className="inline-flex p-0.5 rounded-full bg-[#ECE7DD] border border-[#DFD9CE]">
                   {(["cm", "mm"] as const).map((u) => (
                     <button
@@ -198,10 +209,18 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = Rea
                 </div>
               </div>
 
-              {(
-                [
+              <DimensionWireframeCard
+                wMm={wMm}
+                hMm={hMm}
+                dMm={dMm}
+                bayCount={activeModule.bays.length}
+                unitMode={unitMode}
+              />
+
+              {(() => {
+                const dimSpecs = [
                   {
-                    key: "width",
+                    key: "width" as const,
                     label: "Genişlik",
                     valMm: wMm,
                     minMm: isSlidingBay ? 1200 : activeHullShape === "capsule_table" ? 900 : isCapsuleOrRounded ? 650 : 280,
@@ -217,7 +236,7 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = Rea
                     apply: (next: number) => applyWidthWithOptionalAutoPartition(next),
                   },
                   {
-                    key: "height",
+                    key: "height" as const,
                     label: "Yükseklik",
                     valMm: hMm,
                     minMm: 260,
@@ -231,7 +250,7 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = Rea
                     apply: (next: number) => onSetDimensions(wMm, next, dMm),
                   },
                   {
-                    key: "depth",
+                    key: "depth" as const,
                     label: "Derinlik",
                     valMm: dMm,
                     minMm: isSlidingBay ? 600 : activeHullShape === "capsule_table" ? 650 : isCapsuleOrRounded ? 340 : 240,
@@ -246,87 +265,116 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = Rea
                       : [400, 500, 600, 650],
                     apply: (next: number) => onSetDimensions(wMm, hMm, next),
                   },
-                ] as const
-              ).map((dim) => {
-                const displayNum =
-                  unitMode === "cm" ? Number((dim.valMm / 10).toFixed(1)) : Math.round(dim.valMm);
+                ];
+                const focusedDim = dimSpecs.find((d) => d.key === activeCompactDim) || dimSpecs[0];
+
                 return (
-                  <div
-                    key={dim.key}
-                    className="p-3.5 rounded-2xl bg-white border border-[#E5DFD3] space-y-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-[#141413] text-[13px]">{dim.label}</span>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            dim.apply(Math.max(dim.minMm, dim.valMm - dim.stepMm))
-                          }
-                          className="w-7 h-7 rounded-full bg-[#F5F2EA] hover:bg-[#E7E1D4] flex items-center justify-center cursor-pointer"
-                        >
-                          <Minus className="w-3.5 h-3.5" />
-                        </button>
-                        <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-xl bg-[#FAF8F4] border border-[#DED8CC] focus-within:border-[#141413]">
-                          <DimensionNumberInput
-                            label={dim.label}
-                            unitMode={unitMode}
-                            valMm={dim.valMm}
-                            minMm={dim.minMm}
-                            maxMm={dim.maxMm}
-                            displayNum={displayNum}
-                            onApply={dim.apply}
-                          />
-                          <span className="text-[10px] font-normal text-[#78716C] pr-0.5">{unitMode}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            dim.apply(Math.min(dim.maxMm, dim.valMm + dim.stepMm))
-                          }
-                          className="w-7 h-7 rounded-full bg-[#F5F2EA] hover:bg-[#E7E1D4] flex items-center justify-center cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <input
-                      type="range"
-                      min={dim.minMm}
-                      max={dim.maxMm}
-                      step={unitMode === "cm" ? 10 : 5}
-                      value={Math.min(dim.maxMm, Math.max(dim.minMm, dim.valMm))}
-                      onPointerDown={() => onBeginSliderDrag?.()}
-                      onPointerUp={() => onCommitSliderDrag?.()}
-                      onPointerCancel={() => onCommitSliderDrag?.()}
-                      onBlur={() => onCommitSliderDrag?.()}
-                      onChange={(e) => dim.apply(Number(e.target.value))}
-                      className="w-full accent-[#141413] cursor-pointer"
-                    />
-
-                    <div className="flex flex-wrap gap-1.5">
-                      {dim.presetsMm.map((pMm) => {
-                        const active = Math.abs(dim.valMm - pMm) < 5;
+                  <div className="p-3 rounded-2xl bg-[#18202D]/90 border border-white/14 space-y-2.5">
+                    <div className="grid grid-cols-3 gap-2">
+                      {dimSpecs.map((dim) => {
+                        const displayNum =
+                          unitMode === "cm" ? Number((dim.valMm / 10).toFixed(1)) : Math.round(dim.valMm);
+                        const isFocused = activeCompactDim === dim.key;
                         return (
-                          <button
-                            key={pMm}
-                            type="button"
-                            onClick={() => dim.apply(pMm)}
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold transition cursor-pointer ${
-                              active
-                                ? "bg-[#141413] text-white"
-                                : "bg-[#F5F2EA] hover:bg-[#EAE3D5] text-[#44403C]"
+                          <div
+                            key={dim.key}
+                            onClick={() => setActiveCompactDim(dim.key)}
+                            className={`p-2 rounded-xl border transition cursor-pointer space-y-1.5 ${
+                              isFocused
+                                ? "bg-[#222C3E]/95 border-[#38BDF8]/65 shadow-[0_0_12px_rgba(56,189,248,0.16)]"
+                                : "bg-white/[0.04] hover:bg-white/[0.08] border-white/10"
                             }`}
                           >
-                            {unitMode === "cm" ? `${pMm / 10} cm` : `${pMm} mm`}
-                          </button>
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-[11px] font-bold text-slate-100 truncate">
+                                {dim.label}
+                              </span>
+                            </div>
+
+                            <input
+                              type="range"
+                              aria-label={dim.label}
+                              min={dim.minMm}
+                              max={dim.maxMm}
+                              step={unitMode === "cm" ? 10 : 5}
+                              value={Math.min(dim.maxMm, Math.max(dim.minMm, dim.valMm))}
+                              onPointerDown={() => {
+                                setActiveCompactDim(dim.key);
+                                onBeginSliderDrag?.();
+                              }}
+                              onPointerUp={() => onCommitSliderDrag?.()}
+                              onPointerCancel={() => onCommitSliderDrag?.()}
+                              onBlur={() => onCommitSliderDrag?.()}
+                              onChange={(e) => dim.apply(Number(e.target.value))}
+                              className="w-full h-1.5 accent-[#38BDF8] cursor-pointer"
+                            />
+
+                            <div className="flex items-center justify-center gap-0.5 px-1.5 py-0.5 rounded-lg bg-[#0F172A]/80 border border-white/12">
+                              <DimensionNumberInput
+                                label={dim.label}
+                                unitMode={unitMode}
+                                valMm={dim.valMm}
+                                minMm={dim.minMm}
+                                maxMm={dim.maxMm}
+                                displayNum={displayNum}
+                                onApply={dim.apply}
+                              />
+                              <span className="text-[9.5px] text-slate-400">{unitMode}</span>
+                            </div>
+                          </div>
                         );
                       })}
                     </div>
+
+                    <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="inline-flex items-center gap-1">
+                        <span className="text-[10px] font-semibold text-sky-300 pr-0.5">
+                          {focusedDim.label}:
+                        </span>
+                        <button
+                          type="button"
+                          title={`${focusedDim.label} azalt`}
+                          onClick={() =>
+                            focusedDim.apply(Math.max(focusedDim.minMm, focusedDim.valMm - focusedDim.stepMm))
+                          }
+                          className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-slate-100 flex items-center justify-center cursor-pointer"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          title={`${focusedDim.label} artır`}
+                          onClick={() =>
+                            focusedDim.apply(Math.min(focusedDim.maxMm, focusedDim.valMm + focusedDim.stepMm))
+                          }
+                          className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-slate-100 flex items-center justify-center cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {focusedDim.presetsMm.map((pMm) => {
+                          const active = Math.abs(focusedDim.valMm - pMm) < 5;
+                          return (
+                            <button
+                              key={pMm}
+                              type="button"
+                              onClick={() => focusedDim.apply(pMm)}
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold transition cursor-pointer ${
+                                active
+                                  ? "bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white shadow-xs"
+                                  : "bg-white/[0.08] hover:bg-white/[0.16] text-slate-200"
+                              }`}
+                            >
+                              {unitMode === "cm" ? `${pMm / 10} cm` : `${pMm}`}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
                 );
-              })}
+              })()}
 
               {/* Tylko Esinli Otomatik Bölme Taksimatı & ISO 7170 Güvenli Yük Kapasitesi Özeti */}
               {!isTableOrIslandMod && (
@@ -351,51 +399,23 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = Rea
                       }}
                     />
                   </div>
-                  <div className="pt-1.5 border-t border-[#ECE7DD] flex flex-wrap items-center justify-between gap-1.5 text-[10.5px] text-[#57534E]">
-                    <span>
-                      Raf Kapasitesi: <strong className="font-mono text-[#141413]">{loadSummary.safeLoadPerShelfKg} kg</strong>
-                    </span>
-                    <span>•</span>
-                    <span>
-                      Toplam Güvenli Yük: <strong className="font-mono text-[#1E3A8A]">{loadSummary.totalSafeModuleLoadKg} kg</strong>
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {/* Baza & Torna Ayak Yüksekliği */}
-              {activeHullShape !== "capsule_table" && (
-                <div className="p-3.5 rounded-2xl bg-white border border-[#E5DFD3] space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-[#141413]">
-                      {isCapsuleOrRounded ? "Alt Ayak / Baza Yüksekliği" : "Alt Baza Yüksekliği"}
-                    </span>
-                    <span className="font-mono text-[#78716C]">
-                      {plinthMm === 0 ? "Bazasız" : unitMode === "cm" ? `${Number((plinthMm / 10).toFixed(1))} cm` : `${Math.round(plinthMm)} mm`}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-6 gap-1">
-                    {[
-                      { mm: 0, label: "Yok" },
-                      { mm: 80, label: unitMode === "cm" ? "8 cm" : "80 mm" },
-                      { mm: 100, label: unitMode === "cm" ? "10 cm" : "100 mm" },
-                      { mm: 150, label: unitMode === "cm" ? "15 cm" : "150 mm" },
-                      { mm: 160, label: unitMode === "cm" ? "16 cm" : "160 mm" },
-                      { mm: 180, label: unitMode === "cm" ? "18 cm" : "180 mm" },
-                    ].map((pl) => (
-                      <button
-                        key={pl.mm}
-                        type="button"
-                        onClick={() => onSetPlinthHeight(pl.mm)}
-                        className={`py-2 rounded-xl text-[11px] font-semibold transition cursor-pointer ${
-                          Math.abs(plinthMm - pl.mm) < 5
-                            ? "bg-[#141413] text-white"
-                            : "bg-[#F5F2EA] hover:bg-[#EAE3D5] text-[#44403C]"
-                        }`}
-                      >
-                        {pl.label}
-                      </button>
-                    ))}
+                  <div className="pt-2 border-t border-white/10 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-slate-200">
+                      <span className="font-semibold">
+                        Güvenli Yük: <strong className="font-mono text-sky-300">{loadSummary.totalSafeModuleLoadKg} kg</strong>
+                      </span>
+                      <span className="text-[10px] text-slate-400">
+                        Raf başı <strong className="font-mono text-slate-200">{loadSummary.safeLoadPerShelfKg} kg</strong>
+                      </span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-[#0F172A]/85 border border-white/10 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#2563EB] via-[#0EA5E9] to-[#38BDF8] shadow-[0_0_10px_rgba(56,189,248,0.65)] transition-all duration-300"
+                        style={{
+                          width: `${Math.max(18, Math.min(100, Math.round((loadSummary.totalSafeModuleLoadKg / 450) * 100)))}%`,
+                        }}
+                      />
+                    </div>
                   </div>
                 </div>
               )}
@@ -415,13 +435,13 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = Rea
                       : "Standart Düz"}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-2 gap-2">
                   {(
                     [
-                      { id: "rectangular", label: "Standart Düz Karkas" },
-                      { id: "capsule_stadium", label: "Kapsül Tambur (180°)" },
-                      { id: "rounded_corners", label: "R-Köşeli Tambur (90°)" },
-                      { id: "capsule_table", label: "Kapsül Stadyum Masa" },
+                      { id: "rectangular", label: "Standart Düz" },
+                      { id: "capsule_stadium", label: "Kapsül 180°" },
+                      { id: "rounded_corners", label: "R-Köşeli 90°" },
+                      { id: "capsule_table", label: "Stadyum Masa" },
                     ] as const
                   ).map((hs) => {
                     const active = activeHullShape === hs.id;
@@ -467,13 +487,14 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = Rea
                             });
                           }
                         }}
-                        className={`py-2 px-2.5 rounded-xl text-[11px] font-semibold text-left transition cursor-pointer ${
+                        className={`p-2.5 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1.5 ${
                           active
-                            ? "bg-[#141413] text-white"
-                            : "bg-[#F5F2EA] hover:bg-[#EAE3D5] text-[#44403C]"
+                            ? "bg-gradient-to-b from-[#2563EB]/22 via-[#1E293B]/92 to-[#151D2C]/96 text-white border-[#38BDF8] ring-1 ring-[#38BDF8]/55 shadow-[0_0_18px_rgba(56,189,248,0.22)]"
+                            : "bg-[#1A2230]/85 hover:bg-[#232D3F]/95 border-white/12 hover:border-white/25 text-slate-200"
                         }`}
                       >
-                        {hs.label}
+                        <HullShapeVisualSvg shape={hs.id} />
+                        <span className="text-[11px] font-semibold leading-tight">{hs.label}</span>
                       </button>
                     );
                   })}
@@ -695,25 +716,62 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = Rea
                               : {}),
                           });
                         }}
-                        className={`py-2 px-1.5 rounded-xl border text-center transition cursor-pointer flex flex-col items-center gap-1 ${
+                        className={`pt-2 pb-0 px-0 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-stretch justify-between gap-1 overflow-hidden ${
                           isSel
-                            ? "bg-[#141413] text-white border-[#38BDF8] ring-1 ring-[#38BDF8]/40"
-                            : "bg-[#F5F2EA] hover:bg-[#EAE3D5] border-[#E5DFD3] text-[#44403C]"
+                            ? "bg-[#1E293B]/95 text-white border-[#38BDF8] ring-1 ring-[#38BDF8]/55 shadow-[0_0_16px_rgba(56,189,248,0.22)]"
+                            : "bg-[#1A2230]/88 hover:bg-[#232D3F]/95 border-white/12 hover:border-white/25 text-slate-200"
                         }`}
                       >
-                        {renderPlinthIcon(opt.id)}
-                        <span className="text-[10px] font-bold leading-tight">{opt.label}</span>
-                        <span
-                          className={`text-[8.5px] leading-tight ${
-                            isSel ? "text-slate-300" : "text-[#78716C]"
-                          }`}
-                        >
-                          {opt.sub}
-                        </span>
+                        <div className="px-1.5 space-y-0.5">
+                          <span className="block text-[10.5px] font-bold leading-tight text-slate-100">{opt.label}</span>
+                          <span className="block text-[8.5px] leading-tight text-slate-400 truncate">{opt.sub}</span>
+                        </div>
+                        <PlinthVisualArtSvg kind={opt.id} />
                       </button>
                     );
                   })}
                 </div>
+
+                {activeHullShape !== "capsule_table" && (
+                  <div className="pt-2 border-t border-white/10 space-y-1.5">
+                    <div className="flex items-center justify-between text-[10.5px]">
+                      <span className="font-semibold text-slate-300">
+                        {isCapsuleOrRounded ? "Alt Ayak / Baza Yüksekliği" : "Baza Yüksekliği"}
+                      </span>
+                      <span className="font-mono text-sky-300 font-semibold">
+                        {plinthMm === 0
+                          ? "Bazasız"
+                          : unitMode === "cm"
+                          ? `${Number((plinthMm / 10).toFixed(1))} cm`
+                          : `${Math.round(plinthMm)} mm`}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-6 gap-1">
+                      {[
+                        { mm: 0, label: "Yok" },
+                        { mm: 80, label: unitMode === "cm" ? "8 cm" : "80" },
+                        { mm: 100, label: unitMode === "cm" ? "10 cm" : "100" },
+                        { mm: 150, label: unitMode === "cm" ? "15 cm" : "150" },
+                        { mm: 160, label: unitMode === "cm" ? "16 cm" : "160" },
+                        { mm: 180, label: unitMode === "cm" ? "18 cm" : "180" },
+                      ].map((pl) => (
+                        <button
+                          key={pl.mm}
+                          type="button"
+                          onClick={() => onSetPlinthHeight(pl.mm)}
+                          className={`py-1.5 rounded-lg text-[10.5px] font-mono font-semibold transition cursor-pointer ${
+                            Math.abs(plinthMm - pl.mm) < 5
+                              ? "bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white border border-[#38BDF8]/60"
+                              : "bg-white/[0.08] hover:bg-white/[0.15] text-slate-200 border border-white/10"
+                          }`}
+                        >
+                          {pl.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {(activeModule.carcass.plinthHeight ?? 100) >= 90 && (
                   <div className="flex items-center justify-between pt-1 border-t border-[#F0ECE3]">
                     <span className="text-[11px] text-[#57534E]">Baza Çekmecesi</span>
@@ -756,20 +814,45 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = Rea
                         <span className="text-[#57534E] font-medium">Çoklu Delik Sistemi</span>
                         <span className="font-mono text-[10px] text-[#78716C]">Ø5 mm</span>
                       </div>
-                      <div className="grid grid-cols-3 gap-1">
-                        {mhModes.map((mh) => (
+                      <div className="rounded-2xl bg-gradient-to-b from-[#252E3D]/90 to-[#181F2B]/96 border border-white/14 p-2.5 grid grid-cols-[minmax(0,1fr)_96px] gap-2 items-center">
+                        <MultiHoleCabinetDiagramSvg
+                          mode={mhSpec.mode}
+                          frontSetbackMm={activeModule.carcass.multiHoleFrontSetbackMm ?? mhSpec.frontSetbackMm}
+                          edgeMarginMm={activeModule.carcass.multiHoleEdgeMarginMm ?? mhSpec.edgeMarginMm}
+                          rowCount={mhSpec.rowCount}
+                        />
+                        <div className="flex flex-col gap-1.5">
+                          {mhModes.slice(0, 3).map((mh) => (
+                            <button
+                              key={mh.id}
+                              type="button"
+                              data-testid={`v11-multihole-${mh.id}`}
+                              onClick={() => onUpdateCarcassConfig({ multiHoleMode: mh.id })}
+                              className={`py-1.5 px-1.5 rounded-xl border text-[9.5px] font-semibold transition cursor-pointer flex flex-col items-center gap-0.5 ${
+                                mhSpec.mode === mh.id
+                                  ? "bg-[#1E293B] text-white border-[#38BDF8] ring-1 ring-[#38BDF8]/50 shadow-[0_0_12px_rgba(56,189,248,0.25)]"
+                                  : "bg-white/[0.06] hover:bg-white/[0.12] border-white/12 text-slate-200"
+                              }`}
+                            >
+                              {renderMultiHoleIcon(mh.id)}
+                              <span className="leading-tight text-center">{mh.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5 pt-1">
+                        {mhModes.slice(3).map((mh) => (
                           <button
                             key={mh.id}
                             type="button"
                             data-testid={`v11-multihole-${mh.id}`}
                             onClick={() => onUpdateCarcassConfig({ multiHoleMode: mh.id })}
-                            className={`py-1.5 px-1.5 rounded-xl text-[10px] font-semibold transition cursor-pointer flex flex-col items-center gap-1 ${
+                            className={`py-1.5 px-1.5 rounded-xl border text-[10px] font-semibold transition cursor-pointer flex items-center justify-center gap-1 ${
                               mhSpec.mode === mh.id
-                                ? "bg-[#141413] text-white"
-                                : "bg-[#F5F2EA] hover:bg-[#EAE3D5] text-[#44403C]"
+                                ? "bg-[#1E293B] text-white border-[#38BDF8] ring-1 ring-[#38BDF8]/45"
+                                : "bg-white/[0.06] hover:bg-white/[0.12] border-white/12 text-slate-200"
                             }`}
                           >
-                            {renderMultiHoleIcon(mh.id)}
                             <span>{mh.label}</span>
                           </button>
                         ))}
@@ -899,14 +982,14 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = Rea
                               key={bp.id}
                               type="button"
                               onClick={() => onUpdateCarcassConfig({ backPanelType: bp.id })}
-                              className={`py-1.5 px-1 rounded-lg text-[9.5px] font-semibold cursor-pointer flex flex-col items-center gap-0.5 ${
+                              className={`p-1.5 rounded-xl border text-[9.5px] font-semibold transition-all cursor-pointer flex flex-col items-center gap-1 ${
                                 curBp === bp.id
-                                  ? "bg-[#141413] text-white"
-                                  : "bg-[#F5F2EA] hover:bg-[#EAE3D5] text-[#44403C]"
+                                  ? "bg-gradient-to-b from-[#2563EB]/20 to-[#182131] text-white border-[#38BDF8] ring-1 ring-[#38BDF8]/55 shadow-[0_0_14px_rgba(56,189,248,0.24)]"
+                                  : "bg-[#1A2230]/88 hover:bg-[#232D3F]/95 border-white/12 text-slate-200"
                               }`}
                             >
-                              {renderBackPanelIcon(bp.id)}
-                              <span>{bp.label}</span>
+                              <BackPanelJoineryArtSvg kind={bp.id} />
+                              <span className="leading-tight">{bp.label}</span>
                             </button>
                           );
                         })}
@@ -1267,55 +1350,59 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = Rea
               <div className="p-3.5 rounded-2xl bg-white border border-[#E5DFD3] space-y-2.5">
                 <div className="font-bold text-[#141413]">Mimari Detaylar & Desen Takibi</div>
 
-                <div className="flex items-center justify-between py-1">
-                  <div>
-                    <div className="font-semibold text-[11.5px]">Cephe Ahşap Desen Takibi</div>
-                    <div className="text-[10px] text-[#78716C]">
-                      Kapak ve çekmecelerde kesintisiz damar sürekliliği
-                    </div>
-                  </div>
-                  <StudioToggleSwitch
-                    testId="v11-toggle-grain-continuity"
-                    checked={facadeGrainContinuity}
-                    onChange={(next) => onToggleFacadeGrainContinuity(next)}
-                  />
-                </div>
-
-                {!isSimple && (() => {
+                {(() => {
                   const skCfg = useConfiguratorStore.getState().project.space?.skirtingConfig;
                   const roomSkH = Math.max(20, Math.round(skCfg?.heightMm ?? 114));
                   const roomSkD = Math.max(8, Math.round(skCfg?.thicknessMm ?? 16));
                   const curBbH = activeModule.carcass.baseboardNotch?.heightMm ?? roomSkH;
                   const curBbD = activeModule.carcass.baseboardNotch?.depthMm ?? roomSkD;
                   return (
-                    <div className="py-1.5 border-t border-[#F0ECE3] space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <div className="font-semibold text-[11.5px]">Arka Süpürgelik Çentiği</div>
-                          <div className="text-[10px] text-[#78716C]">
-                            Yan/ara dikme, baza ve arka sistem çentiği ({curBbH}×{curBbD} mm)
+                    <div className="space-y-2.5">
+                      <div className={`grid gap-2 ${!isSimple ? "grid-cols-2" : "grid-cols-1"}`}>
+                        <div className="p-2.5 rounded-2xl bg-[#1A2230]/90 border border-white/12 space-y-2">
+                          <div className="font-semibold text-[11px] text-slate-100 leading-tight">
+                            Ahşap Desen Takibi
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <GrainContinuityIconSvg />
+                            <StudioToggleSwitch
+                              testId="v11-toggle-grain-continuity"
+                              checked={facadeGrainContinuity}
+                              onChange={(next) => onToggleFacadeGrainContinuity(next)}
+                            />
                           </div>
                         </div>
-                        <StudioToggleSwitch
-                          testId="v11-toggle-baseboard-notch"
-                          checked={hasBaseboardNotch}
-                          onChange={(next) =>
-                            onUpdateCarcassConfig({
-                              baseboardNotch: {
-                                enabled: next,
-                                heightMm: next
-                                  ? Math.max(roomSkH, activeModule.carcass.baseboardNotch?.heightMm || roomSkH)
-                                  : curBbH,
-                                depthMm: next
-                                  ? Math.max(roomSkD, activeModule.carcass.baseboardNotch?.depthMm || roomSkD)
-                                  : curBbD,
-                              },
-                            })
-                          }
-                        />
+
+                        {!isSimple && (
+                          <div className="p-2.5 rounded-2xl bg-[#1A2230]/90 border border-white/12 space-y-2">
+                            <div className="font-semibold text-[11px] text-slate-100 leading-tight">
+                              Süpürgelik Çentiği
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <BaseboardNotchIconSvg />
+                              <StudioToggleSwitch
+                                testId="v11-toggle-baseboard-notch"
+                                checked={hasBaseboardNotch}
+                                onChange={(next) =>
+                                  onUpdateCarcassConfig({
+                                    baseboardNotch: {
+                                      enabled: next,
+                                      heightMm: next
+                                        ? Math.max(roomSkH, activeModule.carcass.baseboardNotch?.heightMm || roomSkH)
+                                        : curBbH,
+                                      depthMm: next
+                                        ? Math.max(roomSkD, activeModule.carcass.baseboardNotch?.depthMm || roomSkD)
+                                        : curBbD,
+                                    },
+                                  })
+                                }
+                              />
+                            </div>
+                          </div>
+                        )}
                       </div>
 
-                      {hasBaseboardNotch && (
+                      {!isSimple && hasBaseboardNotch && (
                         <div className="p-2.5 rounded-xl bg-[#F5F2EA] border border-[#E5DFD3] space-y-2">
                           <div className="grid grid-cols-2 gap-2">
                             <label className="space-y-0.5 block">
@@ -1674,7 +1761,7 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = Rea
                       </button>
                     )}
 
-                    <div className="grid grid-cols-4 gap-1">
+                    <div className="grid grid-cols-4 gap-1.5">
                       {(
                         [
                           { id: "none", label: "Düz" },
@@ -1687,13 +1774,14 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = Rea
                           key={opt.id}
                           type="button"
                           onClick={() => setSlope({ side: opt.id })}
-                          className={`h-7 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                          className={`py-2 px-1 rounded-xl text-[10px] font-semibold border transition-all cursor-pointer flex flex-col items-center gap-1 ${
                             slopeSpec.side === opt.id
-                              ? "bg-[#141413] text-white border-[#141413]"
-                              : "bg-white/[0.08] hover:bg-white/[0.15] text-slate-200 border-white/15"
+                              ? "bg-gradient-to-b from-[#2563EB]/22 to-[#182131] text-white border-[#38BDF8] ring-1 ring-[#38BDF8]/50 shadow-[0_0_12px_rgba(56,189,248,0.22)]"
+                              : "bg-[#1A2230]/85 hover:bg-[#232D3F]/95 text-slate-200 border-white/12"
                           }`}
                         >
-                          {opt.label}
+                          <RoofSlopeVisualSvg side={opt.id} />
+                          <span className="leading-tight">{opt.label}</span>
                         </button>
                       ))}
                     </div>

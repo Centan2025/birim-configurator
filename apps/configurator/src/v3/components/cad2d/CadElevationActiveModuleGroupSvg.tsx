@@ -361,6 +361,91 @@ export const CadElevationActiveModuleGroupSvg: React.FC<CadElevationAndSectionSv
                     grainAssignment={grainContinuityMap2D.get(el.id)}
                   />
                 )}
+                {(mode === "section" || mode === "plan") && el.role === "drawer_slide" && el.width >= 40 && (
+                  <g className="pointer-events-none">
+                    {/* Blum MOVENTO Çift Açılımlı Ray: outer C-profile + middle synchronized rail + rollers + front 4D orange latch */}
+                    <line
+                      x1={el.x + 2}
+                      y1={el.y + el.height * 0.30}
+                      x2={el.x + el.width - 2}
+                      y2={el.y + el.height * 0.30}
+                      stroke="#475569"
+                      strokeWidth="1.6"
+                    />
+                    <line
+                      x1={el.x + 6}
+                      y1={el.y + el.height * 0.56}
+                      x2={el.x + el.width - 6}
+                      y2={el.y + el.height * 0.56}
+                      stroke="#0F172A"
+                      strokeWidth="1.5"
+                      strokeDasharray="10 5"
+                    />
+                    <line
+                      x1={el.x + 2}
+                      y1={el.y + el.height * 0.80}
+                      x2={el.x + el.width - 2}
+                      y2={el.y + el.height * 0.80}
+                      stroke="#64748B"
+                      strokeWidth="1.4"
+                    />
+                    {/* System 32 Euro mounting screw marks (37mm, 69mm, rear) */}
+                    {el.width >= 120 && [37, 69, el.width - 37].map((off, sIdx) => (
+                      <circle
+                        key={sIdx}
+                        cx={el.x + Math.max(10, Math.min(el.width - 10, off))}
+                        cy={el.y + el.height * 0.52}
+                        r={2.8}
+                        fill="#FFFFFF"
+                        stroke="#334155"
+                        strokeWidth="1.4"
+                      />
+                    ))}
+                    {/* Synchronized full-extension roller carriage indicators */}
+                    {el.width >= 160 && [0.35, 0.52, 0.68].map((frac, rIdx) => (
+                      <circle
+                        key={rIdx}
+                        cx={el.x + el.width * frac}
+                        cy={el.y + el.height * 0.56}
+                        r={2.4}
+                        fill="#0284C7"
+                      />
+                    ))}
+                    {/* Front Blum orange 4D T51.7601 locking latch */}
+                    <rect
+                      x={el.x + el.width - Math.min(28, el.width * 0.12)}
+                      y={el.y + 1.5}
+                      width={Math.min(24, el.width * 0.10)}
+                      height={Math.max(4, el.height * 0.42)}
+                      rx={1.5}
+                      fill="#EA580C"
+                      stroke="#9A3412"
+                      strokeWidth="1"
+                    />
+                    {/* Rear Ø6 locating hook pin */}
+                    <rect
+                      x={el.x + 4}
+                      y={el.y - 3}
+                      width={5}
+                      height={5}
+                      rx={1}
+                      fill="#334155"
+                    />
+                    {mode === "section" && sectionDirection2D === "Z" && el.width >= 200 && (
+                      <text
+                        x={el.x + el.width * 0.5}
+                        y={el.y + el.height + 15}
+                        textAnchor="middle"
+                        fill="#334155"
+                        fontSize="12"
+                        fontWeight="700"
+                        fontFamily="Inter, 'Plus Jakarta Sans', system-ui, sans-serif"
+                      >
+                        Blum MOVENTO 760H Çift Açılımlı Gizli Ray
+                      </text>
+                    )}
+                  </g>
+                )}
                 {mode === "section" && el.role === "drawer_back" && el.height >= 36 && (
                   <text
                     x={sectionDirection2D === "Z" ? el.x + el.width + 14 : el.x + el.width / 2}

@@ -222,23 +222,6 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
       return () => window.removeEventListener("birim:set-solo-module", onSoloToggle);
     }, []);
     useEffect(() => {
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("birim:solo-module-state-changed", { detail: { enabled: soloModuleMode } })
-        );
-      }
-      const mg = meshGroupRef.current;
-      if (mg) {
-        mg.children.forEach((ch, idx) => {
-          ch.visible = !soloModuleMode || idx === activeModuleIndex;
-        });
-      }
-      needsRenderRef.current = true;
-      if (soloModuleMode && typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("birim:fit-camera-3d", { detail: "focus_module" }));
-      }
-    }, [soloModuleMode, activeModuleIndex, project.modules.length]);
-    useEffect(() => {
       if (typeof window === "undefined") return;
       window.dispatchEvent(
         new CustomEvent("birim:doors-hidden-state-changed", {
@@ -505,6 +488,7 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
     const viewportRenderStyle = useConfiguratorStore((s) => s.viewportRenderStyle);
     const setViewportRenderStyle = useConfiguratorStore((s) => s.setViewportRenderStyle);
     const isWireframeMode = viewportRenderStyle === "wireframe";
+    const isClayMode = viewportRenderStyle === "clay";
     const effectiveDoorsHiddenIn3D = doorsHiddenIn3D || viewportRenderStyle === "carcass_only";
     const isXrayActive = cncXrayMode || viewportRenderStyle === "transparent" || hardwareViewMode === "technical";
     const updateCeilingConfigStore = useConfiguratorStore((s) => s.updateCeilingConfig);
@@ -680,6 +664,38 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
         needsRenderRef.current = true;
       }
     }, [paused, needsRenderRef]);
+    const prevSoloModeRef = useRef<boolean>(false);
+    useEffect(() => {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("birim:solo-module-state-changed", { detail: { enabled: soloModuleMode } })
+        );
+      }
+      const mg = meshGroupRef.current;
+      if (mg) {
+        mg.children.forEach((ch, idx) => {
+          ch.visible = !soloModuleMode || idx === activeModuleIndex;
+        });
+      }
+      // Empty space isolation ("Boş Uzay"): hide walls/floor/ceiling & scene decor while solo focus is active
+      if (roomArchGroupRef.current) {
+        roomArchGroupRef.current.visible = !soloModuleMode && showRoomArchitecture3D;
+      }
+      if (sceneObjectsGroupRef.current) {
+        sceneObjectsGroupRef.current.visible = !soloModuleMode;
+      }
+      needsRenderRef.current = true;
+      if (soloModuleMode && typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("birim:fit-camera-3d", {
+            detail: { preset: "focus_module", moduleIndex: activeModuleIndex },
+          })
+        );
+      } else if (prevSoloModeRef.current && !soloModuleMode && typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("birim:fit-camera-3d", { detail: "hero" }));
+      }
+      prevSoloModeRef.current = soloModuleMode;
+    }, [soloModuleMode, activeModuleIndex, project.modules.length, showRoomArchitecture3D]);
     const wallPulseRef = useRef<{ wallId: string; startTime: number; durationMs: number } | null>(null);
     const prevActiveWallIdRef = useRef<string | undefined>(activeWallId);
 
@@ -716,6 +732,7 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
     const previewOriginalMatsRef = useRef<Map<THREE.Object3D, THREE.Material | THREE.Material[]>>(
       new Map()
     );
+    const applyViewportShadingModeRef = useRef<() => void>(() => {});
     const restoreHoverPreviewMaterials = useCallback(() => {
       if (previewOriginalMatsRef.current.size === 0) return false;
       previewOriginalMatsRef.current.forEach((origMat, obj) => {
@@ -724,6 +741,7 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
         }
       });
       previewOriginalMatsRef.current.clear();
+      applyViewportShadingModeRef.current();
       return true;
     }, []);
 
@@ -815,10 +833,14 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
     }, []);
 
     useEffect(() => {
-      const saved = Number(window.localStorage.getItem("birim_ui_font_scale"));
-      if (Number.isFinite(saved) && saved >= 0.75 && saved <= 1.6) {
-        labelScale3DRef.current = saved;
-        needsRenderRef.current = true;
+      try {
+        const saved = Number(window.localStorage.getItem("birim_ui_font_scale"));
+        if (Number.isFinite(saved) && saved >= 0.75 && saved <= 1.6) {
+          labelScale3DRef.current = saved;
+          needsRenderRef.current = true;
+        }
+      } catch {
+        // Safari Private / iframe storage guard
       }
       const onScaleChange = (ev: Event) => {
         const val = Number((ev as CustomEvent<number>).detail);
@@ -1976,6 +1998,11 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
         if (container.contains(renderer.domElement)) {
           container.removeChild(renderer.domElement);
         }
+        solidMeshesCacheRef.current = { open: [], closed: [], dirty: true };
+        lifestylePropsCacheRef.current.clear();
+        rendererRef.current = null;
+        sceneRef.current = null;
+        meshGroupRef.current = null;
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [webglRetryKey]);
@@ -1992,8 +2019,13 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
       if (!meshGroup) return;
 
       // Always clear any transient hover preview before evaluating committed project materials
-      if (syncParametricCabinetMeshes3D({ activeBayIndex, activeModuleIndex, cutawayActiveBay, doorOpenAngleDeg, doorsHiddenIn3D, drawerOpenMm, effectiveDoorsHiddenIn3D, engineeringBeaconGroupRef, explodedFactor, isStoreBatchDragging, isXrayActive, lightingPreset, live3DEngineeringReport, markShadowsAndRender, meshGroup, multiHoleMeshCacheRef, project, renderEdgeMode, rendererRef, requestRender, restoreHoverPreviewMaterials, section3DAxis, selectedComponentId, solidMeshesCacheRef, spaceObstacles, storeBom, theme, updateSelectionFramesRef })) {
+      const didFullRebuild = syncParametricCabinetMeshes3D({ activeBayIndex, activeModuleIndex, cutawayActiveBay, doorOpenAngleDeg, doorsHiddenIn3D, drawerOpenMm, effectiveDoorsHiddenIn3D, engineeringBeaconGroupRef, explodedFactor, isStoreBatchDragging, isXrayActive, lightingPreset, live3DEngineeringReport, markShadowsAndRender, meshGroup, multiHoleMeshCacheRef, project, renderEdgeMode, rendererRef, requestRender, restoreHoverPreviewMaterials, section3DAxis, selectedComponentId, solidMeshesCacheRef, spaceObstacles, storeBom, theme, updateSelectionFramesRef });
+      if (didFullRebuild) {
         updateSelectionFramesRef.current();
+      }
+      // Re-apply active shading mode (Tel Kafes / Katı Model) synchronously after ANY rebuild or kinematic unbatch (kapak/çekmece açma, patlatma)
+      applyViewportShadingModeRef.current();
+      if (didFullRebuild) {
         markShadowsAndRender();
       }
     }, [
@@ -2111,48 +2143,289 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
       updateSelectionAndActiveFrames();
     }, [paused, selectedComponentId, activeModuleIndex, theme, renderEdgeMode, updateSelectionAndActiveFrames]);
 
-    // Zero-WebGL-Reset Non-Mutating Wireframe Toggle (< 0.5ms; NEVER mutates shared cached PBR materials!)
-    const wasWireframeModeRef = useRef<boolean>(false);
-    const sharedWireframeMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+    // Zero-WebGL-Reset Non-Mutating Shading Modes: Clean Architectural Wireframe (EdgesGeometry, no triangle diagonals) + High-Contrast Matte Solid/Clay Mode
+    const prevShadingModeRef = useRef<"normal" | "clay" | "wireframe">("normal");
+    const sharedClayMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+    const sharedClayDoorMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+    const sharedClayHardwareMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+    const sharedWireGhostMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+    const sharedWireEdgeMatRef = useRef<THREE.LineBasicMaterial | null>(null);
+    const sharedClayEdgeMatRef = useRef<THREE.LineBasicMaterial | null>(null);
     useEffect(() => {
       return () => {
-        sharedWireframeMatRef.current?.dispose();
-        sharedWireframeMatRef.current = null;
+        sharedClayMatRef.current?.dispose();
+        sharedClayMatRef.current = null;
+        sharedClayDoorMatRef.current?.dispose();
+        sharedClayDoorMatRef.current = null;
+        sharedClayHardwareMatRef.current?.dispose();
+        sharedClayHardwareMatRef.current = null;
+        sharedWireGhostMatRef.current?.dispose();
+        sharedWireGhostMatRef.current = null;
+        sharedWireEdgeMatRef.current?.dispose();
+        sharedWireEdgeMatRef.current = null;
+        sharedClayEdgeMatRef.current?.dispose();
+        sharedClayEdgeMatRef.current = null;
       };
     }, []);
-    useEffect(() => {
+    const applyViewportShadingMode = useCallback(() => {
       const grp = meshGroupRef.current;
       if (!grp) return;
-      if (!isWireframeMode && !wasWireframeModeRef.current) return;
-      wasWireframeModeRef.current = isWireframeMode;
-      if (isWireframeMode && !sharedWireframeMatRef.current) {
-        sharedWireframeMatRef.current = markSharedMaterial(
-          new THREE.MeshStandardMaterial({
-            color: 0x38bdf8,
-            wireframe: true,
-            roughness: 0.6,
-            metalness: 0.1,
-          })
-        );
+      const mode: "normal" | "clay" | "wireframe" = isWireframeMode
+        ? "wireframe"
+        : isClayMode
+        ? "clay"
+        : "normal";
+      if (mode === "normal" && prevShadingModeRef.current === "normal") return;
+      prevShadingModeRef.current = mode;
+
+      if (mode === "clay") {
+        if (!sharedClayMatRef.current) {
+          sharedClayMatRef.current = markSharedMaterial(
+            new THREE.MeshStandardMaterial({
+              color: 0x7185a0,
+              roughness: 0.68,
+              metalness: 0.08,
+              polygonOffset: true,
+              polygonOffsetFactor: 0.5,
+              polygonOffsetUnits: 0.5,
+            })
+          );
+        }
+        if (!sharedClayDoorMatRef.current) {
+          sharedClayDoorMatRef.current = markSharedMaterial(
+            new THREE.MeshStandardMaterial({
+              color: 0x8fa5c2,
+              roughness: 0.62,
+              metalness: 0.08,
+              polygonOffset: true,
+              polygonOffsetFactor: 0.5,
+              polygonOffsetUnits: 0.5,
+            })
+          );
+        }
+        if (!sharedClayHardwareMatRef.current) {
+          sharedClayHardwareMatRef.current = markSharedMaterial(
+            new THREE.MeshStandardMaterial({
+              color: 0x1e293b,
+              roughness: 0.42,
+              metalness: 0.28,
+              polygonOffset: true,
+              polygonOffsetFactor: 3,
+              polygonOffsetUnits: 4,
+            })
+          );
+        }
+        if (!sharedClayEdgeMatRef.current) {
+          sharedClayEdgeMatRef.current = markSharedMaterial(
+            new THREE.LineBasicMaterial({
+              color: 0x0f172a,
+              transparent: true,
+              opacity: 0.68,
+            })
+          );
+        }
       }
+
+      if (mode === "wireframe") {
+        if (!sharedWireGhostMatRef.current) {
+          sharedWireGhostMatRef.current = markSharedMaterial(
+            new THREE.MeshBasicMaterial({
+              color: 0x38bdf8,
+              transparent: true,
+              opacity: 0.04,
+              depthWrite: false,
+              polygonOffset: true,
+              polygonOffsetFactor: 2,
+              polygonOffsetUnits: 2,
+            })
+          );
+        }
+        if (!sharedWireEdgeMatRef.current) {
+          sharedWireEdgeMatRef.current = markSharedMaterial(
+            new THREE.LineBasicMaterial({
+              color: 0x38bdf8,
+              transparent: true,
+              opacity: 0.92,
+            })
+          );
+        }
+      }
+
+      const meshes: THREE.Mesh[] = [];
       grp.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (!mesh.isMesh || !mesh.material) return;
-        if (mesh.userData?.role === "bay_compartment" || mesh.userData?.isSelectionHelper) return;
-        if (isWireframeMode) {
-          if (mesh.userData.__origSolidMaterial === undefined) {
+        // Skip hit-helpers and bay compartments
+        if (
+          mesh.userData?.role === "bay_compartment" ||
+          mesh.userData?.isSelectionHelper ||
+          mesh.userData?.shelfOwnerId
+        ) {
+          return;
+        }
+        const origOrCurMat = (mesh.userData.__origSolidMaterial || mesh.material) as THREE.Material;
+        const singleMat = Array.isArray(origOrCurMat) ? origOrCurMat[0] : origOrCurMat;
+        const isDecorDarkPlateOrShadow = Boolean(
+          mesh.userData?.isFugaBacking ||
+          mesh.userData?.isContactShadow ||
+          mesh.userData?.isShadowDecal ||
+          (mesh.userData?.preserveCustomMaterial && !mesh.userData?.componentId && !mesh.userData?.role) ||
+          (singleMat && singleMat.transparent && singleMat.depthWrite === false && !mesh.userData?.componentId)
+        );
+        if (isDecorDarkPlateOrShadow) {
+          // Hide opaque black door fuga backing plates & dark floor/wall contact shadows in Wireframe (and wall/floor shadow decals in Clay)
+          const shouldHide =
+            mode === "wireframe" ||
+            (mode === "clay" && Boolean(mesh.userData?.isShadowDecal || mesh.userData?.isContactShadow));
+          if (shouldHide) {
+            if (mesh.userData.__origVisibleForShading === undefined) {
+              mesh.userData.__origVisibleForShading = mesh.visible;
+            }
+            mesh.visible = false;
+          } else if (mesh.userData.__origVisibleForShading !== undefined) {
+            mesh.visible = mesh.userData.__origVisibleForShading;
+            delete mesh.userData.__origVisibleForShading;
+          }
+          return;
+        }
+        if (!mesh.userData?.componentId && !mesh.userData?.role) {
+          return;
+        }
+        meshes.push(mesh);
+      });
+
+      for (const mesh of meshes) {
+        const existingEdge = mesh.userData.__archEdgeOverlay as THREE.LineSegments | undefined;
+
+        if (mode === "wireframe" || mode === "clay") {
+          if (
+            mesh.userData.__origSolidMaterial === undefined &&
+            mesh.material !== sharedClayMatRef.current &&
+            mesh.material !== sharedClayDoorMatRef.current &&
+            mesh.material !== sharedClayHardwareMatRef.current &&
+            mesh.material !== sharedWireGhostMatRef.current
+          ) {
             mesh.userData.__origSolidMaterial = mesh.material;
           }
-          if (sharedWireframeMatRef.current) {
-            mesh.material = sharedWireframeMatRef.current;
+          const r = String(mesh.userData?.role || "");
+          const isHardwarePart =
+            r === "door_handle" ||
+            r === "drawer_handle" ||
+            r === "door_hinge" ||
+            r === "hanging_rail" ||
+            r === "drawer_slide";
+          const isFrontFacePart =
+            r === "door" || r.startsWith("door_") || r === "drawer_front";
+          const targetMat =
+            mode === "wireframe"
+              ? (sharedWireGhostMatRef.current as THREE.Material)
+              : isHardwarePart
+              ? (sharedClayHardwareMatRef.current as THREE.Material)
+              : isFrontFacePart
+              ? (sharedClayDoorMatRef.current as THREE.Material)
+              : (sharedClayMatRef.current as THREE.Material);
+
+          if (mesh.material !== targetMat) {
+            mesh.material = targetMat;
           }
-        } else if (mesh.userData.__origSolidMaterial !== undefined) {
-          mesh.material = mesh.userData.__origSolidMaterial;
-          delete mesh.userData.__origSolidMaterial;
+          if (mode === "wireframe") {
+            if (mesh.userData.__origCastShadowForShading === undefined) {
+              mesh.userData.__origCastShadowForShading = mesh.castShadow;
+            }
+            mesh.castShadow = false;
+          } else if (mesh.userData.__origCastShadowForShading !== undefined) {
+            mesh.castShadow = mesh.userData.__origCastShadowForShading;
+            delete mesh.userData.__origCastShadowForShading;
+          }
+
+          // O(1) reuse if arch edge overlay already exists for this exact mode (keeps 60fps door/drawer animation silky smooth!)
+          if (existingEdge && existingEdge.parent === mesh && mesh.userData.__archEdgeMode === mode) {
+            existingEdge.visible = true;
+            continue;
+          }
+          if (existingEdge) {
+            mesh.remove(existingEdge);
+            existingEdge.geometry.dispose();
+            delete mesh.userData.__archEdgeOverlay;
+            delete mesh.userData.__archEdgeMode;
+          }
+
+          const skipClayEdgeForConcealedHw =
+            mode === "clay" && (r === "door_hinge" || r === "drawer_slide");
+          if (!skipClayEdgeForConcealedHw && mesh.geometry && mesh.geometry.attributes?.position) {
+            try {
+              const edgesGeo = new THREE.EdgesGeometry(mesh.geometry, 24);
+              const edgeMat =
+                mode === "wireframe"
+                  ? (sharedWireEdgeMatRef.current as THREE.LineBasicMaterial)
+                  : (sharedClayEdgeMatRef.current as THREE.LineBasicMaterial);
+              const edgeLines = new THREE.LineSegments(edgesGeo, edgeMat);
+              edgeLines.userData = { isSelectionHelper: true, isArchEdgeOverlay: true };
+              edgeLines.raycast = () => {};
+              mesh.add(edgeLines);
+              mesh.userData.__archEdgeOverlay = edgeLines;
+              mesh.userData.__archEdgeMode = mode;
+            } catch {
+              // ignore non-standard geometry
+            }
+          }
+        } else {
+          if (existingEdge) {
+            mesh.remove(existingEdge);
+            existingEdge.geometry.dispose();
+            delete mesh.userData.__archEdgeOverlay;
+            delete mesh.userData.__archEdgeMode;
+          }
+          if (mesh.userData.__origSolidMaterial !== undefined) {
+            mesh.material = mesh.userData.__origSolidMaterial;
+            delete mesh.userData.__origSolidMaterial;
+          }
+          if (mesh.userData.__origCastShadowForShading !== undefined) {
+            mesh.castShadow = mesh.userData.__origCastShadowForShading;
+            delete mesh.userData.__origCastShadowForShading;
+          }
         }
+      }
+      markShadowsAndRender();
+      const curRenderer = rendererRef.current;
+      const curScene = sceneRef.current;
+      const curCam = (controlsRef.current?.object as THREE.Camera) || perspCamRef.current;
+      if (curRenderer && curScene && curCam) {
+        if (curRenderer.shadowMap.enabled) {
+          curRenderer.shadowMap.needsUpdate = true;
+        }
+        curRenderer.render(curScene, curCam);
+      }
+      requestAnimationFrame(() => {
+        markShadowsAndRender();
       });
-      requestRender();
-    }, [isWireframeMode, project.modules, requestRender]);
+    }, [isWireframeMode, isClayMode, markShadowsAndRender]);
+
+    applyViewportShadingModeRef.current = applyViewportShadingMode;
+
+    useEffect(() => {
+      if (paused) return;
+      applyViewportShadingMode();
+    }, [
+      applyViewportShadingMode,
+      isWireframeMode,
+      isClayMode,
+      isXrayActive,
+      renderEdgeMode,
+      project,
+      selectedComponentId,
+      activeModuleIndex,
+      activeBayIndex,
+      doorsHiddenIn3D,
+      effectiveDoorsHiddenIn3D,
+      doorOpenAngleDeg,
+      drawerOpenMm,
+      explodedFactor,
+      cutawayActiveBay,
+      section3DAxis,
+      theme,
+      paused,
+    ]);
 
     const { width, depth, dimBounds, commitBadgeEdit, clear3DGhostPreview, handle3DDragOver, handle3DDrop } = useViewport3DRoomXrayAndDropEffects({ activeBayIndex, activeModule, activeModuleIndex, activeWallId, addInteriorItemAtElevation, addSceneObjectFromCatalog, badgeDraftValue, controlsRef, dimGroupRef, dimWorldAnchorsRef, displayUnit, doorOpenAngleDeg, dropV4TemplateWithSnap, editingBadge, effectiveShowDimensions, floorStyle, getCachedSolidMeshes, ghostSnapGroupRef, hardwareViewMode, hasActiveCabinetSelection, hwCallouts, hwWorldAnchorsRef, isDraggingItemOver3D, isSimpleTier, lastAccessoryDropTargetRef, lastGhostKeyRef, latestStateRef, lightingPreset, liveDimDeltaRef, markShadowsAndRender, matCallouts, matWorldAnchorsRef, materialModeActive, meshGroupRef, paused, pausedRef, perspCamRef, project, renderEdgeMode, rendererRef, requestRender, roomArchGroupRef, sceneObjectsGroupRef, setDimensions, setDoorOpenAngleDeg, setEditingBadge, setIsDraggingItemOver3D, setPlinthHeight, setSnapBannerDedup, shadowPlaneRef, showInCanvasHud, showRoomArchitecture3D, spaceObstacles, spaceWalls, theme, updateProjectedDimensionLabels, v4ModuleTemplates, wallFocusHighlight, wallTone });
 
@@ -2286,7 +2559,7 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
               </>
             );
           })()}
-        <Viewport3DBottomAlertsAndContextMenu addAdjacentModule={addAdjacentModule} addInteriorItemAtElevation={addInteriorItemAtElevation} applyApprovedEngineeringFix={applyApprovedEngineeringFix} applyBayInteriorPreset={applyBayInteriorPreset} applyMaterialToSimilarComponents={applyMaterialToSimilarComponents} applyV4Template={applyV4Template} canRedo3D={canRedo3D} canUndo3D={canUndo3D} contextMenuTarget={contextMenuTarget} controlsRef={controlsRef} doorOpenAngleDeg={doorOpenAngleDeg} doorsHiddenIn3D={doorsHiddenIn3D} drawerOpenMm={drawerOpenMm} duplicateActiveModule={duplicateActiveModule} effectiveShowDimensions={effectiveShowDimensions} engineeringAlertCollapsed={engineeringAlertCollapsed} hideEngineeringAlert={Boolean(selectedBeaconFinding)} equalizeBaysAndShelves={equalizeBaysAndShelves} flipActiveDoorDirection={flipActiveDoorDirection} handleToggleDimensions={handleToggleDimensions} live3DEngineeringReport={live3DEngineeringReport} minimalChrome={minimalChrome} moveInteriorItemToBay={moveInteriorItemToBay} paintTool3D={paintTool3D} perspCamRef={perspCamRef} project={project} redo={redo} removeActiveModule={removeActiveModule} removeBayAt={removeBayAt} removeSelectedInteriorComponent={removeSelectedInteriorComponent} removeSpaceObstacle={removeSpaceObstacle} requestRender={requestRender} restoreHoverPreviewMaterials={restoreHoverPreviewMaterials} rotateActiveModule90={rotateActiveModule90} setBayDoorType={setBayDoorType} setContextMenuTarget={setContextMenuTarget} setDoorsHiddenIn3D={setDoorsHiddenIn3D} setDrawerPlacement={setDrawerPlacement} setEngineeringAlertCollapsed={setEngineeringAlertCollapsed} setHangingRailElevation={setHangingRailElevation} setPaintTool3D={setPaintTool3D} setPlinthHeight={setPlinthHeight} setShelfElevation={setShelfElevation} setShelfThickness={setShelfThickness} setShowInteriorProps3D={setShowInteriorProps3D} showInCanvasHud={showInCanvasHud} showInteriorProps3D={showInteriorProps3D} splitBayIntoTwo={splitBayIntoTwo} stageSafeInsets={stageSafeInsets} swapModuleWithNeighbor={swapModuleWithNeighbor} toggleDoorOpen={toggleDoorOpen} toggleModuleLedLighting={toggleModuleLedLighting} undo={undo} />
+        <Viewport3DBottomAlertsAndContextMenu addAdjacentModule={addAdjacentModule} addInteriorItemAtElevation={addInteriorItemAtElevation} applyApprovedEngineeringFix={applyApprovedEngineeringFix} applyBayInteriorPreset={applyBayInteriorPreset} applyMaterialToSimilarComponents={applyMaterialToSimilarComponents} applyV4Template={applyV4Template} canRedo3D={canRedo3D} canUndo3D={canUndo3D} contextMenuTarget={contextMenuTarget} controlsRef={controlsRef} cutawayActiveBay={cutawayActiveBay} doorOpenAngleDeg={doorOpenAngleDeg} doorsHiddenIn3D={doorsHiddenIn3D} drawerOpenMm={drawerOpenMm} duplicateActiveModule={duplicateActiveModule} effectiveShowDimensions={effectiveShowDimensions} engineeringAlertCollapsed={engineeringAlertCollapsed} hideEngineeringAlert={Boolean(selectedBeaconFinding)} equalizeBaysAndShelves={equalizeBaysAndShelves} flipActiveDoorDirection={flipActiveDoorDirection} handleToggleDimensions={handleToggleDimensions} live3DEngineeringReport={live3DEngineeringReport} minimalChrome={minimalChrome} moveInteriorItemToBay={moveInteriorItemToBay} paintTool3D={paintTool3D} perspCamRef={perspCamRef} project={project} redo={redo} removeActiveModule={removeActiveModule} removeBayAt={removeBayAt} removeSelectedInteriorComponent={removeSelectedInteriorComponent} removeSpaceObstacle={removeSpaceObstacle} requestRender={requestRender} restoreHoverPreviewMaterials={restoreHoverPreviewMaterials} rotateActiveModule90={rotateActiveModule90} setBayDoorType={setBayDoorType} setContextMenuTarget={setContextMenuTarget} setCutawayActiveBay={setCutawayActiveBay} setDoorsHiddenIn3D={setDoorsHiddenIn3D} setDrawerPlacement={setDrawerPlacement} setEngineeringAlertCollapsed={setEngineeringAlertCollapsed} setHangingRailElevation={setHangingRailElevation} setPaintTool3D={setPaintTool3D} setPlinthHeight={setPlinthHeight} setShelfElevation={setShelfElevation} setShelfThickness={setShelfThickness} setShowInteriorProps3D={setShowInteriorProps3D} showInCanvasHud={showInCanvasHud} showInteriorProps3D={showInteriorProps3D} splitBayIntoTwo={splitBayIntoTwo} stageSafeInsets={stageSafeInsets} swapModuleWithNeighbor={swapModuleWithNeighbor} toggleDoorOpen={toggleDoorOpen} toggleModuleLedLighting={toggleModuleLedLighting} undo={undo} />
         </>
         )}
       </div>

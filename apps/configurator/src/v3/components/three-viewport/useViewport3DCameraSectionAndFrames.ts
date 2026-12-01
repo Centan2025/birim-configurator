@@ -9,6 +9,7 @@ import { GEOMETRY_ENGINE_REV } from "@birim/geometry";
 import { getV3PbrMaterial, getStudioPmremEnvironment } from "../../materials/pbrMaterialSystem";
 import { disposeObject3DTree, markSharedGeometry, markSharedMaterial } from "../../materials/webglResourceGuard";
 import { buildJPullCrossSectionLoop } from "../../materials/capsuleAndProfileGeometry";
+import { useConfiguratorStore } from "../../../store/useConfiguratorStore";
 
 let sharedSectionCapAssets: {
   unitPlaneGeo: THREE.PlaneGeometry;
@@ -398,12 +399,12 @@ export function useViewport3DCameraSectionAndFrames(ctx: UseViewport3DCameraSect
                 const isJPullCap = obj.userData?.crossSectionProfile === "j_pull_bevel";
                 if (isJPullCap && capH >= 60 && capD >= 12) {
                   const xCap = cutVal - planeBias;
-                  const jEdge: "top" | "bottom" = obj.userData?.jPullEdge === "bottom" ? "bottom" : "top";
+                  const jEdge: "top" | "bottom" | "left" | "right" = (obj.userData?.jPullEdge as "top" | "bottom" | "left" | "right") || "top";
                   const worldFrontDir = new THREE.Vector3(0, 0, 1).transformDirection(obj.matrixWorld);
                   const zFlip = worldFrontDir.z >= 0 ? 1 : -1;
                   const midY = (tmpBox.min.y + tmpBox.max.y) * 0.5;
                   const midZ = (tmpBox.min.z + tmpBox.max.z) * 0.5;
-                  const yzLoop = buildJPullCrossSectionLoop(capH, capD, jEdge);
+                  const yzLoop = buildJPullCrossSectionLoop(capH, capD, jEdge === "bottom" ? "bottom" : "top");
                   const contour2D = yzLoop.map(([py, pz]) => new THREE.Vector2(py, pz));
                   const faces = THREE.ShapeUtils.triangulateShape(contour2D, []);
                   const triPositions: number[] = [];
@@ -537,6 +538,8 @@ export function useViewport3DCameraSectionAndFrames(ctx: UseViewport3DCameraSect
       const meshGroup = meshGroupRef.current;
       if (!meshGroup) return;
       const isLight = theme !== "dark";
+      const curRenderStyle = useConfiguratorStore.getState().viewportRenderStyle;
+      const isShadingOverride = curRenderStyle === "wireframe" || curRenderStyle === "clay";
 
       traverseCabinetObjectsOnly(meshGroup, (obj) => {
         if (obj instanceof THREE.Mesh && obj.userData?.componentId) {
@@ -556,14 +559,15 @@ export function useViewport3DCameraSectionAndFrames(ctx: UseViewport3DCameraSect
               obj.userData.role === "door_hinge" ||
               obj.userData.role?.includes("fit"));
           if (!obj.userData.preserveCustomMaterial) {
+            let nextBaseMat: THREE.Material;
             if (isXrayActive && !isLedObj) {
-              obj.material = xrayIcePanelMat;
+              nextBaseMat = xrayIcePanelMat;
             } else if (renderEdgeMode === "cad") {
               const isHandleRole =
                 obj.userData.role === "door_handle" ||
                 obj.userData.role === "drawer_handle" ||
                 obj.userData.role === "gola_profile";
-              obj.material = isSel
+              nextBaseMat = isSel
                 ? cadSelectedMat
                 : isHandleRole
                 ? cadHardwareMat
@@ -572,13 +576,23 @@ export function useViewport3DCameraSectionAndFrames(ctx: UseViewport3DCameraSect
               const matDef = obj.userData.matDef || DEFAULT_MATERIALS[0];
               const grainDir = obj.userData.grainDir || "lengthwise";
               const surfFin = obj.userData.surfFin;
-              obj.material = getV3PbrMaterial(matDef, isSel, isRail, grainDir, surfFin);
+              nextBaseMat = getV3PbrMaterial(matDef, isSel, isRail, grainDir, surfFin);
+            }
+            if (isShadingOverride && obj.userData.__origSolidMaterial !== undefined) {
+              // Keep wireframe/clay shading intact while refreshing the underlying solid material for when user exits shading mode
+              obj.userData.__origSolidMaterial = nextBaseMat;
+            } else if (!isShadingOverride) {
+              obj.material = nextBaseMat;
             }
           }
 
           for (let cIdx = 0; cIdx < obj.children.length; cIdx++) {
             const ch = obj.children[cIdx];
             if (ch instanceof THREE.LineSegments) {
+              if (ch.userData?.isArchEdgeOverlay) {
+                // Preserve wireframe / clay architectural EdgesGeometry lines
+                continue;
+              }
               if (ch.userData?.isCadSwingLine) {
                 ch.visible = renderEdgeMode === "cad";
               } else if (ch.userData?.isRevealSeam) {

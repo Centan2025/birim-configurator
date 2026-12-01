@@ -222,8 +222,12 @@ export const OnObjectQuickToolbar: React.FC<OnObjectQuickToolbarProps> = React.m
       ? "max-xl:!top-[162px]"
       : "max-xl:!top-[120px]";
 
-    const containerClass =
-      placementMode === "docked"
+    const isDarkBayCard = selectedPartKind === "bay";
+    const containerClass = isDarkBayCard
+      ? placementMode === "docked"
+        ? "mx-3.5 mt-2.5 p-3.5 rounded-2xl bg-[#182232]/92 backdrop-blur-xl border border-white/15 text-white shadow-[0_18px_46px_rgba(2,6,23,0.48)] space-y-3 shrink-0"
+        : `fixed z-[42] ${compactTopClass} w-[min(560px,calc(100vw-24px))] p-3.5 rounded-2xl bg-[#182232]/92 backdrop-blur-xl border border-white/15 text-white shadow-[0_22px_54px_rgba(2,6,23,0.52)] space-y-3`
+      : placementMode === "docked"
         ? "mx-3.5 mt-2.5 p-2.5 rounded-2xl bg-[#FAF8F4]/95 border border-[#E5DFD3] text-[#141413] shadow-sm space-y-2 shrink-0"
         : `fixed z-[42] ${compactTopClass} w-[min(420px,calc(100vw-24px))] p-2.5 rounded-2xl bg-[#FAF8F4]/95 backdrop-blur-xl border border-[#DFD9CE] text-[#141413] shadow-[0_18px_42px_rgba(20,20,19,0.16)] space-y-2`;
 
@@ -232,7 +236,7 @@ export const OnObjectQuickToolbar: React.FC<OnObjectQuickToolbarProps> = React.m
         ? {
             top: `${(hasGuidedStepStrip ? 118 : 78) + (hasTopPaintBanner ? 44 : 0)}px`,
             left: `calc(${leftSafePx}px + (100vw - ${leftSafePx + rightSafePx}px) / 2)`,
-            maxWidth: `min(420px, calc(100vw - ${leftSafePx + rightSafePx + 20}px))`,
+            maxWidth: `min(${isDarkBayCard ? 560 : 420}px, calc(100vw - ${leftSafePx + rightSafePx + 20}px))`,
             transform: "translateX(-50%)",
           }
         : undefined;
@@ -245,9 +249,21 @@ export const OnObjectQuickToolbar: React.FC<OnObjectQuickToolbarProps> = React.m
       >
         {/* Üst Satır: Seçili Parça Başlığı + Sağda Detay/Kapat */}
         <div className="flex items-center justify-between gap-2 min-w-0">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="w-2 h-2 rounded-full bg-[#38BDF8] shrink-0" />
-            <span className="text-[11px] font-bold text-[#141413] truncate">
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className={`rounded-full shrink-0 ${
+                isDarkBayCard
+                  ? "w-2.5 h-2.5 bg-[#22D3EE] shadow-[0_0_10px_#22D3EE]"
+                  : "w-2 h-2 bg-[#38BDF8]"
+              }`}
+            />
+            <span
+              className={`font-bold truncate ${
+                isDarkBayCard
+                  ? "text-[13.5px] tracking-tight text-white"
+                  : "text-[11px] text-[#141413]"
+              }`}
+            >
               {selectedContextLabel}
             </span>
           </div>
@@ -281,7 +297,11 @@ export const OnObjectQuickToolbar: React.FC<OnObjectQuickToolbarProps> = React.m
                 type="button"
                 data-testid="v12-on-object-open-details"
                 onClick={onOpenInspectorDetails}
-                className="h-6 px-2 rounded-lg bg-[#EFECE4] hover:bg-[#E4DEC9] text-[10.5px] font-semibold inline-flex items-center gap-1 transition cursor-pointer"
+                className={`h-6 px-2 rounded-lg text-[10.5px] font-semibold inline-flex items-center gap-1 transition cursor-pointer ${
+                  isDarkBayCard
+                    ? "bg-white/10 hover:bg-white/20 text-slate-100 border border-white/12"
+                    : "bg-[#EFECE4] hover:bg-[#E4DEC9]"
+                }`}
                 title="Sağ tasarım panelini aç"
               >
                 <SlidersHorizontal className="w-3 h-3" />
@@ -292,7 +312,11 @@ export const OnObjectQuickToolbar: React.FC<OnObjectQuickToolbarProps> = React.m
               type="button"
               onClick={onDismiss}
               aria-label="Seçili parça kartını kapat"
-              className="w-6 h-6 rounded-full hover:bg-[#EFECE4] flex items-center justify-center text-[#78716C] hover:text-[#141413] cursor-pointer"
+              className={`w-6 h-6 rounded-full flex items-center justify-center cursor-pointer transition ${
+                isDarkBayCard
+                  ? "hover:bg-white/12 text-slate-300 hover:text-white"
+                  : "hover:bg-[#EFECE4] text-[#78716C] hover:text-[#141413]"
+              }`}
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -805,71 +829,191 @@ export const OnObjectQuickToolbar: React.FC<OnObjectQuickToolbarProps> = React.m
             </>
           )}
 
-          {/* 5. GENEL BÖLME İÇİ SEÇİLDİĞİNDE */}
+          {/* 5. GENEL BÖLME İÇİ SEÇİLDİĞİNDE — İki Gruplu Koyu Cam Mimari Kart */}
           {selectedPartKind === "bay" && (
-            <>
-              <button
-                type="button"
-                data-testid="v12-on-object-add-shelf"
-                onClick={() => onAddShelf(safeBayIdx)}
-                className="h-7 px-2.5 rounded-xl bg-white hover:bg-[#F3EFE6] border border-[#E5DFD3] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3 h-3 text-[#6B4F28]" />
-                <span>Raf</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onAddSubDivider(safeBayIdx)}
-                className="h-7 px-2.5 rounded-xl bg-white hover:bg-[#F3EFE6] border border-[#E5DFD3] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3 h-3 text-[#6B4F28]" />
-                <span>Ara Dikme</span>
-              </button>
-              <button
-                type="button"
-                data-testid="v12-on-object-add-drawer"
-                onClick={() => onAddDrawerOrInternal(safeBayIdx)}
-                className="h-7 px-2.5 rounded-xl bg-white hover:bg-[#F3EFE6] border border-[#E5DFD3] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3 h-3 text-[#6B4F28]" />
-                <span>Çekmece</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onAddHangingRail(safeBayIdx)}
-                className="h-7 px-2.5 rounded-xl bg-white hover:bg-[#F3EFE6] border border-[#E5DFD3] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3 h-3 text-[#6B4F28]" />
-                <span>Askı</span>
-              </button>
+            <div className="w-full flex flex-wrap items-start justify-between gap-3">
+              {/* Sol Grup: BÖLME İÇİ ELEMANLAR */}
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-semibold tracking-[0.07em] uppercase text-slate-300/90 px-0.5">
+                  BÖLME İÇİ ELEMANLAR
+                </div>
+                <div className="flex items-start gap-2">
+                  {/* + Raf */}
+                  <button
+                    type="button"
+                    data-testid="v12-on-object-add-shelf"
+                    onClick={() => onAddShelf(safeBayIdx)}
+                    className="group flex flex-col items-center gap-1.5 cursor-pointer"
+                  >
+                    <div className="relative w-[68px] h-[64px] rounded-xl bg-[#222E40]/85 group-hover:bg-[#2B3A50] border border-white/15 group-hover:border-[#38BDF8]/70 flex items-center justify-center transition shadow-inner">
+                      <svg width="52" height="44" viewBox="0 0 52 44" fill="none">
+                        <defs>
+                          <linearGradient id="qb_woodTop" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stopColor="#D69E6B" />
+                            <stop offset="100%" stopColor="#9C6134" />
+                          </linearGradient>
+                          <linearGradient id="qb_woodFront" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stopColor="#8F552B" />
+                            <stop offset="100%" stopColor="#6D3E1C" />
+                          </linearGradient>
+                        </defs>
+                        <polygon points="7,20 22,12 46,22 31,30" fill="url(#qb_woodTop)" stroke="#E7B98A" strokeOpacity="0.6" strokeWidth="0.7" />
+                        <polygon points="7,20 31,30 31,35 7,25" fill="url(#qb_woodFront)" />
+                        <polygon points="31,30 46,22 46,27 31,35" fill="#593115" />
+                        <line x1="12" y1="19" x2="34" y2="28" stroke="#7A4520" strokeOpacity="0.45" strokeWidth="0.7" />
+                        <line x1="17" y1="16" x2="39" y2="25" stroke="#7A4520" strokeOpacity="0.4" strokeWidth="0.7" />
+                      </svg>
+                      <span className="absolute bottom-1 right-1 w-4 h-4 rounded-md bg-white/14 border border-white/15 text-slate-100 text-[11px] font-bold leading-none flex items-center justify-center">+</span>
+                    </div>
+                    <span className="text-[11px] font-medium text-slate-100 inline-flex items-center gap-0.5">
+                      <span className="text-[#38BDF8] font-bold">+</span> Raf
+                    </span>
+                  </button>
 
-              {/* USM HALLER TARZI MIKNATISLI MODÜL BÜYÜTME — yalnızca bölme/modül seçiliyken bağlamsal açılır */}
-              <span className="h-4 w-px bg-[#E5DFD3] mx-0.5 hidden sm:inline-block" aria-hidden="true" />
-              <button
-                type="button"
-                data-testid="v13-on-object-grow-adjacent"
-                aria-label="Sağına uyumlu yan modül ekle"
-                title="USM tarzı mıknatıslı büyütme: Yanına bitişik modül ekle"
-                onClick={() => useConfiguratorStore.getState().addAdjacentModule()}
-                className="h-7 px-2.5 rounded-xl bg-[#0284C7]/35 hover:bg-[#0284C7]/52 border border-[#38BDF8]/65 text-white text-[11px] font-semibold inline-flex items-center gap-1 shadow-[0_2px_10px_rgba(2,132,199,0.28)] transition cursor-pointer"
-              >
-                <Plus className="w-3 h-3" />
-                <span>Yan Modül</span>
-              </button>
-              {activeModule.dimensions.height <= 2350 && (
-                <button
-                  type="button"
-                  data-testid="v13-on-object-grow-top"
-                  aria-label="Üstüne modül ekle"
-                  title="Seçili modülün üstüne istifli üst dolap ekle"
-                  onClick={() => useConfiguratorStore.getState().addStackedTopModule()}
-                  className="h-7 px-2.5 rounded-xl bg-[#0284C7]/35 hover:bg-[#0284C7]/52 border border-[#38BDF8]/65 text-white text-[11px] font-semibold inline-flex items-center gap-1 shadow-[0_2px_10px_rgba(2,132,199,0.28)] transition cursor-pointer"
-                >
-                  <ArrowUp className="w-3 h-3" />
-                  <span>Üst Modül</span>
-                </button>
-              )}
-            </>
+                  {/* + Ara Dikme */}
+                  <button
+                    type="button"
+                    onClick={() => onAddSubDivider(safeBayIdx)}
+                    className="group flex flex-col items-center gap-1.5 cursor-pointer"
+                  >
+                    <div className="relative w-[68px] h-[64px] rounded-xl bg-[#222E40]/85 group-hover:bg-[#2B3A50] border border-white/15 group-hover:border-[#38BDF8]/70 flex items-center justify-center transition shadow-inner">
+                      <svg width="52" height="44" viewBox="0 0 52 44" fill="none">
+                        <polygon points="18,9 33,4 37,6 22,11" fill="#D8A270" />
+                        <polygon points="18,9 22,11 22,40 18,38" fill="#8C532A" />
+                        <polygon points="22,11 37,6 37,34 22,40" fill="#B17140" stroke="#E4B483" strokeOpacity="0.45" strokeWidth="0.6" />
+                        <line x1="26" y1="10" x2="26" y2="38" stroke="#6E3D1B" strokeOpacity="0.4" strokeWidth="0.7" />
+                        <line x1="31" y1="8.5" x2="31" y2="36" stroke="#6E3D1B" strokeOpacity="0.35" strokeWidth="0.7" />
+                      </svg>
+                      <span className="absolute bottom-1 right-1 w-4 h-4 rounded-md bg-white/14 border border-white/15 text-slate-100 text-[11px] font-bold leading-none flex items-center justify-center">+</span>
+                    </div>
+                    <span className="text-[11px] font-medium text-slate-100 inline-flex items-center gap-0.5">
+                      <span className="text-[#38BDF8] font-bold">+</span> Ara Dikme
+                    </span>
+                  </button>
+
+                  {/* + Çekmece */}
+                  <button
+                    type="button"
+                    data-testid="v12-on-object-add-drawer"
+                    onClick={() => onAddDrawerOrInternal(safeBayIdx)}
+                    className="group flex flex-col items-center gap-1.5 cursor-pointer"
+                  >
+                    <div className="relative w-[68px] h-[64px] rounded-xl bg-[#222E40]/85 group-hover:bg-[#2B3A50] border border-white/15 group-hover:border-[#38BDF8]/70 flex items-center justify-center transition shadow-inner">
+                      <svg width="52" height="44" viewBox="0 0 52 44" fill="none">
+                        {/* Open wooden drawer box */}
+                        <polygon points="9,16 24,8 44,17 29,25" fill="#4E2D16" />
+                        <polygon points="12,16 24,10 41,17.5 29,23.5" fill="#3B200E" />
+                        <polygon points="9,16 29,25 29,38 9,29" fill="#B57441" stroke="#E5B685" strokeOpacity="0.45" strokeWidth="0.6" />
+                        <polygon points="29,25 44,17 44,30 29,38" fill="#7D4924" />
+                        {/* Top edges */}
+                        <polyline points="9,16 24,8 44,17 29,25 9,16" stroke="#D9A370" strokeWidth="1.2" fill="none" />
+                        {/* Front finger grip cutout */}
+                        <path d="M 15.5 21.5 L 22.5 24.6 L 22.5 27 L 15.5 23.9 Z" fill="#5A3015" />
+                      </svg>
+                      <span className="absolute bottom-1 right-1 w-4 h-4 rounded-md bg-white/14 border border-white/15 text-slate-100 text-[11px] font-bold leading-none flex items-center justify-center">+</span>
+                    </div>
+                    <span className="text-[11px] font-medium text-slate-100 inline-flex items-center gap-0.5">
+                      <span className="text-[#38BDF8] font-bold">+</span> Çekmece
+                    </span>
+                  </button>
+
+                  {/* + Askı */}
+                  <button
+                    type="button"
+                    onClick={() => onAddHangingRail(safeBayIdx)}
+                    className="group flex flex-col items-center gap-1.5 cursor-pointer"
+                  >
+                    <div className="relative w-[68px] h-[64px] rounded-xl bg-[#222E40]/85 group-hover:bg-[#2B3A50] border border-white/15 group-hover:border-[#38BDF8]/70 flex items-center justify-center transition shadow-inner">
+                      <svg width="52" height="44" viewBox="0 0 52 44" fill="none">
+                        <defs>
+                          <linearGradient id="qb_chrome" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stopColor="#F8FAFC" />
+                            <stop offset="50%" stopColor="#94A3B8" />
+                            <stop offset="100%" stopColor="#E2E8F0" />
+                          </linearGradient>
+                        </defs>
+                        {/* Rosette flange */}
+                        <ellipse cx="11" cy="11" rx="3.5" ry="4.5" fill="url(#qb_chrome)" stroke="#475569" strokeWidth="0.7" />
+                        {/* Chrome oval hanging bar */}
+                        <path d="M 11.5 11 L 43 24" stroke="url(#qb_chrome)" strokeWidth="4.2" strokeLinecap="round" />
+                        <path d="M 12 10.2 L 42.5 22.9" stroke="#FFFFFF" strokeOpacity="0.75" strokeWidth="1" strokeLinecap="round" />
+                        {/* Chrome hanger hook & triangle */}
+                        <path d="M 27 17.5 C 25.5 20.5 28 22 27.5 24 L 15 36.5 C 14 37.5 14.8 39 16.4 38.4 L 36.5 31.2 C 38.2 30.6 38.3 28.8 36.8 27.8 L 27.5 24" stroke="#CBD5E1" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+                      </svg>
+                      <span className="absolute bottom-1 right-1 w-4 h-4 rounded-md bg-white/14 border border-white/15 text-slate-100 text-[11px] font-bold leading-none flex items-center justify-center">+</span>
+                    </div>
+                    <span className="text-[11px] font-medium text-slate-100 inline-flex items-center gap-0.5">
+                      <span className="text-[#38BDF8] font-bold">+</span> Askı
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Sağ Grup: MODÜL EKLE (Cyan Vurgulu Kutu) */}
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-semibold tracking-[0.07em] uppercase text-slate-300/90 px-0.5">
+                  MODÜL EKLE
+                </div>
+                <div className="p-1.5 rounded-2xl bg-[#0EA5E9]/[0.10] border border-[#38BDF8]/55 shadow-[0_0_22px_rgba(56,189,248,0.16)] flex items-start gap-2">
+                  {/* + Yan Modül */}
+                  <button
+                    type="button"
+                    data-testid="v13-on-object-grow-adjacent"
+                    aria-label="Sağına uyumlu yan modül ekle"
+                    title="USM tarzı mıknatıslı büyütme: Yanına bitişik modül ekle"
+                    onClick={() => useConfiguratorStore.getState().addAdjacentModule()}
+                    className="group flex flex-col items-center gap-1.5 cursor-pointer"
+                  >
+                    <div className="w-[68px] h-[64px] rounded-xl bg-[#1E2A3C]/85 group-hover:bg-[#253650] border border-white/15 group-hover:border-[#38BDF8] flex items-center justify-center transition">
+                      <svg width="54" height="48" viewBox="0 0 54 48" fill="none">
+                        {/* Existing wireframe wardrobe */}
+                        <polygon points="8,12 22,5 34,10 20,17" stroke="#94A3B8" strokeWidth="1" fill="none" />
+                        <polygon points="8,12 20,17 20,42 8,37" stroke="#94A3B8" strokeWidth="1" fill="none" />
+                        <polygon points="20,17 34,10 34,35 20,42" stroke="#94A3B8" strokeOpacity="0.7" strokeWidth="1" fill="none" />
+                        <line x1="27" y1="13.5" x2="27" y2="38.5" stroke="#94A3B8" strokeOpacity="0.5" strokeWidth="0.8" />
+                        {/* Glowing cyan adjacent module */}
+                        <polygon points="29,21 38,16.5 47,20.5 38,25" fill="#38BDF8" fillOpacity="0.38" stroke="#7DD3FC" strokeWidth="1.2" />
+                        <polygon points="29,21 38,25 38,43 29,39" fill="#0EA5E9" fillOpacity="0.28" stroke="#7DD3FC" strokeWidth="1.2" />
+                        <polygon points="38,25 47,20.5 47,38.5 38,43" fill="#38BDF8" fillOpacity="0.45" stroke="#BAE6FD" strokeWidth="1.2" />
+                      </svg>
+                    </div>
+                    <span className="text-[11px] font-medium text-slate-100 inline-flex items-center gap-0.5">
+                      <span className="text-[#38BDF8] font-bold">+</span> Yan Modül
+                    </span>
+                  </button>
+
+                  {/* ↑ Üst Modül */}
+                  {activeModule.dimensions.height <= 2350 && (
+                    <button
+                      type="button"
+                      data-testid="v13-on-object-grow-top"
+                      aria-label="Üstüne modül ekle"
+                      title="Seçili modülün üstüne istifli üst dolap ekle"
+                      onClick={() => useConfiguratorStore.getState().addStackedTopModule()}
+                      className="group flex flex-col items-center gap-1.5 cursor-pointer"
+                    >
+                      <div className="w-[68px] h-[64px] rounded-xl bg-[#1E2A3C]/85 group-hover:bg-[#253650] border border-white/15 group-hover:border-[#38BDF8] flex items-center justify-center transition">
+                        <svg width="54" height="48" viewBox="0 0 54 48" fill="none">
+                          {/* Existing wireframe lower cabinet */}
+                          <polygon points="13,22 25,27 25,44 13,39" stroke="#94A3B8" strokeWidth="1" fill="none" />
+                          <polygon points="25,27 41,20 41,37 25,44" stroke="#94A3B8" strokeWidth="1" fill="none" />
+                          <line x1="33" y1="23.5" x2="33" y2="40.5" stroke="#94A3B8" strokeOpacity="0.6" strokeWidth="0.9" />
+                          <line x1="31" y1="30" x2="31" y2="33.5" stroke="#CBD5E1" strokeWidth="1.1" strokeLinecap="round" />
+                          <line x1="35" y1="28.5" x2="35" y2="32" stroke="#CBD5E1" strokeWidth="1.1" strokeLinecap="round" />
+                          {/* Glowing cyan stacked top cabinet */}
+                          <polygon points="13,12 29,5 41,10 25,17" fill="#38BDF8" fillOpacity="0.42" stroke="#BAE6FD" strokeWidth="1.2" />
+                          <polygon points="13,12 25,17 25,25 13,20" fill="#0EA5E9" fillOpacity="0.30" stroke="#7DD3FC" strokeWidth="1.2" />
+                          <polygon points="25,17 41,10 41,18 25,25" fill="#38BDF8" fillOpacity="0.48" stroke="#BAE6FD" strokeWidth="1.2" />
+                        </svg>
+                      </div>
+                      <span className="text-[11px] font-medium text-slate-100 inline-flex items-center gap-0.5">
+                        <span className="text-[#38BDF8] font-bold">↑</span> Üst Modül
+                      </span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
           )}
         </div>
       </div>

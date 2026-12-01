@@ -153,14 +153,14 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                               type="button"
                               data-testid={`v11-kitchen-subfilter-${sf.id}`}
                               onClick={() => setKitchenSubFilter(sf.id)}
-                              className={`relative z-10 py-1 lg:py-1.5 px-1 rounded-xl flex flex-row lg:flex-col items-center justify-center gap-1 lg:gap-0.5 transition-all duration-250 cursor-pointer ${
+                              className={`relative z-10 min-w-0 py-1 lg:py-1.5 px-0.5 sm:px-1 rounded-xl flex flex-row lg:flex-col items-center justify-center gap-0.5 sm:gap-1 lg:gap-0.5 transition-all duration-250 cursor-pointer ${
                                 active
                                   ? "text-[#F5DFC0]"
                                   : "bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white"
                               }`}
                             >
                               <span className="max-lg:hidden">{renderKitchenSubFilterSvg(sf.id, active)}</span>
-                              <span className="text-[9.5px] font-bold leading-none mt-0.5">{sf.label}</span>
+                              <span className="text-[9px] sm:text-[9.5px] font-bold leading-none mt-0.5 whitespace-nowrap truncate">{sf.label}</span>
                               <span
                                 className={`text-[8.5px] font-mono ${
                                   active ? "text-[#D4A76A]" : "text-slate-400"
@@ -248,7 +248,7 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                           title={opt.title}
                           data-testid={`v11-catalog-style-${opt.id}`}
                           onClick={() => setPreviewStyle(opt.id)}
-                          className={`py-1.5 px-1.5 rounded-lg text-[10px] font-semibold border transition cursor-pointer ${
+                          className={`min-w-0 py-1.5 px-1 rounded-lg text-[9.5px] sm:text-[10px] font-semibold border transition cursor-pointer whitespace-nowrap truncate ${
                             active
                               ? "bg-gradient-to-br from-[#2B231A] via-[#221C16] to-[#171411] border-[#D4A76A]/65 text-[#F5DFC0] shadow-[0_4px_12px_rgba(212,167,106,0.18),inset_0_1px_0_rgba(245,213,165,0.18)]"
                               : "border-transparent text-slate-300/90 hover:text-white hover:bg-white/[0.06]"
@@ -573,7 +573,7 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                 setIsDraggingCatalogItem(false);
                               }}
                               title="Sahneye sürükleyip bırakın veya tıklayarak ekleyin"
-                              className="group relative rounded-2xl bg-gradient-to-br from-[#1C2331] via-[#151B26] to-[#0F141D] hover:from-[#212A3A] hover:to-[#131924] border border-white/[0.11] hover:border-[#D4A76A]/55 p-3 flex items-center gap-2.5 transition-all duration-200 shadow-[0_10px_24px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.08)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.55),0_0_18px_rgba(212,167,106,0.12)] cursor-grab active:cursor-grabbing overflow-hidden h-[108px] lg:h-[132px]"
+                              className="group relative rounded-2xl bg-gradient-to-br from-[#1C2331] via-[#151B26] to-[#0F141D] hover:from-[#212A3A] hover:to-[#131924] border border-white/[0.11] hover:border-[#D4A76A]/55 p-3 max-sm:p-2.5 flex items-stretch gap-2 transition-all duration-200 shadow-[0_10px_24px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.08)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.55),0_0_18px_rgba(212,167,106,0.12)] cursor-grab active:cursor-grabbing overflow-hidden min-h-[120px] lg:h-[132px]"
                             >
                               <div
                                 className="pointer-events-none absolute -right-8 -top-8 w-36 h-36 rounded-full opacity-35 group-hover:opacity-55 transition"
@@ -587,10 +587,10 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                 type="button"
                                 draggable={false}
                                 onClick={() => { onAddSceneObject(obj.catalogId); closeIfMobile(); }}
-                                className="relative z-10 w-[52%] text-left flex flex-col justify-between h-full cursor-pointer pr-1"
+                                className="relative z-10 w-[48%] min-w-[116px] shrink-0 self-stretch text-left flex flex-col justify-between gap-1.5 cursor-pointer pr-1"
                               >
                                 <div className="space-y-1">
-                                  <div className="text-[12.5px] font-bold text-[#F8FAFC] leading-snug line-clamp-2">
+                                  <div className="text-[12px] lg:text-[12.5px] font-bold text-[#F8FAFC] leading-snug line-clamp-2">
                                     {obj.name}
                                   </div>
                                   <div className="text-[10.5px] font-mono text-slate-400">
@@ -607,9 +607,11 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                 type="button"
                                 draggable={false}
                                 onClick={() => { onAddSceneObject(obj.catalogId); closeIfMobile(); }}
-                                className="relative z-10 flex-1 h-[108px] flex items-center justify-center cursor-pointer pr-5 pointer-events-auto"
+                                className="relative z-10 flex-1 min-w-0 self-stretch flex items-center justify-center py-1 pr-7 lg:pr-6 cursor-pointer pointer-events-auto overflow-hidden"
                               >
-                                <SceneObjectThumbnail item={obj} className="w-full h-full object-contain" />
+                                <div className="w-full h-[92px] sm:h-[100px] lg:h-[108px] flex items-center justify-center">
+                                  <SceneObjectThumbnail item={obj} className="w-full h-full max-w-full max-h-full object-contain" />
+                                </div>
                               </button>
 
                               <button
@@ -687,7 +689,7 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                   setIsDraggingCatalogItem(false);
                                 }}
                                 title="3B sahneye sürükleyin veya tıklayarak uygulayın"
-                                className="group relative rounded-2xl bg-gradient-to-br from-[#1C2331] via-[#151B26] to-[#0F141D] hover:from-[#212A3A] hover:to-[#131924] border border-white/[0.11] hover:border-[#D4A76A]/55 p-3 flex items-stretch gap-2 transition-all duration-200 shadow-[0_12px_28px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] hover:shadow-[0_16px_34px_rgba(0,0,0,0.58),0_0_20px_rgba(212,167,106,0.12)] cursor-grab active:cursor-grabbing overflow-hidden h-[138px] lg:h-[192px]"
+                                className="group relative rounded-2xl bg-gradient-to-br from-[#1C2331] via-[#151B26] to-[#0F141D] hover:from-[#212A3A] hover:to-[#131924] border border-white/[0.11] hover:border-[#D4A76A]/55 p-3 max-sm:p-2.5 flex items-stretch gap-2 sm:gap-2.5 transition-all duration-200 shadow-[0_12px_28px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] hover:shadow-[0_16px_34px_rgba(0,0,0,0.58),0_0_20px_rgba(212,167,106,0.12)] cursor-grab active:cursor-grabbing overflow-hidden min-h-[158px] lg:h-[192px]"
                               >
                                 {/* Subtle warm ambient glow behind the 3D cutaway */}
                                 <div
@@ -699,15 +701,15 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                 />
 
                                 {/* LEFT COLUMN: Bronze Icon Badge + Bold Title + Dimension Range + Bronze Accent Bar + Subtle Actions */}
-                                <div className="relative z-10 w-[39%] flex flex-col justify-between pr-0.5">
+                                <div className="relative z-10 w-[46%] sm:w-[43%] lg:w-[40%] min-w-[126px] shrink-0 flex flex-col justify-between gap-2 pr-0.5">
                                   <button
                                     type="button"
                                     draggable={false}
                                     onClick={() => { onApplyTemplateToActive(tpl.templateId); closeIfMobile(); }}
-                                    className="text-left cursor-pointer space-y-1.5"
+                                    className="text-left cursor-pointer space-y-1 lg:space-y-1.5"
                                   >
                                     {/* Minimalist Bronze-Framed Module Glyph */}
-                                    <div className="w-7 h-7 rounded-lg bg-[#232A38]/90 border border-[#D4A76A]/40 text-[#E5B87B] flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                                    <div className="w-6 h-6 lg:w-7 lg:h-7 rounded-lg bg-[#232A38]/90 border border-[#D4A76A]/40 text-[#E5B87B] flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
                                       <svg viewBox="0 0 20 20" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
                                         {isSlidingTpl ? (
                                           <>
@@ -750,27 +752,27 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                       </svg>
                                     </div>
 
-                                    <div className="text-[13px] font-bold text-[#F8FAFC] leading-snug tracking-[-0.01em] line-clamp-2 pt-0.5">
+                                    <div className="text-[12.5px] lg:text-[13px] font-bold text-[#F8FAFC] leading-snug tracking-[-0.01em] line-clamp-2 pt-0.5">
                                       {tpl.name}
                                     </div>
-                                    <div className="text-[11px] font-mono text-slate-400">
+                                    <div className="text-[10.5px] lg:text-[11px] font-mono text-slate-400">
                                       {minVal === maxVal
                                         ? `${minVal} ${displayUnit}`
                                         : `${minVal}–${maxVal} ${displayUnit}`}
                                     </div>
                                     {/* Signature Warm Bronze Accent Line */}
-                                    <div className="w-8 h-[2px] rounded-full bg-gradient-to-r from-[#D4A76A] to-[#D4A76A]/15 mt-1.5" />
+                                    <div className="w-8 h-[2px] rounded-full bg-gradient-to-r from-[#D4A76A] to-[#D4A76A]/15 mt-1" />
                                   </button>
 
                                   {/* Compact Quick-Action Strip (Left Insert + Swap) */}
-                                  <div className="mt-2.5 flex items-center gap-1.5">
+                                  <div className="pt-0.5 flex flex-wrap items-center gap-1.5">
                                     <button
                                       type="button"
                                       draggable={false}
                                       data-testid={`v40-add-left-${tpl.templateId}`}
                                       onClick={() => { onAppendTemplateAdjacent(tpl.templateId, "left"); closeIfMobile(); }}
                                       title="Seçili modülün SOL tarafına ekle"
-                                      className="h-7 px-2 rounded-lg bg-[#1F2634]/90 hover:bg-[#2A3346] border border-white/[0.12] hover:border-white/[0.25] text-slate-200 hover:text-white text-[10px] font-semibold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
+                                      className="h-7 px-2 max-sm:px-1.5 rounded-lg bg-[#1F2634]/90 hover:bg-[#2A3346] border border-white/[0.12] hover:border-white/[0.25] text-slate-200 hover:text-white text-[10px] font-semibold inline-flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap shrink-0"
                                     >
                                       <Plus className="w-3 h-3 stroke-[2.2] text-slate-300" />
                                       <span>Sol</span>
@@ -780,7 +782,7 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                       draggable={false}
                                       onClick={() => { onApplyTemplateToActive(tpl.templateId); closeIfMobile(); }}
                                       title="Seçili mevcut modülü bu modelle değiştir"
-                                      className="h-7 px-2 rounded-lg bg-[#202735]/90 hover:bg-[#D4A76A]/20 border border-[#D4A76A]/40 text-[#E5B87B] text-[10px] font-semibold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
+                                      className="h-7 px-2 max-sm:px-1.5 rounded-lg bg-[#202735]/90 hover:bg-[#D4A76A]/20 border border-[#D4A76A]/40 text-[#E5B87B] text-[10px] font-semibold inline-flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap shrink-0"
                                     >
                                       <Shuffle className="w-3 h-3 stroke-[2.2]" />
                                       <span>Değiştir</span>
@@ -793,12 +795,13 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                   type="button"
                                   draggable={false}
                                   onClick={() => { onApplyTemplateToActive(tpl.templateId); closeIfMobile(); }}
-                                  className="relative z-10 flex-1 flex items-center justify-center h-[122px] lg:h-[176px] cursor-pointer pr-1"
+                                  className="relative z-10 flex-1 min-w-0 self-stretch flex items-center justify-center py-1 pl-0.5 pr-7 lg:pr-5 cursor-pointer overflow-hidden"
                                 >
                                   <V3StudioModuleThumbnail
                                     template={tpl}
                                     isWallUpper={isWallUpper}
                                     previewStyle={previewStyle}
+                                    className="h-[124px] sm:h-[136px] lg:h-[168px]"
                                   />
                                 </button>
 

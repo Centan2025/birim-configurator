@@ -610,6 +610,7 @@ export interface V3StudioModuleThumbnailProps {
   template: V4ModuleTemplateDefinition;
   isWallUpper?: boolean;
   previewStyle?: CatalogPreviewStyle;
+  className?: string;
 }
 
 
@@ -866,13 +867,15 @@ const ArchitecturalCutawayCardSvg: React.FC<{
       [c000, c001], [c100, c101], [c110, c111], [c010, c011],
     ];
 
-    // Floor contact shadow polygon
-    const shadowPts = fmt([
+    // Floor contact shadow polygon (tracked in viewBox so plinth & shadow never clip)
+    const shCorners: Array<[number, number]> = [
       proj(-W * 0.06, -4, -D * 0.04),
       proj(W * 1.08, -4, -D * 0.04),
       proj(W * 1.08, -4, D * 1.14),
       proj(-W * 0.06, -4, D * 1.14),
-    ]);
+    ];
+    shCorners.forEach(track);
+    const shadowPts = fmt(shCorners);
 
     // Glowing amber motion arrow (hinged arc / sliding straight / lift arc / drawer pull)
     let arrowPath = "";
@@ -880,29 +883,43 @@ const ArchitecturalCutawayCardSvg: React.FC<{
       if (isSliding) {
         const pStart = proj(W * 0.24, H * 0.50, D + 45);
         const pEnd = proj(W * 0.84, H * 0.50, D + 45);
+        track(pStart);
+        track(pEnd);
         arrowPath = `M ${pStart[0].toFixed(1)} ${pStart[1].toFixed(1)} L ${pEnd[0].toFixed(1)} ${pEnd[1].toFixed(1)}`;
       } else if (isLift) {
         const pStart = proj(W * 0.52, H * 0.26, D + 40);
         const pCtrl = proj(W * 0.54, H * 0.62, D + 260);
         const pEnd = proj(W * 0.52, H * 0.88, D + 110);
+        const pMid: [number, number] = [
+          0.25 * pStart[0] + 0.5 * pCtrl[0] + 0.25 * pEnd[0],
+          0.25 * pStart[1] + 0.5 * pCtrl[1] + 0.25 * pEnd[1],
+        ];
+        [pStart, pMid, pEnd].forEach(track);
         arrowPath = `M ${pStart[0].toFixed(1)} ${pStart[1].toFixed(1)} Q ${pCtrl[0].toFixed(1)} ${pCtrl[1].toFixed(1)} ${pEnd[0].toFixed(1)} ${pEnd[1].toFixed(1)}`;
       } else if (isDrawerOnly) {
         const pStart = proj(W * 0.52, H * 0.50, D + 15);
         const pEnd = proj(W * 0.52, H * 0.50, D + Math.min(340, D * 0.65));
+        track(pStart);
+        track(pEnd);
         arrowPath = `M ${pStart[0].toFixed(1)} ${pStart[1].toFixed(1)} L ${pEnd[0].toFixed(1)} ${pEnd[1].toFixed(1)}`;
       } else {
         // Signature curved hinged swing arc from right cutaway toward solid left door
         const pStart = proj(Math.min(W * 0.88, splitX + W * 0.30), H * 0.60, D + 45);
         const pCtrl = proj(Math.min(W * 0.96, splitX + W * 0.28), H * 0.34, D + Math.min(440, Math.max(240, W * 0.52)));
         const pEnd = proj(Math.max(W * 0.18, splitX * 0.48), H * 0.36, D + Math.min(320, Math.max(180, W * 0.38)));
+        const pMid: [number, number] = [
+          0.25 * pStart[0] + 0.5 * pCtrl[0] + 0.25 * pEnd[0],
+          0.25 * pStart[1] + 0.5 * pCtrl[1] + 0.25 * pEnd[1],
+        ];
+        [pStart, pMid, pEnd].forEach(track);
         arrowPath = `M ${pStart[0].toFixed(1)} ${pStart[1].toFixed(1)} Q ${pCtrl[0].toFixed(1)} ${pCtrl[1].toFixed(1)} ${pEnd[0].toFixed(1)} ${pEnd[1].toFixed(1)}`;
       }
     }
 
     const spanX = Math.max(180, maxX - minX);
     const spanY = Math.max(180, maxY - minY);
-    const padX = spanX * 0.045;
-    const padY = spanY * 0.035;
+    const padX = spanX * 0.075;
+    const padY = spanY * 0.075;
     const strokeW = Math.max(2.0, Math.min(6.2, Math.max(spanX, spanY) * 0.0036));
 
     return {
@@ -919,7 +936,7 @@ const ArchitecturalCutawayCardSvg: React.FC<{
     <svg
       viewBox={rendered.viewBox}
       preserveAspectRatio="xMidYMid meet"
-      className="w-full h-full overflow-visible transition-transform duration-300 ease-out group-hover:scale-[1.04]"
+      className="w-full h-full max-w-full max-h-full transition-transform duration-300 ease-out lg:group-hover:scale-[1.03]"
       aria-hidden="true"
     >
       <defs>
@@ -1040,7 +1057,7 @@ const ArchitecturalCutawayCardSvg: React.FC<{
 });
 ArchitecturalCutawayCardSvg.displayName = "ArchitecturalCutawayCardSvg";
 
-const RealExplodedIsoCardSvg: React.FC<{ mod: ModuleInstance }> = React.memo(({ mod }) => {
+const RealExplodedIsoCardSvg: React.FC<{ mod: ModuleInstance; className?: string }> = React.memo(({ mod, className = "h-[176px]" }) => {
   const rendered = useMemo(() => {
     const geom = generateModuleGeometry(mod, {
       explodedFactor: 0.78,
@@ -1228,7 +1245,7 @@ const RealExplodedIsoCardSvg: React.FC<{ mod: ModuleInstance }> = React.memo(({ 
   }, [mod]);
 
   return (
-    <div className="relative w-full h-[176px] flex items-center justify-center overflow-hidden pointer-events-none">
+    <div className={`relative w-full ${className} flex items-center justify-center overflow-hidden pointer-events-none`}>
       <svg
         viewBox={rendered.viewBox}
         preserveAspectRatio="xMidYMid meet"
@@ -1272,7 +1289,7 @@ const RealExplodedIsoCardSvg: React.FC<{ mod: ModuleInstance }> = React.memo(({ 
 RealExplodedIsoCardSvg.displayName = "RealExplodedIsoCardSvg";
 
 export const V3StudioModuleThumbnail: React.FC<V3StudioModuleThumbnailProps> = React.memo(
-  ({ template, isWallUpper = false, previewStyle = "studio_3d" }) => {
+  ({ template, isWallUpper = false, previewStyle = "studio_3d", className = "h-[176px]" }) => {
     const hostRef = useRef<HTMLDivElement | null>(null);
     const [isHovered, setIsHovered] = useState(false);
 
@@ -1350,14 +1367,14 @@ export const V3StudioModuleThumbnail: React.FC<V3StudioModuleThumbnailProps> = R
 
     if (previewStyle === "cad_elevation" && previewModule) {
       return (
-        <div className="relative w-full h-[176px] rounded-xl bg-[#0B1220]/90 border border-slate-700/60 flex items-center justify-center overflow-hidden pointer-events-none">
+        <div className={`relative w-full ${className} rounded-xl bg-[#0B1220]/90 border border-slate-700/60 flex items-center justify-center overflow-hidden pointer-events-none`}>
           <CadBlueprintCardSvg mod={previewModule} />
         </div>
       );
     }
 
     if (previewStyle === "exploded_iso" && previewModule) {
-      return <RealExplodedIsoCardSvg mod={previewModule} />;
+      return <RealExplodedIsoCardSvg mod={previewModule} className={className} />;
     }
 
     return (
@@ -1365,7 +1382,7 @@ export const V3StudioModuleThumbnail: React.FC<V3StudioModuleThumbnailProps> = R
         ref={hostRef}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className="relative w-full h-[176px] flex items-center justify-center overflow-hidden"
+        className={`relative w-full ${className} flex items-center justify-center overflow-hidden`}
       >
         <ArchitecturalCutawayCardSvg
           mod={previewModule}

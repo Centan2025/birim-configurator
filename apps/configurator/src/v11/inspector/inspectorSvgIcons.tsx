@@ -71,147 +71,425 @@ export type InteriorVisualKind =
   | "wire_basket";
 
 
-export function renderPhotorealDoorProfileArt(profileId: string) {
-  const uid = `dp_${profileId.replace(/[^a-z0-9]/gi, "")}`;
+export function renderPhotorealDoorProfileArt(
+  profileId: string,
+  variant: "door" | "drawer" = "door"
+) {
+  const isDrawer = variant === "drawer";
+  const uid = `dp1_${variant}_${profileId.replace(/[^a-z0-9]/gi, "")}`;
   const isGlass = profileId.includes("glass");
   const isFullGlass = profileId === "full_glass" || profileId === "full_smoked_glass";
   const isMirror = profileId.includes("mirror");
   const isFramelessMirror = profileId === "mirror_frameless";
-  const isShaker = profileId === "shaker" || profileId === "framed" || profileId === "classic_frame";
-  const isFluted = profileId === "fluted" || profileId === "reeded" || profileId === "slatted";
-  const isBevel45 = profileId === "bevel_45" || profileId === "chamfer_45" || profileId === "angled_45";
-  const isJPull = profileId === "j_pull" || profileId === "j_handle";
-  const isArched = profileId === "arched" || profileId === "arch_frame";
+  const isShaker =
+    profileId === "shaker_frame" ||
+    profileId === "shaker" ||
+    profileId === "framed" ||
+    profileId === "classic_frame";
+  const isFluted =
+    profileId === "fluted_ribbed" ||
+    profileId === "fluted" ||
+    profileId === "reeded" ||
+    profileId === "slatted";
+  const isBevel45 =
+    profileId === "bevel_45" ||
+    profileId === "chamfer_45" ||
+    profileId === "angled_45";
+  const isJPull =
+    profileId === "j_pull_bevel" ||
+    profileId === "j_pull" ||
+    profileId === "j_handle";
+  const isArched =
+    profileId === "cove_arch" ||
+    profileId === "arched" ||
+    profileId === "arch_frame";
   const isCenterGlass = profileId === "center_glass_frame";
   const isOpenTopUGlass = profileId === "u_glass_open_top";
 
+  // 3/4 Isometric Perspective Coordinates (Alternatif 1: Perspektif & Doğal)
+  // Door mode: sleek, tall, slim-edge wardrobe door slab; Drawer mode: horizontal drawer front
+  const topY = isDrawer ? 30 : 7;
+  const frontTopL = isDrawer ? 38 : 12;
+  const frontTopR = isDrawer ? 32 : 7;
+  const frontBotL = isDrawer ? 80 : 96;
+  const frontBotR = isDrawer ? 73 : 90;
+  const sideBotL = isDrawer ? 71 : 91;
+
+  const leftX = isDrawer ? 20 : 34;
+  const midX = isDrawer ? 44 : 43;
+  const rightX = isDrawer ? 90 : 80;
+  const backTopX = isDrawer ? 64 : 71;
+
+  // Front face corner helper: bilinear interpolation u in [0,1] (left->right), v in [0,1] (top->bottom)
+  const pt = (u: number, v: number): [number, number] => {
+    const x = midX + (rightX - midX) * u;
+    const yTop = frontTopL + (frontTopR - frontTopL) * u;
+    const yBot = frontBotL + (frontBotR - frontBotL) * u;
+    const y = yTop + (yBot - yTop) * v;
+    return [Number(x.toFixed(1)), Number(y.toFixed(1))];
+  };
+  const poly = (coords: Array<[number, number]>) =>
+    coords.map(([x, y]) => `${x},${y}`).join(" ");
+
+  const pTL = pt(0, 0);
+  const pTR = pt(1, 0);
+  const pBR = pt(1, 1);
+  const pBL = pt(0, 1);
+
   return (
-    <svg viewBox="0 0 88 56" className="w-full h-[52px] rounded-lg overflow-hidden block" fill="none">
+    <svg
+      viewBox="0 0 112 104"
+      className="w-full h-[96px] block select-none pointer-events-none"
+      fill="none"
+    >
       <defs>
-        <linearGradient id={`${uid}_wood`} x1="0" y1="0" x2="1" y2="0.15">
-          <stop offset="0%" stopColor="#A6825B" />
-          <stop offset="18%" stopColor="#C9A882" />
-          <stop offset="52%" stopColor="#D6B996" />
-          <stop offset="82%" stopColor="#B8946D" />
-          <stop offset="100%" stopColor="#93714C" />
+        <radialGradient id={`${uid}_shadow`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#020617" stopOpacity="0.58" />
+          <stop offset="65%" stopColor="#020617" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#020617" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={`${uid}_top`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#DEC29C" />
+          <stop offset="55%" stopColor="#CFAF86" />
+          <stop offset="100%" stopColor="#BC9970" />
         </linearGradient>
-        <linearGradient id={`${uid}_side`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#7C5E3E" />
-          <stop offset="100%" stopColor="#9A7853" />
+        <linearGradient id={`${uid}_side`} x1="0" y1="0" x2="1" y2="0.2">
+          <stop offset="0%" stopColor="#7A5B3C" />
+          <stop offset="52%" stopColor="#8E6C49" />
+          <stop offset="100%" stopColor="#6D5034" />
+        </linearGradient>
+        <linearGradient id={`${uid}_front`} x1="0" y1="0" x2="1" y2="0.18">
+          <stop offset="0%" stopColor="#CFAF86" />
+          <stop offset="32%" stopColor="#C4A076" />
+          <stop offset="68%" stopColor="#B89368" />
+          <stop offset="100%" stopColor="#A37E56" />
+        </linearGradient>
+        <linearGradient id={`${uid}_recess`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#8F6D4B" />
+          <stop offset="50%" stopColor="#B28C63" />
+          <stop offset="100%" stopColor="#C39E75" />
+        </linearGradient>
+        <linearGradient id={`${uid}_interior`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#3B2B1C" />
+          <stop offset="55%" stopColor="#5C442D" />
+          <stop offset="100%" stopColor="#7C5E3E" />
         </linearGradient>
         <linearGradient id={`${uid}_glass`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#3B3530" />
-          <stop offset="48%" stopColor="#5C554F" />
-          <stop offset="52%" stopColor="#7B746E" />
-          <stop offset="100%" stopColor="#2B2724" />
+          <stop offset="0%" stopColor="#1E242E" stopOpacity="0.72" />
+          <stop offset="42%" stopColor="#38414F" stopOpacity="0.48" />
+          <stop offset="58%" stopColor="#64748B" stopOpacity="0.34" />
+          <stop offset="100%" stopColor="#0F172A" stopOpacity="0.76" />
         </linearGradient>
         <linearGradient id={`${uid}_mirror`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#CBD5E1" />
-          <stop offset="45%" stopColor="#F8FAFC" />
-          <stop offset="58%" stopColor="#E2E8F0" />
-          <stop offset="100%" stopColor="#94A3B8" />
+          <stop offset="0%" stopColor="#E2E8F0" />
+          <stop offset="36%" stopColor="#F8FAFC" />
+          <stop offset="54%" stopColor="#CBD5E1" />
+          <stop offset="78%" stopColor="#94A3B8" />
+          <stop offset="100%" stopColor="#64748B" />
+        </linearGradient>
+        <linearGradient id={`${uid}_bevel_hi`} x1="0" y1="0" x2="1" y2="0.4">
+          <stop offset="0%" stopColor="#EAD2B0" />
+          <stop offset="100%" stopColor="#C9A67D" />
         </linearGradient>
       </defs>
 
-      {/* Dark recessed studio backdrop */}
-      <rect width="88" height="56" fill="#181C24" />
+      {/* Soft grounded studio floor shadow */}
+      <ellipse cx="55" cy="83" rx="37" ry="8.5" fill={`url(#${uid}_shadow)`} />
 
-      {/* 3D Left Side Thickness Edge (perspective depth) */}
-      <polygon points="12,8 20,5 20,56 12,56" fill={`url(#${uid}_side)`} />
+      {/* Left carcass side face (warm shaded oak) */}
+      <polygon
+        points={`${leftX},${topY + 3} ${midX},${frontTopL} ${midX},${frontBotL} ${leftX},${sideBotL}`}
+        fill={`url(#${uid}_side)`}
+      />
+      {/* Subtle side wood grain */}
+      <line x1={leftX + 7} y1={topY + 5} x2={leftX + 7} y2={sideBotL + 3} stroke="rgba(45,28,14,0.18)" strokeWidth="0.7" />
+      <line x1={leftX + 16} y1={topY + 8} x2={leftX + 16} y2={sideBotL + 7} stroke="rgba(45,28,14,0.14)" strokeWidth="0.7" />
 
-      {/* Main Front Panel Face */}
+      {/* Top carcass face (sunlit natural oak) */}
+      <polygon
+        points={`${leftX},${topY + 3} ${backTopX},${topY - 3} ${rightX},${frontTopR} ${midX},${frontTopL}`}
+        fill={`url(#${uid}_top)`}
+      />
+      <line x1={leftX + 10} y1={topY + 1} x2={midX + 16} y2={frontTopL - 2} stroke="rgba(120,84,48,0.14)" strokeWidth="0.7" />
+
+      {/* === FRONT DOOR / DRAWER FACE === */}
       {isMirror ? (
         <>
-          {!isFramelessMirror && <rect x="20" y="5" width="56" height="51" fill={`url(#${uid}_wood)`} />}
-          <rect
-            x={isFramelessMirror ? 20 : 25}
-            y={isFramelessMirror ? 5 : 10}
-            width={isFramelessMirror ? 56 : 46}
-            height={isFramelessMirror ? 51 : 46}
+          {!isFramelessMirror && (
+            <polygon points={poly([pTL, pTR, pBR, pBL])} fill={`url(#${uid}_front)`} />
+          )}
+          <polygon
+            points={
+              isFramelessMirror
+                ? poly([pTL, pTR, pBR, pBL])
+                : poly([pt(0.09, 0.08), pt(0.91, 0.08), pt(0.91, 0.92), pt(0.09, 0.92)])
+            }
             fill={`url(#${uid}_mirror)`}
-            stroke="rgba(255,255,255,0.45)"
-            strokeWidth="0.8"
+            stroke="rgba(255,255,255,0.55)"
+            strokeWidth="0.7"
           />
-          <polygon points="32,10 46,10 26,52 22,52" fill="rgba(255,255,255,0.28)" />
+          {/* Crisp diagonal specular reflection */}
+          <polygon
+            points={poly([pt(0.18, 0.08), pt(0.46, 0.08), pt(0.18, 0.72), pt(0.09, 0.52)])}
+            fill="rgba(255,255,255,0.34)"
+          />
         </>
       ) : isOpenTopUGlass ? (
         <>
-          {/* U-Frame Open-Top Glass Drawer Front: Left + Right + Bottom wood rails, NO top wood rail */}
-          <rect x="20" y="5" width="9" height="51" fill={`url(#${uid}_wood)`} />
-          <rect x="67" y="5" width="9" height="51" fill={`url(#${uid}_wood)`} />
-          <rect x="20" y="46" width="56" height="10" fill={`url(#${uid}_wood)`} />
-          {/* Exposed Smoked Glass Panel extending all the way to the open top edge */}
-          <rect
-            x="29"
-            y="6"
-            width="38"
-            height="40"
+          {/* Interior drawer box visible behind open-top glass */}
+          <polygon points={poly([pTL, pTR, pBR, pBL])} fill={`url(#${uid}_interior)`} />
+          {/* Inner drawer side walls */}
+          <polygon points={poly([pt(0.14, 0.04), pt(0.32, 0.22), pt(0.32, 0.80), pt(0.14, 0.84)])} fill="#8D6C4A" fillOpacity="0.65" />
+          {/* Smoked glass panel extending cleanly to open top */}
+          <polygon
+            points={poly([pt(0.14, 0.02), pt(0.86, 0.02), pt(0.86, 0.82), pt(0.14, 0.82)])}
             fill={`url(#${uid}_glass)`}
-            stroke="#64748B"
-            strokeWidth="0.9"
           />
-          {/* Crisp polished open top glass edge highlight */}
-          <line x1="29" y1="6" x2="67" y2="6" stroke="rgba(226,232,240,0.85)" strokeWidth="1.4" />
-          <polygon points="44,6 60,6 49,46 36,46" fill="rgba(255,255,255,0.16)" />
+          <polygon
+            points={poly([pt(0.50, 0.03), pt(0.82, 0.03), pt(0.64, 0.80), pt(0.38, 0.80)])}
+            fill="rgba(255,255,255,0.16)"
+          />
+          {/* Left, right, and bottom U-frame natural oak rails (NO top rail) */}
+          <polygon points={poly([pTL, pt(0.15, 0), pt(0.15, 1), pBL])} fill={`url(#${uid}_front)`} />
+          <polygon points={poly([pt(0.85, 0), pTR, pBR, pt(0.85, 1)])} fill={`url(#${uid}_front)`} />
+          <polygon points={poly([pt(0, 0.80), pt(1, 0.80), pBR, pBL])} fill={`url(#${uid}_front)`} />
+          {/* Polished open top glass edge */}
+          <line
+            x1={pt(0.15, 0.02)[0]}
+            y1={pt(0.15, 0.02)[1]}
+            x2={pt(0.85, 0.02)[0]}
+            y2={pt(0.85, 0.02)[1]}
+            stroke="rgba(226,232,240,0.85)"
+            strokeWidth="1.2"
+          />
         </>
       ) : isGlass ? (
         <>
-          {!isFullGlass && <rect x="20" y="5" width="56" height="51" fill={`url(#${uid}_wood)`} />}
-          <rect
-            x={isFullGlass ? 20 : isCenterGlass ? 29 : 24}
-            y={isFullGlass ? 5 : isCenterGlass ? 13 : 9}
-            width={isFullGlass ? 56 : isCenterGlass ? 38 : 48}
-            height={isFullGlass ? 51 : isCenterGlass ? 43 : 47}
-            fill={`url(#${uid}_glass)`}
-            stroke={isFullGlass ? "#64748B" : "#524942"}
-            strokeWidth="1.2"
-          />
-          <polygon points="48,9 66,9 54,55 38,55" fill="rgba(255,255,255,0.14)" />
+          {/* Warm oak cabinet interior behind translucent smoked glass */}
+          <polygon points={poly([pTL, pTR, pBR, pBL])} fill={`url(#${uid}_interior)`} />
+          {/* Visible interior left wall & shelf depth */}
+          <polygon points={poly([pt(0.06, 0.06), pt(0.28, 0.18), pt(0.28, 0.86), pt(0.06, 0.94)])} fill="#8C6A47" fillOpacity="0.62" />
+          <polygon points={poly([pt(0.28, 0.18), pt(0.94, 0.18), pt(0.94, 0.86), pt(0.28, 0.86)])} fill="#6F5135" fillOpacity="0.52" />
+          {!isDrawer && (
+            <line
+              x1={pt(0.20, 0.54)[0]}
+              y1={pt(0.20, 0.54)[1]}
+              x2={pt(0.92, 0.54)[0]}
+              y2={pt(0.92, 0.54)[1]}
+              stroke="#B89368"
+              strokeOpacity="0.45"
+              strokeWidth="1.2"
+            />
+          )}
+
+          {isCenterGlass ? (
+            <>
+              {/* Thick 4-sided natural oak wood frame + center smoked glass */}
+              <polygon
+                points={poly([pt(0.18, 0.16), pt(0.82, 0.16), pt(0.82, 0.84), pt(0.18, 0.84)])}
+                fill={`url(#${uid}_glass)`}
+              />
+              <polygon
+                points={poly([pt(0.52, 0.17), pt(0.78, 0.17), pt(0.62, 0.83), pt(0.38, 0.83)])}
+                fill="rgba(255,255,255,0.16)"
+              />
+              <polygon points={poly([pTL, pTR, pt(1, 0.16), pt(0, 0.16)])} fill={`url(#${uid}_front)`} />
+              <polygon points={poly([pt(0, 0.84), pt(1, 0.84), pBR, pBL])} fill={`url(#${uid}_front)`} />
+              <polygon points={poly([pTL, pt(0.18, 0), pt(0.18, 1), pBL])} fill={`url(#${uid}_front)`} />
+              <polygon points={poly([pt(0.82, 0), pTR, pBR, pt(0.82, 1)])} fill={`url(#${uid}_front)`} />
+              <polygon
+                points={poly([pt(0.18, 0.16), pt(0.82, 0.16), pt(0.82, 0.84), pt(0.18, 0.84)])}
+                stroke="rgba(54,36,18,0.55)"
+                strokeWidth="0.9"
+              />
+            </>
+          ) : (
+            <>
+              {/* Full or Slim-Aluminum-Framed Smoked Glass */}
+              <polygon
+                points={poly([pTL, pTR, pBR, pBL])}
+                fill={`url(#${uid}_glass)`}
+                stroke={isFullGlass ? "rgba(203,213,225,0.45)" : "#292524"}
+                strokeWidth={isFullGlass ? "0.8" : "2.4"}
+              />
+              {/* Crisp studio glass reflection band */}
+              <polygon
+                points={poly([pt(0.58, 0.02), pt(0.95, 0.02), pt(0.74, 0.98), pt(0.42, 0.98)])}
+                fill="rgba(255,255,255,0.14)"
+              />
+              {isFullGlass && (
+                <polygon
+                  points={poly([pt(0.76, 0.02), pt(0.98, 0.02), pt(0.98, 0.24), pt(0.76, 0.24)])}
+                  fill="rgba(255,255,255,0.22)"
+                />
+              )}
+            </>
+          )}
         </>
       ) : (
         <>
-          <rect x="20" y="5" width="56" height="51" fill={`url(#${uid}_wood)`} />
-          {/* Subtle vertical wood grain lines */}
-          <line x1="30" y1="5" x2="30" y2="56" stroke="rgba(90,62,36,0.14)" strokeWidth="0.8" />
-          <line x1="46" y1="5" x2="46" y2="56" stroke="rgba(90,62,36,0.12)" strokeWidth="0.8" />
-          <line x1="62" y1="5" x2="62" y2="56" stroke="rgba(90,62,36,0.14)" strokeWidth="0.8" />
+          {/* Solid Natural Oak Front Face */}
+          <polygon points={poly([pTL, pTR, pBR, pBL])} fill={`url(#${uid}_front)`} />
+          {/* Natural vertical oak grain lines */}
+          {[0.18, 0.36, 0.56, 0.74, 0.88].map((u) => {
+            const a = pt(u, 0.02);
+            const b = pt(u, 0.98);
+            return (
+              <line
+                key={u}
+                x1={a[0]}
+                y1={a[1]}
+                x2={b[0]}
+                y2={b[1]}
+                stroke="rgba(84,56,30,0.14)"
+                strokeWidth="0.7"
+              />
+            );
+          })}
 
           {isShaker && (
-            <rect x="28" y="13" width="40" height="43" fill="rgba(70,48,28,0.18)" stroke="rgba(65,44,24,0.52)" strokeWidth="1.3" />
+            <>
+              {/* Recessed Shaker Center Panel with realistic inner bevel shadow */}
+              <polygon
+                points={poly([pt(0.16, 0.14), pt(0.84, 0.14), pt(0.84, 0.86), pt(0.16, 0.86)])}
+                fill={`url(#${uid}_recess)`}
+                stroke="rgba(72,48,26,0.52)"
+                strokeWidth="1"
+              />
+              {/* Inner top & right shadow edge */}
+              <polyline
+                points={poly([pt(0.16, 0.86), pt(0.16, 0.14), pt(0.84, 0.14)])}
+                stroke="rgba(48,30,14,0.48)"
+                strokeWidth="1.2"
+              />
+              {/* Inner bottom highlight ledge */}
+              <polyline
+                points={poly([pt(0.17, 0.86), pt(0.84, 0.86), pt(0.84, 0.15)])}
+                stroke="rgba(255,242,222,0.34)"
+                strokeWidth="0.9"
+              />
+            </>
           )}
 
           {isFluted && (
             <g>
-              {[24, 29, 34, 39, 44, 49, 54, 59, 64, 69, 73].map((fx) => (
-                <g key={fx}>
-                  <line x1={fx} y1="5" x2={fx} y2="56" stroke="rgba(52,35,18,0.68)" strokeWidth="1.8" />
-                  <line x1={fx + 1.5} y1="5" x2={fx + 1.5} y2="56" stroke="rgba(255,244,228,0.22)" strokeWidth="0.8" />
-                </g>
-              ))}
+              {Array.from({ length: 13 }).map((_, idx) => {
+                const u = 0.06 + idx * 0.072;
+                const t1 = pt(u, 0);
+                const b1 = pt(u, 1);
+                const t2 = pt(u + 0.026, 0);
+                const b2 = pt(u + 0.026, 1);
+                return (
+                  <g key={idx}>
+                    <line x1={t1[0]} y1={t1[1]} x2={b1[0]} y2={b1[1]} stroke="rgba(48,30,14,0.68)" strokeWidth="1.65" />
+                    <line x1={t2[0]} y1={t2[1]} x2={b2[0]} y2={b2[1]} stroke="rgba(255,244,226,0.30)" strokeWidth="0.8" />
+                  </g>
+                );
+              })}
             </g>
           )}
 
           {isBevel45 && (
             <>
-              <polygon points="12,8 20,5 76,5 76,17 20,17 12,20" fill="rgba(255,248,236,0.24)" />
-              <line x1="20" y1="17" x2="76" y2="17" stroke="rgba(60,40,20,0.55)" strokeWidth="1.3" />
+              {/* Prominent 45° chamfered top-front & left-arris angled bevel */}
+              <polygon
+                points={poly([pTL, pTR, pt(1, 0.22), pt(0.16, 0.22)])}
+                fill={`url(#${uid}_bevel_hi)`}
+              />
+              <polygon
+                points={poly([pTL, pt(0.16, 0.22), pt(0.16, 1), pBL])}
+                fill="rgba(72,48,26,0.22)"
+              />
+              <line
+                x1={pt(0.16, 0.22)[0]}
+                y1={pt(0.16, 0.22)[1]}
+                x2={pt(1, 0.22)[0]}
+                y2={pt(1, 0.22)[1]}
+                stroke="rgba(60,38,18,0.48)"
+                strokeWidth="0.9"
+              />
+              <line
+                x1={pt(0.16, 0.22)[0]}
+                y1={pt(0.16, 0.22)[1]}
+                x2={pt(0.16, 1)[0]}
+                y2={pt(0.16, 1)[1]}
+                stroke="rgba(60,38,18,0.38)"
+                strokeWidth="0.85"
+              />
             </>
           )}
 
           {isJPull && (
             <>
-              <path d="M 24 5 V 13 Q 24 18 30 18 H 66 Q 72 18 72 13 V 5" fill="rgba(45,30,16,0.52)" stroke="rgba(255,242,224,0.28)" strokeWidth="1" />
+              {/* Integrated milled dark J-Pull finger channel along top edge */}
+              <polygon
+                points={poly([pt(0.10, 0.03), pt(0.90, 0.03), pt(0.90, 0.14), pt(0.10, 0.14)])}
+                fill="#1E242E"
+              />
+              <polygon
+                points={poly([pt(0.10, 0.14), pt(0.90, 0.14), pt(0.88, 0.19), pt(0.12, 0.19)])}
+                fill="rgba(255,242,224,0.28)"
+              />
+              <line
+                x1={pt(0.10, 0.14)[0]}
+                y1={pt(0.10, 0.14)[1]}
+                x2={pt(0.90, 0.14)[0]}
+                y2={pt(0.90, 0.14)[1]}
+                stroke="rgba(255,255,255,0.25)"
+                strokeWidth="0.7"
+              />
             </>
           )}
 
           {isArched && (
-            <path d="M 28 56 V 30 A 20 20 0 0 1 68 30 V 56" fill="rgba(68,46,24,0.18)" stroke="rgba(55,36,18,0.62)" strokeWidth="1.6" />
+            <>
+              {/* Soft curved arch relief carved onto perspective oak front */}
+              <path
+                d={`M ${pt(0.12, 0.92)[0]} ${pt(0.12, 0.92)[1]} L ${pt(0.12, 0.24)[0]} ${pt(0.12, 0.24)[1]} Q ${pt(0.50, 0.04)[0]} ${pt(0.50, 0.04)[1]} ${pt(0.88, 0.20)[0]} ${pt(0.88, 0.20)[1]} L ${pt(0.88, 0.92)[0]} ${pt(0.88, 0.92)[1]} Z`}
+                fill="rgba(82,54,28,0.14)"
+                stroke="rgba(62,40,20,0.48)"
+                strokeWidth="1.05"
+              />
+              <path
+                d={`M ${pt(0.14, 0.24)[0]} ${pt(0.14, 0.24)[1]} Q ${pt(0.50, 0.06)[0]} ${pt(0.50, 0.06)[1]} ${pt(0.86, 0.20)[0]} ${pt(0.86, 0.20)[1]}`}
+                stroke="rgba(255,244,228,0.34)"
+                strokeWidth="0.9"
+                fill="none"
+              />
+            </>
           )}
         </>
       )}
 
-      {/* Subtle top specular rim */}
-      <line x1="20" y1="5.5" x2="76" y2="5.5" stroke="rgba(255,255,255,0.28)" strokeWidth="0.8" />
+      {/* Subtle drawer-mode horizontal separation groove for unmistakable drawer cue */}
+      {isDrawer && !isOpenTopUGlass && !isGlass && !isMirror && (
+        <line
+          x1={pt(0.02, 0.50)[0]}
+          y1={pt(0.02, 0.50)[1]}
+          x2={pt(0.98, 0.50)[0]}
+          y2={pt(0.98, 0.50)[1]}
+          stroke="rgba(42,26,12,0.35)"
+          strokeWidth="0.85"
+        />
+      )}
+
+      {/* Crisp isometric arris edge highlight between left side & front face */}
+      <line
+        x1={midX}
+        y1={frontTopL}
+        x2={midX}
+        y2={frontBotL}
+        stroke="rgba(255,246,232,0.34)"
+        strokeWidth="0.85"
+      />
+      <line
+        x1={midX}
+        y1={frontTopL}
+        x2={rightX}
+        y2={frontTopR}
+        stroke="rgba(255,246,232,0.28)"
+        strokeWidth="0.75"
+      />
     </svg>
   );
 }
@@ -1004,53 +1282,163 @@ export function renderLedPlacementIcon(id: string, isSel: boolean) {
 }
 
 export function renderDoorTypeIcon(id: string) {
+  const uid = `dt_${id}`;
   return (
-    <svg width="24" height="22" viewBox="0 0 24 22" fill="none" className="mx-auto shrink-0">
-      <rect x="3" y="2" width="18" height="18" rx="1.2" stroke="currentColor" strokeWidth="1.3" />
+    <svg width="72" height="52" viewBox="0 0 72 52" fill="none" className="mx-auto shrink-0">
+      <defs>
+        <linearGradient id={`${uid}_glassL`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#E0F2FE" stopOpacity="0.88" />
+          <stop offset="55%" stopColor="#93C5FD" stopOpacity="0.46" />
+          <stop offset="100%" stopColor="#3B82F6" stopOpacity="0.22" />
+        </linearGradient>
+        <linearGradient id={`${uid}_glassR`} x1="1" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#E0F2FE" stopOpacity="0.88" />
+          <stop offset="55%" stopColor="#93C5FD" stopOpacity="0.46" />
+          <stop offset="100%" stopColor="#3B82F6" stopOpacity="0.22" />
+        </linearGradient>
+        <linearGradient id={`${uid}_slidePane`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#CBD5E1" stopOpacity="0.26" />
+          <stop offset="100%" stopColor="#64748B" stopOpacity="0.14" />
+        </linearGradient>
+      </defs>
+
       {id === "double" && (
-        <>
-          <line x1="12" y1="2" x2="12" y2="20" stroke="currentColor" strokeWidth="1.2" />
-          <line x1="10.2" y1="9" x2="10.2" y2="13" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-          <line x1="13.8" y1="9" x2="13.8" y2="13" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        </>
+        <g>
+          {/* Perspective wireframe cabinet carcass */}
+          <polygon points="15,6 57,6 59,10 13,10" stroke="#94A3B8" strokeOpacity="0.55" strokeWidth="1" fill="none" />
+          <rect x="13" y="10" width="46" height="31" stroke="#94A3B8" strokeOpacity="0.55" strokeWidth="1" fill="none" />
+          <rect x="16" y="12.5" width="40" height="26" stroke="#94A3B8" strokeOpacity="0.32" strokeWidth="0.85" fill="none" />
+          {/* Left frosted-glass 3D hinged leaf */}
+          <polygon
+            points="14,10 28.5,14.5 28.5,45.5 14,40"
+            fill={`url(#${uid}_glassL)`}
+            stroke="#E2E8F0"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          <line x1="15.2" y1="11.2" x2="27.3" y2="15.1" stroke="#FFFFFF" strokeOpacity="0.6" strokeWidth="0.9" />
+          {/* Left hinges */}
+          <rect x="13.2" y="14.5" width="1.8" height="4.2" rx="0.6" fill="#94A3B8" />
+          <rect x="13.2" y="32.5" width="1.8" height="4.2" rx="0.6" fill="#94A3B8" />
+          {/* Right frosted-glass 3D hinged leaf */}
+          <polygon
+            points="58,10 43.5,14.5 43.5,45.5 58,40"
+            fill={`url(#${uid}_glassR)`}
+            stroke="#E2E8F0"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          <line x1="56.8" y1="11.2" x2="44.7" y2="15.1" stroke="#FFFFFF" strokeOpacity="0.6" strokeWidth="0.9" />
+          {/* Right hinges */}
+          <rect x="57" y="14.5" width="1.8" height="4.2" rx="0.6" fill="#94A3B8" />
+          <rect x="57" y="32.5" width="1.8" height="4.2" rx="0.6" fill="#94A3B8" />
+          {/* Twin curved sky-blue swing arrows */}
+          <path d="M 24.5 48.2 Q 16.5 48.8 11.8 44.5" stroke="#60A5FA" strokeWidth="1.9" strokeLinecap="round" fill="none" />
+          <path d="M 11.4 48.1 L 10.6 43.7 L 15.1 44.4" fill="#60A5FA" />
+          <path d="M 47.5 48.2 Q 55.5 48.8 60.2 44.5" stroke="#60A5FA" strokeWidth="1.9" strokeLinecap="round" fill="none" />
+          <path d="M 60.6 48.1 L 61.4 43.7 L 56.9 44.4" fill="#60A5FA" />
+        </g>
       )}
+
       {id === "single_left" && (
-        <>
-          <path d="M3 2l18 9-18 9" stroke="currentColor" strokeWidth="1" strokeDasharray="2 1.5" strokeOpacity="0.75" />
-          <line x1="18.5" y1="9" x2="18.5" y2="13" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        </>
+        <g>
+          {/* Perspective wireframe cabinet carcass */}
+          <polygon points="15,6 57,6 59,10 13,10" stroke="#94A3B8" strokeOpacity="0.6" strokeWidth="1" fill="none" />
+          <rect x="13" y="10" width="46" height="31" stroke="#94A3B8" strokeOpacity="0.6" strokeWidth="1" fill="none" />
+          <rect x="16" y="12.5" width="40" height="26" stroke="#94A3B8" strokeOpacity="0.34" strokeWidth="0.85" fill="none" />
+          {/* Left frosted-glass 3D hinged leaf */}
+          <polygon
+            points="14,10 30.5,15 30.5,46 14,40"
+            fill={`url(#${uid}_glassL)`}
+            stroke="#F1F5F9"
+            strokeWidth="1.25"
+            strokeLinejoin="round"
+          />
+          <line x1="15.3" y1="11.3" x2="29.3" y2="15.6" stroke="#FFFFFF" strokeOpacity="0.65" strokeWidth="0.9" />
+          <rect x="13.2" y="14.5" width="1.8" height="4.2" rx="0.6" fill="#CBD5E1" />
+          <rect x="13.2" y="32.5" width="1.8" height="4.2" rx="0.6" fill="#CBD5E1" />
+          {/* Curved sky-blue swing arrow */}
+          <path d="M 27.5 48.8 Q 18.5 49.4 13.5 44.8" stroke="#60A5FA" strokeWidth="2" strokeLinecap="round" fill="none" />
+          <path d="M 13.0 48.4 L 12.2 44.0 L 16.7 44.7" fill="#60A5FA" />
+        </g>
       )}
+
       {id === "single_right" && (
-        <>
-          <path d="M21 2L3 11l18 9" stroke="currentColor" strokeWidth="1" strokeDasharray="2 1.5" strokeOpacity="0.75" />
-          <line x1="5.5" y1="9" x2="5.5" y2="13" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        </>
+        <g>
+          {/* Perspective wireframe cabinet carcass */}
+          <polygon points="15,6 57,6 59,10 13,10" stroke="#94A3B8" strokeOpacity="0.6" strokeWidth="1" fill="none" />
+          <rect x="13" y="10" width="46" height="31" stroke="#94A3B8" strokeOpacity="0.6" strokeWidth="1" fill="none" />
+          <rect x="16" y="12.5" width="40" height="26" stroke="#94A3B8" strokeOpacity="0.34" strokeWidth="0.85" fill="none" />
+          {/* Right frosted-glass 3D hinged leaf */}
+          <polygon
+            points="58,10 41.5,15 41.5,46 58,40"
+            fill={`url(#${uid}_glassR)`}
+            stroke="#F1F5F9"
+            strokeWidth="1.25"
+            strokeLinejoin="round"
+          />
+          <line x1="56.7" y1="11.3" x2="42.7" y2="15.6" stroke="#FFFFFF" strokeOpacity="0.65" strokeWidth="0.9" />
+          <rect x="57" y="14.5" width="1.8" height="4.2" rx="0.6" fill="#CBD5E1" />
+          <rect x="57" y="32.5" width="1.8" height="4.2" rx="0.6" fill="#CBD5E1" />
+          {/* Curved sky-blue swing arrow */}
+          <path d="M 44.5 48.8 Q 53.5 49.4 58.5 44.8" stroke="#60A5FA" strokeWidth="2" strokeLinecap="round" fill="none" />
+          <path d="M 59.0 48.4 L 59.8 44.0 L 55.3 44.7" fill="#60A5FA" />
+        </g>
       )}
+
       {id === "sliding" && (
-        <>
-          <line x1="12" y1="2" x2="12" y2="20" stroke="currentColor" strokeWidth="1.1" strokeOpacity="0.6" />
-          <path d="M6 11h4M8.5 9.2L10 11l-1.5 1.8M18 11h-4M15.5 9.2L14 11l1.5 1.8" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
-        </>
+        <g>
+          {/* Outer frame */}
+          <rect x="10" y="7" width="52" height="36" rx="1.2" stroke="#94A3B8" strokeOpacity="0.6" strokeWidth="1.1" fill="none" />
+          {/* Back right sliding panel */}
+          <rect x="33.5" y="9.5" width="25" height="31" rx="0.8" fill={`url(#${uid}_slidePane)`} stroke="#CBD5E1" strokeWidth="1.1" />
+          {/* Front left overlapping sliding panel */}
+          <rect x="13.5" y="9.5" width="23.5" height="31" rx="0.8" fill={`url(#${uid}_slidePane)`} stroke="#F1F5F9" strokeWidth="1.25" />
+          {/* Vertical recessed grips */}
+          <line x1="16.2" y1="22.5" x2="16.2" y2="27.5" stroke="#CBD5E1" strokeWidth="1.5" strokeLinecap="round" />
+          <line x1="55.8" y1="22.5" x2="55.8" y2="27.5" stroke="#CBD5E1" strokeWidth="1.5" strokeLinecap="round" />
+          {/* Crisp left & right arrows */}
+          <path d="M 30 25 H 21.5 M 24.5 22 L 21.2 25 L 24.5 28" stroke="#F8FAFC" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M 42 25 H 50.5 M 47.5 22 L 50.8 25 L 47.5 28" stroke="#F8FAFC" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
       )}
+
       {id === "tambour" && (
-        <>
-          <line x1="5" y1="5.5" x2="19" y2="5.5" stroke="currentColor" strokeWidth="1.1" />
-          <line x1="5" y1="8.5" x2="19" y2="8.5" stroke="currentColor" strokeWidth="1.1" />
-          <line x1="5" y1="11.5" x2="19" y2="11.5" stroke="currentColor" strokeWidth="1.1" />
-          <path d="M12 14v4M10.2 16.2L12 18l1.8-1.8" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-        </>
+        <g>
+          {/* Side tracks */}
+          <path d="M 13 44 V 8 H 59 V 44" stroke="#94A3B8" strokeOpacity="0.7" strokeWidth="1.2" fill="none" />
+          <path d="M 15.5 44 V 10.5 H 56.5 V 44" stroke="#94A3B8" strokeOpacity="0.4" strokeWidth="0.9" fill="none" />
+          {/* Tambour shutter slats */}
+          <rect x="15.5" y="10.5" width="41" height="22" fill="#94A3B8" fillOpacity="0.16" stroke="#E2E8F0" strokeWidth="1.1" />
+          {[13.5, 16.5, 19.5, 22.5, 25.5, 28.5].map((sy) => (
+            <line key={sy} x1="16" y1={sy} x2="56" y2={sy} stroke="#CBD5E1" strokeOpacity="0.85" strokeWidth="1" />
+          ))}
+          {/* Bottom pull handle bar */}
+          <rect x="33" y="30.6" width="6" height="1.6" rx="0.8" fill="#F8FAFC" />
+          {/* Downward roll arrow */}
+          <path d="M 36 36.2 V 44.5 M 32.8 41.3 L 36 44.8 L 39.2 41.3" stroke="#F8FAFC" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
       )}
+
       {id === "folding" && (
-        <>
-          <polyline points="4,18 11,10 19,18" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-          <line x1="11" y1="2.5" x2="11" y2="19.5" stroke="currentColor" strokeWidth="1.1" strokeDasharray="2 1.5" />
-        </>
+        <g>
+          <rect x="12" y="8" width="48" height="33" stroke="#94A3B8" strokeOpacity="0.55" strokeWidth="1" fill="none" />
+          <polygon points="13,9 29,15 29,45 13,40" fill={`url(#${uid}_glassL)`} stroke="#E2E8F0" strokeWidth="1.2" strokeLinejoin="round" />
+          <polygon points="29,15 44,10 44,41 29,45" fill={`url(#${uid}_glassR)`} stroke="#E2E8F0" strokeWidth="1.15" strokeLinejoin="round" />
+          <line x1="29" y1="15" x2="29" y2="45" stroke="#38BDF8" strokeWidth="1.2" strokeDasharray="2.5 2" />
+        </g>
       )}
+
       {id === "open" && (
-        <>
-          <line x1="3" y1="8" x2="21" y2="8" stroke="currentColor" strokeWidth="1.2" />
-          <line x1="3" y1="14" x2="21" y2="14" stroke="currentColor" strokeWidth="1.2" />
-        </>
+        <g>
+          {/* Open architectural cabinet carcass frame with interior depth perspective */}
+          <rect x="11" y="7" width="50" height="37" rx="1" stroke="#94A3B8" strokeOpacity="0.72" strokeWidth="1.2" fill="none" />
+          <rect x="15" y="11" width="42" height="29" stroke="#94A3B8" strokeOpacity="0.48" strokeWidth="1" fill="none" />
+          <line x1="11" y1="7" x2="15" y2="11" stroke="#94A3B8" strokeOpacity="0.55" strokeWidth="1" />
+          <line x1="61" y1="7" x2="57" y2="11" stroke="#94A3B8" strokeOpacity="0.55" strokeWidth="1" />
+          <line x1="11" y1="44" x2="15" y2="40" stroke="#94A3B8" strokeOpacity="0.55" strokeWidth="1" />
+          <line x1="61" y1="44" x2="57" y2="40" stroke="#94A3B8" strokeOpacity="0.55" strokeWidth="1" />
+        </g>
       )}
     </svg>
   );

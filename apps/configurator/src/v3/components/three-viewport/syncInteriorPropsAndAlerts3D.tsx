@@ -540,7 +540,7 @@ export function syncInteriorWardrobeProps3D(ctx: SyncInteriorWardrobeProps3DCtx)
 }
 
 export const Viewport3DBottomAlertsAndContextMenu: React.FC<Viewport3DBottomAlertsAndContextMenuProps & { hideEngineeringAlert?: boolean }> = (props) => {
-  const { addAdjacentModule, addInteriorItemAtElevation, applyApprovedEngineeringFix, applyBayInteriorPreset, applyMaterialToSimilarComponents, applyV4Template, canRedo3D, canUndo3D, contextMenuTarget, controlsRef, doorOpenAngleDeg, doorsHiddenIn3D, drawerOpenMm, duplicateActiveModule, effectiveShowDimensions, engineeringAlertCollapsed, hideEngineeringAlert, equalizeBaysAndShelves, flipActiveDoorDirection, handleToggleDimensions, live3DEngineeringReport, minimalChrome, moveInteriorItemToBay, paintTool3D, perspCamRef, project, redo, removeActiveModule, removeBayAt, removeSelectedInteriorComponent, removeSpaceObstacle, requestRender, restoreHoverPreviewMaterials, rotateActiveModule90, setBayDoorType, setContextMenuTarget, setDoorsHiddenIn3D, setDrawerPlacement, setEngineeringAlertCollapsed, setHangingRailElevation, setPaintTool3D, setPlinthHeight, setShelfElevation, setShelfThickness, setShowInteriorProps3D, showInCanvasHud, showInteriorProps3D, splitBayIntoTwo, stageSafeInsets, swapModuleWithNeighbor, toggleDoorOpen, toggleModuleLedLighting, undo } = props;
+  const { addAdjacentModule, addInteriorItemAtElevation, applyApprovedEngineeringFix, applyBayInteriorPreset, applyMaterialToSimilarComponents, applyV4Template, canRedo3D, canUndo3D, contextMenuTarget, controlsRef, cutawayActiveBay = false, doorOpenAngleDeg, doorsHiddenIn3D, drawerOpenMm, duplicateActiveModule, effectiveShowDimensions, engineeringAlertCollapsed, hideEngineeringAlert, equalizeBaysAndShelves, flipActiveDoorDirection, handleToggleDimensions, live3DEngineeringReport, minimalChrome, moveInteriorItemToBay, paintTool3D, perspCamRef, project, redo, removeActiveModule, removeBayAt, removeSelectedInteriorComponent, removeSpaceObstacle, requestRender, restoreHoverPreviewMaterials, rotateActiveModule90, setBayDoorType, setContextMenuTarget, setCutawayActiveBay, setDoorsHiddenIn3D, setDrawerPlacement, setEngineeringAlertCollapsed, setHangingRailElevation, setPaintTool3D, setPlinthHeight, setShelfElevation, setShelfThickness, setShowInteriorProps3D, showInCanvasHud, showInteriorProps3D, splitBayIntoTwo, stageSafeInsets, swapModuleWithNeighbor, toggleDoorOpen, toggleModuleLedLighting, undo } = props;
   return (
     <>
         {(() => {
@@ -700,14 +700,21 @@ export const Viewport3DBottomAlertsAndContextMenu: React.FC<Viewport3DBottomAler
           project={project}
           doorOpenAngleDeg={doorOpenAngleDeg}
           drawerOpenMm={drawerOpenMm}
-          doorsHiddenIn3D={doorsHiddenIn3D}
+          doorsHiddenIn3D={Boolean(doorsHiddenIn3D || cutawayActiveBay)}
           showDimensions={Boolean(effectiveShowDimensions)}
           showInteriorProps3D={showInteriorProps3D}
           canUndo={canUndo3D}
           canRedo={canRedo3D}
           onClose={() => setContextMenuTarget(null)}
           onToggleDoorOpen={toggleDoorOpen}
-          onToggleDoorsHidden={() => setDoorsHiddenIn3D((prev) => !prev)}
+          onToggleDoorsHidden={() => {
+            if (doorsHiddenIn3D || cutawayActiveBay) {
+              setDoorsHiddenIn3D(false);
+              setCutawayActiveBay?.(false);
+            } else {
+              setDoorsHiddenIn3D(true);
+            }
+          }}
           onToggleDrawerOpen={() => useConfiguratorStore.getState().toggleDrawerOpen(true)}
           onToggleDimensions={handleToggleDimensions}
           onToggleInteriorProps={() => setShowInteriorProps3D((prev) => !prev)}

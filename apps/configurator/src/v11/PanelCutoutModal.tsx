@@ -63,7 +63,7 @@ export const PanelCutoutModal: React.FC<PanelCutoutModalProps> = React.memo(
     return (
       <div
         data-testid="v11-panel-cutout-modal"
-        className="fixed inset-0 z-[154] bg-[#141413]/50 backdrop-blur-xs flex items-center justify-center p-0 md:p-5"
+        className="fixed inset-0 z-[210] bg-[#141413]/55 flex items-center justify-center p-0 md:p-6"
         onClick={onClose}
       >
         <div
@@ -93,7 +93,7 @@ export const PanelCutoutModal: React.FC<PanelCutoutModalProps> = React.memo(
             </button>
           </div>
 
-          <div className="p-5 max-h-[75dvh] overflow-y-auto">
+          <div className="p-5 flex-1 min-h-0 overflow-y-auto">
             <PanelCutoutInspector
               activeModule={activeModule}
               allModules={allModules}

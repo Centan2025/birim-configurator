@@ -18,6 +18,7 @@ import {
 import type { DesignProject, MaterialDefinition } from "@birim/core";
 import { getMaterialSwatchStyle, classifyPhysicalMaterial } from "../v3/materials/pbrMaterialSystem";
 import { AnimatedPopoverPresence } from "./AnimatedWindowPresence";
+import { useMobileSheetDrag } from "./useMobileSheetDrag";
 import {
   QUICK_ZONE_SCOPE_OPTIONS,
   BIRIM_CURATED_MOODBOARDS,
@@ -78,7 +79,24 @@ export const QuickStyleAndMaterialDock: React.FC<QuickStyleAndMaterialDockProps>
     onClose,
   }) => {
     const [activeTab, setActiveTab] = useState<"swatches" | "moodboards">("swatches");
-    const [mobileExpanded, setMobileExpanded] = useState(false);
+    const {
+      sheetRef: quickSheetRef,
+      isExpanded: mobileExpanded,
+      toggleExpanded: toggleMobileExpanded,
+      isSheetDragging: isQuickSheetDragging,
+      sheetCssHeight: quickSheetCssHeight,
+      dragTranslateYPx: quickDragTranslateYPx,
+      dragOpacity: quickDragOpacity,
+      handleDragProps: quickHandleDragProps,
+      headerDragProps: quickHeaderDragProps,
+    } = useMobileSheetDrag({
+      isOpen,
+      defaultDvh: 60,
+      compactDvh: 42,
+      expandedDvh: 88,
+      closeThresholdDvh: 26,
+      onClose,
+    });
     const [selectedScope, setSelectedScope] = useState<QuickZoneScope>("active_doors");
     const [categoryFilter, setCategoryFilter] = useState<CategoryFilterId>("all");
     const [searchQuery, setSearchQuery] = useState("");
@@ -212,32 +230,48 @@ export const QuickStyleAndMaterialDock: React.FC<QuickStyleAndMaterialDockProps>
     return (
       <AnimatedPopoverPresence isOpen={isOpen} origin="left" className="fixed left-[72px] top-1/2 -translate-y-1/2 z-40 max-lg:z-[60] pointer-events-none max-lg:left-2.5 max-lg:right-2.5 max-lg:top-auto max-lg:bottom-2.5 max-lg:translate-y-0">
       <div
+        ref={quickSheetRef as React.RefObject<HTMLDivElement>}
         data-testid="v15-quick-style-material-dock"
-        style={{
-          maxWidth: `min(500px, calc(100vw - ${72 + rightSafePx + 20}px))`,
-        }}
+        style={
+          {
+            maxWidth: `min(500px, calc(100vw - ${72 + rightSafePx + 20}px))`,
+            "--birim-quick-sheet-h": quickSheetCssHeight,
+            transform:
+              isOpen && quickDragTranslateYPx > 0
+                ? `translate3d(0, ${quickDragTranslateYPx}px, 0)`
+                : undefined,
+            opacity: isOpen && quickDragOpacity !== undefined ? quickDragOpacity : undefined,
+            transition: isQuickSheetDragging
+              ? "none"
+              : "height 320ms cubic-bezier(0.16, 1, 0.3, 1), max-height 320ms cubic-bezier(0.16, 1, 0.3, 1), transform 320ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease",
+          } as React.CSSProperties
+        }
         onMouseLeave={() => {
           dispatchLive3DMaterialPreview(null);
           dispatchLive3DMoodboardPreview(null);
         }}
-        className={`birim-dramatic-panel relative w-[500px] overflow-y-auto rounded-3xl bg-[#1C222E]/94 backdrop-blur-2xl border border-white/[0.18] ring-1 ring-black/60 shadow-[0_28px_68px_rgba(0,0,0,0.65)] p-4 max-lg:pt-2 text-xs text-[#F3F4F6] space-y-3 pointer-events-auto transition-all duration-200 max-lg:!w-auto max-lg:!max-w-none flex flex-col ${
-          mobileExpanded
-            ? "max-h-[calc(100dvh-188px)] max-lg:h-[88dvh] max-lg:max-h-[88dvh]"
-            : "max-h-[calc(100dvh-188px)] max-lg:max-h-[60dvh]"
-        }`}
+        className="birim-dramatic-panel relative w-[500px] lg:overflow-y-auto max-lg:overflow-hidden rounded-3xl bg-[#1C222E]/94 backdrop-blur-2xl border border-white/[0.18] ring-1 ring-black/60 shadow-[0_28px_68px_rgba(0,0,0,0.65)] p-4 max-lg:pt-2 text-xs text-[#F3F4F6] space-y-3 pointer-events-auto max-lg:!w-auto max-lg:!max-w-none flex flex-col max-h-[calc(100dvh-188px)] max-lg:h-[var(--birim-quick-sheet-h)] max-lg:max-h-[var(--birim-quick-sheet-h)]"
       >
-        {/* MOBİL TUTAMAÇ — Dokununca Tam Ekran ↔ Küçült */}
+        {/* MOBİL TUTAMAÇ — Dokun veya Yukarı/Aşağı Çek, En Aşağı Çekince Kapat */}
         <button
           type="button"
-          onClick={() => setMobileExpanded((v) => !v)}
-          aria-label={mobileExpanded ? "Kartelayı küçült" : "Kartelayı tam ekran yap"}
-          className="lg:hidden w-full pb-1.5 flex items-center justify-center shrink-0 cursor-pointer focus:outline-none"
+          data-testid="v15-quick-dock-drag-handle"
+          {...quickHandleDragProps}
+          aria-label={mobileExpanded ? "Kartelayı küçült veya aşağı çekerek kapat" : "Kartelayı büyüt, küçült veya en aşağı çekerek kapat"}
+          className="lg:hidden w-full pt-1 pb-1.5 flex items-center justify-center shrink-0 cursor-grab active:cursor-grabbing touch-none select-none focus:outline-none"
         >
-          <span className="w-11 h-1.5 rounded-full bg-white/35" />
+          <span
+            className={`h-1.5 rounded-full transition-all duration-150 ${
+              isQuickSheetDragging ? "w-14 bg-sky-300/90" : "w-11 bg-white/40"
+            }`}
+          />
         </button>
 
         {/* V49 KOMPAKT ÜST BAR: Sekmeler + Gruplu Hedef Seçici + İkon Araçları + Sahne Renk Noktaları */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pr-[68px] lg:pr-9">
+        <div
+          {...quickHeaderDragProps}
+          className="flex flex-wrap items-center justify-between gap-2 pr-[68px] lg:pr-9 shrink-0 max-lg:touch-none max-lg:select-none"
+        >
           <div className="flex items-center gap-1.5 flex-wrap">
             <div className="inline-flex items-center p-0.5 rounded-full bg-[#ECE7DD] border border-[#DFD9CE]">
               <button
@@ -391,7 +425,7 @@ export const QuickStyleAndMaterialDock: React.FC<QuickStyleAndMaterialDockProps>
           <div className="absolute top-3 right-3 flex items-center gap-1.5 z-10">
             <button
               type="button"
-              onClick={() => setMobileExpanded((v) => !v)}
+              onClick={toggleMobileExpanded}
               aria-label={mobileExpanded ? "Paneli küçült" : "Paneli büyüt"}
               title={mobileExpanded ? "Küçült" : "Tam Ekran"}
               className="lg:hidden w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 hover:text-white flex items-center justify-center transition cursor-pointer focus:outline-none"
@@ -495,7 +529,7 @@ export const QuickStyleAndMaterialDock: React.FC<QuickStyleAndMaterialDockProps>
             </div>
 
             {/* Satır D: Canlı 3B Önizlemeli Kartela Izgarası */}
-            <div className={`grid grid-cols-3 sm:grid-cols-4 gap-2 overflow-y-auto pr-1 content-start ${mobileExpanded ? "flex-1 min-h-0 max-lg:max-h-none lg:max-h-[300px]" : "max-h-[300px]"}`}>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 overflow-y-auto pr-1 content-start flex-1 min-h-0 max-lg:max-h-none lg:max-h-[300px]">
               {filteredMaterials.map((mat) => {
                 const isFav = favoriteIds.includes(mat.id);
                 const isUsed = inModelUsages.some((u) => u.material.id === mat.id);
@@ -588,7 +622,7 @@ export const QuickStyleAndMaterialDock: React.FC<QuickStyleAndMaterialDockProps>
 
         {/* SEKME 2: 8 MİMARİ BİRİM İMZA KOMBİNASYONU (TEK TIKLA ÇİFT TON PALET + HOVER 3B ÖNİZLEME) */}
         {activeTab === "moodboards" && (
-          <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto pr-1 content-start ${mobileExpanded ? "flex-1 min-h-0 max-lg:max-h-none lg:max-h-[340px]" : "max-h-[340px]"}`}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto pr-1 content-start flex-1 min-h-0 max-lg:max-h-none lg:max-h-[340px]">
             {BIRIM_CURATED_MOODBOARDS.map((mb) => {
               const baseMat = matById.get(mb.baseFrontMaterialId);
               const wallMat = matById.get(mb.wallFrontMaterialId);

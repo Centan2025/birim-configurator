@@ -19,6 +19,7 @@ import {
 } from "../../../lib/authoritative-pricing";
 import {
   TenantSecurityError,
+  assertSameOriginMutation,
   assertTenantPermissionAndEntitlement,
   checkTenantRateLimit,
   recordTenantAuditEvent,
@@ -29,6 +30,7 @@ const MAX_PAYLOAD_BYTES = 1_500_000;
 
 export async function POST(req: NextRequest) {
   try {
+    assertSameOriginMutation(req);
     const rawBody = await req.text();
     if (rawBody.length > MAX_PAYLOAD_BYTES) {
       return NextResponse.json(

@@ -8,6 +8,7 @@ import type {
 } from "@birim/core";
 import {
   TenantSecurityError,
+  assertSameOriginMutation,
   assertTenantPermissionAndEntitlement,
   checkTenantRateLimit,
   resolveTenantRequestContext,
@@ -22,6 +23,8 @@ function resolveClientIpKey(req: NextRequest): string {
 
 export async function POST(req: NextRequest) {
   try {
+    assertSameOriginMutation(req);
+    const exposeTokenInJson = process.env.NODE_ENV !== "production";
     const body = (await req.json()) as {
       action?: "login" | "register_org" | "create_invite" | "accept_invite" | "logout";
       email?: string;
@@ -75,7 +78,7 @@ export async function POST(req: NextRequest) {
         user: auth.user,
         activeMembership: chosenMembership,
         memberships: auth.memberships,
-        sessionToken,
+        ...(exposeTokenInJson ? { sessionToken } : {}),
       });
       res.cookies?.set?.("modul_session", sessionToken, {
         httpOnly: true,
@@ -89,10 +92,10 @@ export async function POST(req: NextRequest) {
 
     if (body.action === "register_org") {
       checkTenantRateLimit(clientIpKey, "saas_auth_register", 10);
-      if (!body.password || body.password.trim().length < 8) {
+      if (!body.password || body.password.trim().length < 8 || body.password.length > 128) {
         throw new TenantSecurityError(
           "WEAK_PASSWORD",
-          "Parola en az 8 karakter uzunluğunda olmalıdır.",
+          "Parola 8 ile 128 karakter arasında olmalıdır.",
           400
         );
       }
@@ -130,7 +133,7 @@ export async function POST(req: NextRequest) {
           tenant: created.tenant,
           owner: created.owner,
           membership: created.membership,
-          sessionToken,
+          ...(exposeTokenInJson ? { sessionToken } : {}),
         },
         { status: 201 }
       );
@@ -175,7 +178,11 @@ export async function POST(req: NextRequest) {
         userId: membership.userId,
         role: membership.role,
       });
-      const invRes = NextResponse.json({ ok: true, membership, sessionToken });
+      const invRes = NextResponse.json({
+        ok: true,
+        membership,
+        ...(exposeTokenInJson ? { sessionToken } : {}),
+      });
       invRes.cookies?.set?.("modul_session", sessionToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",

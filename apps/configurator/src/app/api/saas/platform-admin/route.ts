@@ -6,6 +6,7 @@ import {
 } from "@birim/integrations";
 import {
   TenantSecurityError,
+  assertSameOriginMutation,
   recordTenantAuditEvent,
   resolveTenantRequestContext,
 } from "../../../../lib/tenant-auth-guard";
@@ -51,6 +52,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    assertSameOriginMutation(req);
     const ctx = resolveTenantRequestContext(req);
     assertPlatformSuperAdmin(ctx.role);
 

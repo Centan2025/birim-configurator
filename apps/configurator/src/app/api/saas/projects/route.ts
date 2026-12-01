@@ -4,6 +4,7 @@ import { generateBOMForProject } from "@birim/manufacturing";
 import { calculateProjectPrice } from "@birim/pricing";
 import {
   TenantSecurityError,
+  assertSameOriginMutation,
   assertTenantPermissionAndEntitlement,
   resolveTenantRequestContext,
 } from "../../../../lib/tenant-auth-guard";
@@ -37,6 +38,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    assertSameOriginMutation(req);
     const body = (await req.json()) as {
       project?: unknown;
       pricingSnapshot?: Record<string, unknown>;
@@ -110,6 +112,7 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    assertSameOriginMutation(req);
     const ctx = resolveTenantRequestContext(req);
     assertTenantPermissionAndEntitlement(ctx, "project:write");
     const projectId = req.nextUrl?.searchParams?.get("projectId") || "";

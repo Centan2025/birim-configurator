@@ -222,6 +222,50 @@ function mapLegacySessionRoleToSaasRole(legacyRole?: string | null): SaasRoleId 
   }
 }
 
+export function assertSameOriginMutation(req?: Request | null): void {
+  if (!req) return;
+  const method = (req.method || "GET").toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") return;
+
+  const hasExplicitTokenHeader = Boolean(
+    req.headers?.get("x-modul-session-token") || req.headers?.get("authorization")
+  );
+  if (hasExplicitTokenHeader) return;
+
+  const cookieToken = extractCookieValue(req.headers?.get("cookie"), "modul_session");
+  const originHeader = req.headers?.get("origin");
+  const refererHeader = req.headers?.get("referer");
+  if (!originHeader && !refererHeader) return;
+
+  const expectedHost = (
+    req.headers?.get("x-forwarded-host") ||
+    req.headers?.get("host") ||
+    ""
+  )
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  if (!expectedHost) return;
+
+  const candidateUrl = originHeader || refererHeader || "";
+  let sourceHost = "";
+  try {
+    sourceHost = new URL(candidateUrl).host.toLowerCase();
+  } catch {
+    sourceHost = "";
+  }
+
+  if (!sourceHost || sourceHost !== expectedHost) {
+    if (cookieToken || process.env.NODE_ENV === "production") {
+      throw new TenantSecurityError(
+        "CSRF_ORIGIN_MISMATCH",
+        `Güvenlik kilidi: Çapraz kaynaklı yazma isteği (${sourceHost || "bilinmeyen"} -> ${expectedHost}) engellendi.`,
+        403
+      );
+    }
+  }
+}
+
 export function extractCookieValue(
   cookieHeader: string | null | undefined,
   cookieName: string

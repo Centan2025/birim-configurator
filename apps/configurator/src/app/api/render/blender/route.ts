@@ -98,17 +98,51 @@ async function queryBlenderVersion(exePath: string): Promise<string | null> {
   });
 }
 
-export async function GET(): Promise<NextResponse<BlenderExecutableInfo>> {
-  const exePath = await resolveBlenderExecutable();
-  if (!exePath) {
+let cachedBlenderProbe: { expiresAt: number; info: BlenderExecutableInfo } | null = null;
+const BLENDER_PROBE_TTL_MS = 5 * 60 * 1000;
+
+export async function GET(request?: NextRequest): Promise<NextResponse> {
+  try {
+    if (request) {
+      const ctx = resolveTenantRequestContext(request);
+      checkTenantRateLimit(ctx.tenantId, "blender_probe", 30);
+    }
+  } catch (err) {
+    if (err instanceof TenantSecurityError) {
+      return NextResponse.json(
+        { available: false, path: null, version: null, code: err.code, error: err.message },
+        { status: err.httpStatus }
+      );
+    }
+    return NextResponse.json({ available: false, path: null, version: null }, { status: 500 });
+  }
+
+  const allowLocalSpawn =
+    process.env.NODE_ENV !== "production" ||
+    process.env.MODUL_ALLOW_LOCAL_BLENDER_SPAWN === "true";
+  if (!allowLocalSpawn) {
     return NextResponse.json({ available: false, path: null, version: null });
   }
+
+  const now = Date.now();
+  if (cachedBlenderProbe && cachedBlenderProbe.expiresAt > now) {
+    return NextResponse.json(cachedBlenderProbe.info);
+  }
+
+  const exePath = await resolveBlenderExecutable();
+  if (!exePath) {
+    const emptyInfo: BlenderExecutableInfo = { available: false, path: null, version: null };
+    cachedBlenderProbe = { expiresAt: now + BLENDER_PROBE_TTL_MS, info: emptyInfo };
+    return NextResponse.json(emptyInfo);
+  }
   const version = await queryBlenderVersion(exePath);
-  return NextResponse.json({
+  const info: BlenderExecutableInfo = {
     available: true,
     path: process.env.NODE_ENV === "production" ? null : exePath,
     version: process.env.NODE_ENV === "production" ? null : version,
-  });
+  };
+  cachedBlenderProbe = { expiresAt: now + BLENDER_PROBE_TTL_MS, info };
+  return NextResponse.json(info);
 }
 
 interface RenderMetaPayload {

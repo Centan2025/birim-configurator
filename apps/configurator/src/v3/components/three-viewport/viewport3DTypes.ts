@@ -200,7 +200,7 @@ export interface UseViewport3DCameraSectionAndFramesCtx {
   activeModuleIndex: number;
   cameraPreset: import("../../../store/useConfiguratorStore").CameraPreset;
   controlsRef: React.RefObject<import("three/examples/jsm/controls/OrbitControls.js").OrbitControls | null>;
-  cutawayActiveBay: boolean;
+  cutawayActiveBay?: boolean;
   doorOpenAngleDeg: number;
   doorsHiddenIn3D: boolean;
   floorStyle: ArchitecturalFloorStyle;
@@ -587,6 +587,8 @@ export interface Viewport3DBottomAlertsAndContextMenuProps {
   rotateActiveModule90: (deltaDeg?: number) => void;
   setBayDoorType: (bayIdx: number, type: "single_left" | "single_right" | "double" | "sliding" | "tambour" | "open") => void;
   setContextMenuTarget: React.Dispatch<React.SetStateAction<Viewport3DContextTarget | null>>;
+  cutawayActiveBay?: boolean;
+  setCutawayActiveBay?: React.Dispatch<React.SetStateAction<boolean>>;
   setDoorsHiddenIn3D: React.Dispatch<React.SetStateAction<boolean>>;
   setDrawerPlacement: (bayIdx: number, drawerId: string, newElevationY?: number, newHeight?: number, pushHistory?: boolean, hardwareUpdates?: { hardwareProductId?: string; nominalLengthMm?: number; isInternal?: boolean; frontProfile?: import("../../../../../../packages/core/src/index").DoorCrossSectionProfile; frontMaterialId?: string; }) => void;
   setEngineeringAlertCollapsed: React.Dispatch<React.SetStateAction<boolean>>;

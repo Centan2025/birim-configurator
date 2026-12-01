@@ -594,6 +594,7 @@ export function appendBaysAndDoorsGeometry(params: BaysAndDoorsParams) {
       // Exact vertical distance from rail center up to the underside of the nearest shelf above (or cabinet top panel)
       const topPanelUndersideY = plinthHeight + T + netInnerH;
       const shelfUndersidesAbove = (bay.shelves || [])
+        .filter((sh) => !sh.isHidden)
         .map((sh) => plinthHeight + T + sh.elevationY)
         .filter((sy) => sy > railY + 25)
         .sort((a, b) => a - b);
@@ -1267,6 +1268,8 @@ export function appendBaysAndDoorsGeometry(params: BaysAndDoorsParams) {
       const boxH = Math.max(18, Math.min(rawBoxH, maxClearBoxTopY - boxBaseY));
       const boxT = isMetalBoxSystem ? 13 : 16;
       const bottomT = isMetalBoxSystem ? 16 : 8;
+      // Blum MOVENTO 760H official spec: SKW (inner width) = LW - 42mm => with 16mm wooden sides,
+      // outer clearance is 21 - 16 = 5mm per side so the runner is CONCEALED underneath the drawer box (NOT a 21mm side-rail gap!)
       const sideClearance = isTandembox
         ? 21.5
         : isLegrabox
@@ -1275,7 +1278,7 @@ export function appendBaysAndDoorsGeometry(params: BaysAndDoorsParams) {
         ? 12
         : isBallBearingSide
         ? 13
-        : 21;
+        : 5;
       const boxX0 = effCellStartX + sideClearance;
       const boxW = Math.max(100, effCellW - 2 * sideClearance);
       const bottomBoardW = Math.max(68, effCellW - bottomWidthDeductionMm);
@@ -1452,24 +1455,30 @@ export function appendBaysAndDoorsGeometry(params: BaysAndDoorsParams) {
       const closedBoxZ0 = boxZ0 - pulledZ;
       const slideRecessFront = isGolaDrawer ? 24 : 6;
       const slideD = Math.max(140, boxD - slideRecessFront);
-      const slideH = isMetalBoxSystem ? 14 : 15;
+      // Blum MOVENTO 760H Çift Açılımlı (Full-Extension) Concealed Undermount Runner:
+      // Outer carcass L-bracket sits in the 5mm carcass-to-side clearance & BELOW the 16mm wooden drawer side (y = boxBaseY - 13 .. boxBaseY),
+      // while the inner support blade + T51.7601 4D orange latch tuck completely UNDER the 13mm wooden bottom recess (x = +21..+38mm from carcass wall)!
+      const slideW = isMetalBoxSystem ? 16 : isBallBearingSide ? 12.5 : 34;
+      const slideH = isMetalBoxSystem ? 14 : isBallBearingSide ? 36 : 25;
       const slideY = isMetalBoxSystem
         ? Math.max(plinthHeight + T + 1, boxBaseY - slideH)
-        : Math.max(plinthHeight + T + 1, boxBaseY - 1);
+        : isBallBearingSide
+        ? Math.max(plinthHeight + T + 1, boxBaseY + Math.max(8, Math.round((boxH - 36) / 2)))
+        : Math.max(plinthHeight + T + 1, boxBaseY - 13);
       const slideBrandTag = (drawer.hardwareProductId || "").includes("hettich") ? "Hettich" : "Blum";
       const slideModelTag = isMetalBoxSystem
         ? "Legrabox"
-        : (drawer.hardwareProductId || "").toLowerCase().includes("ball") || (drawer.hardwareProductId || "").toLowerCase().includes("bily")
+        : isBallBearingSide
         ? "Bilyalı Yan Ray"
-        : "Movento Gizli";
+        : "MOVENTO 760H Çift Açılımlı";
       components.push({
         id: `${drawer.id}_slide_left`,
         role: "drawer_slide",
-        label: `${slideBrandTag} ${slideModelTag} Çekmece Rayı Sol B${bayIdx + 1}-${dIdx + 1}`,
+        label: `${slideBrandTag} ${slideModelTag} Gizli Ray Sol B${bayIdx + 1}-${dIdx + 1}`,
         bayIndex: bayIdx,
-        dimensions: { width: 16, height: slideH, depth: slideD },
+        dimensions: { width: slideW, height: slideH, depth: slideD },
         position: {
-          x: bayStartX + 1,
+          x: effCellStartX + 0.5,
           y: slideY,
           z: closedBoxZ0,
         },
@@ -1481,11 +1490,11 @@ export function appendBaysAndDoorsGeometry(params: BaysAndDoorsParams) {
       components.push({
         id: `${drawer.id}_slide_right`,
         role: "drawer_slide",
-        label: `${slideBrandTag} ${slideModelTag} Çekmece Rayı Sağ B${bayIdx + 1}-${dIdx + 1}`,
+        label: `${slideBrandTag} ${slideModelTag} Gizli Ray Sağ B${bayIdx + 1}-${dIdx + 1}`,
         bayIndex: bayIdx,
-        dimensions: { width: 16, height: slideH, depth: slideD },
+        dimensions: { width: slideW, height: slideH, depth: slideD },
         position: {
-          x: bayStartX + bayW - 17,
+          x: effCellStartX + effCellW - slideW - 0.5,
           y: slideY,
           z: closedBoxZ0,
         },

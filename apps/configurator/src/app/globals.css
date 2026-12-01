@@ -667,6 +667,25 @@ body[data-birim-ui-dragging="1"] .birim-ice-modal {
 /* ============================================================================
    V24 DRAMATIC ARCHITECTURAL STUDIO & UNIVERSAL WINDOW OPEN/CLOSE ANIMATIONS
    ============================================================================ */
+
+/* Modal stage wrapper MUST remain a full-viewport pass-through layer above bottom docks (never a backdrop-filter containing block!) */
+.birim-animated-modal-stage {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 200 !important;
+  pointer-events: none;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+.birim-animated-modal-stage > * {
+  pointer-events: auto;
+}
+
 .birim-animated-modal-stage > div,
 .birim-animated-modal-stage > section,
 .birim-animated-modal-stage > aside {
@@ -913,7 +932,7 @@ body :is(
 body :is(
   .birim-animated-modal-stage > div > div,
   .birim-animated-modal-stage > section > div,
-  [role="dialog"],
+  [role="dialog"]:not(.birim-animated-modal-stage),
   [role="menu"]
 ):not([style*="background"]) {
   background-color: rgba(38, 45, 58, 0.78) !important;
@@ -1480,7 +1499,7 @@ div[data-testid="v23-quick-material-bar"] > div:first-child,
 .birim-ice-floating-shell,
 .birim-ice-popover,
 [role="menu"],
-[role="dialog"],
+[role="dialog"]:not(.birim-animated-modal-stage),
 [class*="backdrop-blur-2xl"],
 [class*="backdrop-blur-xl"],
 [class*="backdrop-blur-lg"],
@@ -1629,11 +1648,11 @@ aside[data-testid="v11-left-launcher"] h3,
 [data-testid="v11-right-inspector"] h2,
 [data-testid="v11-right-inspector"] h3,
 [data-testid="v11-scene-settings-popover"] > div:first-child > span {
-  font-weight: 200 !important;
-  font-size: 17px !important;
-  letter-spacing: 0.085em !important;
-  line-height: 1.15 !important;
-  transform: scaleY(1.16);
+  font-weight: 500 !important;
+  font-size: 16.5px !important;
+  letter-spacing: 0.04em !important;
+  line-height: 1.25 !important;
+  transform: none;
   transform-origin: left center;
   display: inline-block;
   color: #f8fafc !important;
@@ -1828,4 +1847,69 @@ body [data-testid="v12-on-object-quick-toolbar"] {
   box-shadow:
     0 16px 38px rgba(0, 0, 0, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.30) !important;
+}
+
+
+/* ============================================================================
+   ERİŞİLEBİLİRLİK (WCAG 2.1 AA), METİN SEÇİMİ, AZALTILMIŞ HAREKET & SAAS TEMA İZOLASYONU
+   ============================================================================ */
+.birim-ice-modal,
+[role="dialog"],
+table,
+pre,
+code,
+input,
+textarea,
+.modul-saas-light-page {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* SaaS Yönetim, Giriş ve Kurulum Sayfaları: Açık Alabaster Yüzey ve Kaydırma Koruması */
+body:has(.modul-saas-light-page) {
+  overflow-y: auto !important;
+  background-color: #f5f3ee !important;
+  color: #141413 !important;
+}
+
+.modul-saas-light-page .bg-white {
+  background-color: #ffffff !important;
+  color: #141413 !important;
+}
+
+.modul-saas-light-page .bg-\[\#FAF9F6\] {
+  background-color: #faf9f6 !important;
+  color: #141413 !important;
+}
+
+.modul-saas-light-page :is(h1, h2, h3, label, td, th) {
+  color: inherit !important;
+  transform: none !important;
+}
+
+.modul-saas-light-page :is(input, textarea, select) {
+  background-color: #faf9f6 !important;
+  color: #141413 !important;
+  border-color: #ded8cc !important;
 }

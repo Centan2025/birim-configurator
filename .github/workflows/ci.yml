@@ -29,4 +29,4 @@ jobs:
         run: npm run build
 
       - name: Run Core & Integration Tests
-        run: npx vitest run tests/v43-customer-factory-integration.test.ts tests/parametric-engine.test.ts tests/technical-outputs.test.ts tests/pricing-engine.test.ts tests/manufacturing-bom.test.ts tests/sheet-nesting.test.ts tests/security-validation.test.ts
+        run: npx vitest run

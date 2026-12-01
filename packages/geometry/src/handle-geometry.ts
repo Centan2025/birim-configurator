@@ -133,7 +133,11 @@ export function generateHandleGeometry(
       ? 256
       : 192;
   const targetSpan =
-    !drawer && context?.handleLengthMm && context.handleLengthMm >= 64
+    category === "long_profile_handle"
+      ? !drawer
+        ? Math.max(defaultTargetSpan, context?.handleLengthMm && context.handleLengthMm >= 480 ? context.handleLengthMm : 960)
+        : defaultTargetSpan
+      : !drawer && context?.handleLengthMm && context.handleLengthMm >= 64
       ? context.handleLengthMm
       : defaultTargetSpan;
   const span = Math.min(targetSpan, maxAllowedSpan);

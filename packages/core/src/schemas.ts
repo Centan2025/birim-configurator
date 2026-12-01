@@ -364,7 +364,7 @@ export const DoorConfigSchema = z.object({
   crossSectionProfile: DoorCrossSectionProfileSchema,
   drawerFrontProfile: DoorCrossSectionProfileSchema,
   customCadProfileName: z.string().optional(),
-  customCadPolygon: z.array(CadPolygonPointSchema).optional(),
+  customCadPolygon: z.array(CadPolygonPointSchema).max(128).optional(),
   handleOrientation: z.enum(["auto", "vertical", "horizontal"]).optional(),
   handleOffsetY: z.number().optional(),
   handleEdgeInsetX: z.number().optional(),
@@ -388,11 +388,11 @@ export const BayConfigSchema = z.object({
   index: z.number().int().min(0),
   widthRatio: z.number().positive().optional(),
   customWidth: z.number().positive().optional(),
-  shelves: z.array(ShelfConfigSchema).default([]),
-  hangingRails: z.array(HangingRailConfigSchema).default([]),
-  drawers: z.array(DrawerConfigSchema).default([]),
-  specialFittings: z.array(SpecialFittingConfigSchema).default([]),
-  subDividers: z.array(SubDividerConfigSchema).default([]).optional(),
+  shelves: z.array(ShelfConfigSchema).max(48).default([]),
+  hangingRails: z.array(HangingRailConfigSchema).max(16).default([]),
+  drawers: z.array(DrawerConfigSchema).max(24).default([]),
+  specialFittings: z.array(SpecialFittingConfigSchema).max(32).default([]),
+  subDividers: z.array(SubDividerConfigSchema).max(24).default([]).optional(),
   door: DoorConfigSchema,
 });
 
@@ -525,7 +525,7 @@ export const ModuleInstanceSchema = z.object({
   position: Position3DSchema,
   rotation: Rotation3DSchema,
   dimensions: Dimensions3DSchema,
-  bays: z.array(BayConfigSchema).default([]),
+  bays: z.array(BayConfigSchema).max(24).default([]),
   rootCell: z.any().optional(),
   carcass: CarcassConfigSchema,
   bodyMaterialId: z.string().optional(),
@@ -643,7 +643,7 @@ export const WallDefinitionSchema = z.object({
   position: Position3DSchema,
   rotationY: z.number().default(0),
   wallType: z.enum(["standard", "concrete", "drywall", "niche_wall"]).optional(),
-  elements: z.array(ArchitecturalElementSchema).default([]),
+  elements: z.array(ArchitecturalElementSchema).max(120).default([]),
 });
 
 export const FloorPlanPolylineSchema = z.object({
@@ -728,7 +728,7 @@ export const SpaceDefinitionSchema = z.object({
   id: z.string(),
   name: z.string(),
   type: SpaceTypeSchema.default("room"),
-  walls: z.array(WallDefinitionSchema).default([]),
+  walls: z.array(WallDefinitionSchema).max(48).default([]),
   ceilingHeight: z.number().positive().default(2600),
   wallSubstrateType: z
     .enum([
@@ -741,7 +741,7 @@ export const SpaceDefinitionSchema = z.object({
     ])
     .optional(),
   slopedCeiling: SlopedCeilingConfigSchema.optional(),
-  elements: z.array(ArchitecturalElementSchema).default([]),
+  elements: z.array(ArchitecturalElementSchema).max(120).default([]),
   floorPlanUnderlay: FloorPlanUnderlaySchema.optional(),
 });
 
@@ -920,9 +920,9 @@ export const DesignProjectSchema = z.object({
     .optional(),
   displayUnit: z.enum(["mm", "cm"]).optional(),
   facadeGrainContinuity: z.boolean().optional(),
-  title: z.string().min(1),
-  customerName: z.string().optional(),
-  branchId: z.string().default("branch_main"),
+  title: z.string().min(1).max(240),
+  customerName: z.string().max(240).optional(),
+  branchId: z.string().max(120).default("branch_main"),
   status: z
     .enum([
       "draft",
@@ -933,10 +933,13 @@ export const DesignProjectSchema = z.object({
     ])
     .default("draft"),
   space: SpaceDefinitionSchema,
-  modules: z.array(ModuleInstanceSchema).min(1, "Proje en az 1 modül içermelidir"),
-  sceneObjects: z.array(SceneObjectInstanceSchema).default([]).optional(),
-  customModuleTemplates: z.array(CustomModuleTemplateRecordSchema).default([]).optional(),
-  customMaterials: z.array(CustomMaterialDefinitionSchema).default([]).optional(),
+  modules: z
+    .array(ModuleInstanceSchema)
+    .min(1, "Proje en az 1 modül içermelidir")
+    .max(200, "Proje en fazla 200 modül içerebilir"),
+  sceneObjects: z.array(SceneObjectInstanceSchema).max(250).default([]).optional(),
+  customModuleTemplates: z.array(CustomModuleTemplateRecordSchema).max(120).default([]).optional(),
+  customMaterials: z.array(CustomMaterialDefinitionSchema).max(250).default([]).optional(),
   continuousLayers: z.any().optional(),
   verificationSnapshot: ProjectVerificationSnapshotSchema.optional(),
   createdAt: z.string().default(() => new Date().toISOString()),

@@ -1234,7 +1234,7 @@ export const Viewport3DHudToolbars: React.FC<Viewport3DHudToolbarsProps> = (prop
                             : "birim-ice-btn text-[#1C1917]"
                         }`}
                       >
-                        Sunum PBR
+                        Gerçekçi
                       </button>
                       <button
                         type="button"

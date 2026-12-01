@@ -45,7 +45,7 @@ export function createViewportAndUiSlice(set: StoreSet, get: StoreGet): Partial<
           : st.viewportRenderStyle === "exploded"
           ? 0
           : st.explodedFactor,
-      cncXrayMode: viewportRenderStyle === "transparent" ? true : viewportRenderStyle === "solid" ? false : st.cncXrayMode,
+      cncXrayMode: viewportRenderStyle === "transparent" ? true : (viewportRenderStyle === "solid" || viewportRenderStyle === "clay" || viewportRenderStyle === "wireframe") ? false : st.cncXrayMode,
     })),
   dismissChangeImpact: () => set({ lastChangeImpact: null }),
   setSkipSmartLauncherByDefault: (skip) => {

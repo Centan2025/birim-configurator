@@ -44,25 +44,43 @@ export default function TenantBackofficeAdminPage() {
 
   const [checkoutUrl, setCheckoutUrl] = useState("");
   const [supabaseHealthResult, setSupabaseHealthResult] = useState<string>("");
+  const [authDeniedMsg, setAuthDeniedMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const resolved = getTenantProfileByIdOrSlug(slug);
     if (resolved.tenantId !== activeTenantProfile.tenantId) {
       switchActiveTenant(resolved.tenantId);
     }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/saas/tenants?tenantId=${encodeURIComponent(resolved.tenantId)}`, {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        if (!cancelled && (res.status === 401 || res.status === 403)) {
+          const j = (await res.json().catch(() => ({}))) as { error?: string };
+          setAuthDeniedMsg(j.error || "Bu organizasyon yönetim paneline erişmek için yetkili oturum açmalısınız.");
+        }
+      } catch {
+        // Offline dev fallback
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [slug, activeTenantProfile.tenantId, switchActiveTenant]);
 
   const entitlements = PLAN_ENTITLEMENTS_MATRIX[activeTenantProfile.planId];
 
   async function handleCsvImport() {
     setCsvFeedback("");
-    const token =
-      typeof window !== "undefined" ? window.localStorage.getItem("modul_saas_session_token") : null;
     const res = await fetch("/api/saas/catalog", {
       method: "POST",
+      credentials: "same-origin",
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { "x-modul-session-token": token } : { "x-modul-tenant-id": activeTenantProfile.tenantId }),
+        "x-modul-tenant-id": activeTenantProfile.tenantId,
       },
       body: JSON.stringify({ action: "import_materials_csv", csvText }),
     });
@@ -82,13 +100,12 @@ export default function TenantBackofficeAdminPage() {
 
   async function handleCreateInvite(e: React.FormEvent) {
     e.preventDefault();
-    const token =
-      typeof window !== "undefined" ? window.localStorage.getItem("modul_saas_session_token") : null;
     const res = await fetch("/api/saas/auth", {
       method: "POST",
+      credentials: "same-origin",
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { "x-modul-session-token": token } : { "x-modul-tenant-id": activeTenantProfile.tenantId }),
+        "x-modul-tenant-id": activeTenantProfile.tenantId,
       },
       body: JSON.stringify({
         action: "create_invite",
@@ -107,13 +124,12 @@ export default function TenantBackofficeAdminPage() {
   }
 
   async function handleStartBillingCheckout(targetPlanId: SaasPlanId, provider: "iyzico_tr" | "stripe_global") {
-    const token =
-      typeof window !== "undefined" ? window.localStorage.getItem("modul_saas_session_token") : null;
     const res = await fetch("/api/saas/billing", {
       method: "POST",
+      credentials: "same-origin",
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { "x-modul-session-token": token } : { "x-modul-tenant-id": activeTenantProfile.tenantId }),
+        "x-modul-tenant-id": activeTenantProfile.tenantId,
       },
       body: JSON.stringify({ targetPlanId, provider, billingCycle: "annual" }),
     });
@@ -123,8 +139,33 @@ export default function TenantBackofficeAdminPage() {
     }
   }
 
+  if (authDeniedMsg) {
+    return (
+      <div className="modul-saas-light-page min-h-screen bg-[#F5F3EE] text-[#141413] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-[#DED8CC] rounded-3xl p-8 text-center space-y-4 shadow-lg">
+          <h1 className="text-base font-bold">Organizasyon Yönetici Oturumu Gerekli</h1>
+          <p className="text-xs text-[#57534E]">{authDeniedMsg}</p>
+          <div className="flex items-center justify-center gap-2.5 pt-1">
+            <Link
+              href={`/login?next=${encodeURIComponent(`/${slug}/admin`)}`}
+              className="h-9 px-4 rounded-xl bg-[#141413] text-white text-xs font-bold inline-flex items-center"
+            >
+              Yönetici Girişi Yap
+            </Link>
+            <Link
+              href="/v3/studio"
+              className="h-9 px-4 rounded-xl bg-[#FAF9F6] border border-[#DED8CC] text-[#141413] text-xs font-bold inline-flex items-center"
+            >
+              Stüdyoya Dön
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[#F5F3EE] text-[#141413] p-6 md:p-10">
+    <div className="modul-saas-light-page min-h-screen bg-[#F5F3EE] text-[#141413] p-6 md:p-10">
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Top Header */}
         <div className="bg-white border border-[#DED8CC] rounded-3xl p-6 flex flex-wrap items-center justify-between gap-4 shadow-xs">

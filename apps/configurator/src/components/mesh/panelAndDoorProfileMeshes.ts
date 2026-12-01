@@ -476,20 +476,22 @@ export function buildPanelAndDoorProfileMesh(ctx: ComponentMeshBuildContext): TH
         group.add(bar);
       });
     } else if (activeProfile === "fluted_ribbed" && w > 120) {
-      // 4. Dikey Fitilli / CNC Çıtalı Kapak (`fluted_ribbed`): Milled dark shadow grooves + world-UV vertical ribs (zero grain stretch!)
+      // 4. Dikey Fitilli / CNC Çıtalı Kapak (`fluted_ribbed`): Continuous door-material substrate + world-UV vertical ribs (no black backing protrusion!)
       mesh.visible = false;
-      const backThickness = Math.max(11, d - 6);
+      const backThickness = Math.max(11, d - 5.5);
       const backingGeo = getCachedWorldUvBoxGeometry(w, h, backThickness, isCrossGrain);
-      const backingMesh = new THREE.Mesh(backingGeo, darkCavityMat);
+      const backingMesh = new THREE.Mesh(backingGeo, material);
       backingMesh.position.set(cx, cy, cz - (d - backThickness) / 2);
+      backingMesh.castShadow = true;
+      backingMesh.receiveShadow = true;
       tagSubMesh(backingMesh, userData, comp);
       group.add(backingMesh);
 
       const slatPitch = 30;
       const slatCount = Math.min(36, Math.max(4, Math.floor((w - 8) / slatPitch)));
-      const slatW = Math.max(14, (w - (slatCount - 1) * 5) / slatCount);
-      const ribDepth = d - backThickness + 1.5;
-      const slatGeo = getCachedWorldUvBoxGeometry(slatW, h - 2, ribDepth, false);
+      const slatW = Math.max(14, (w - (slatCount - 1) * 4.5) / slatCount);
+      const ribDepth = d - backThickness;
+      const slatGeo = getCachedWorldUvBoxGeometry(slatW, h, ribDepth, false);
       const startLeft = cx - w / 2 + slatW / 2;
       const stepX = slatCount > 1 ? (w - slatW) / (slatCount - 1) : 0;
       const instSlats = new THREE.InstancedMesh(slatGeo, material, slatCount);
@@ -540,7 +542,7 @@ export function buildPanelAndDoorProfileMesh(ctx: ComponentMeshBuildContext): TH
     } else if (activeProfile === "j_pull_bevel" && w > 100 && h >= 80) {
       // 6. CNC Frezeli Gizli J-Kulp Parmak Kanallı Kapak / Çekmece Klapası (`j_pull_bevel`)
       mesh.visible = false;
-      const jEdge: "top" | "bottom" = comp.jPullEdge || "top";
+      const jEdge: "top" | "bottom" | "left" | "right" = comp.jPullEdge || "top";
       const { geo: jpGeo, edges: jpEdges } = getCachedJPullBevelDoorGeometry(w, h, d, isCrossGrain, jEdge);
       const jpMesh = new THREE.Mesh(jpGeo, material);
       jpMesh.position.set(cx, cy, cz);

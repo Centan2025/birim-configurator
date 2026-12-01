@@ -22,6 +22,7 @@ import { LeftLauncherSubmenuPopover } from "./catalog/LeftLauncherSubmenuPopover
 import { LeftCatalogDrawerTab } from "./catalog/LeftCatalogDrawerTab";
 import { LeftSceneModulesDrawerTab } from "./catalog/LeftSceneModulesDrawerTab";
 import { LeftRoomAndSpaceDrawerTab } from "./catalog/LeftRoomAndSpaceDrawerTab";
+import { useMobileSheetDrag } from "./useMobileSheetDrag";
 
 export interface LeftCatalogLauncherProps {
   activeDrawer: V11LeftDrawerTab;
@@ -94,7 +95,6 @@ export const LeftCatalogLauncher: React.FC<LeftCatalogLauncherProps> = React.mem
       "all" | "appliance" | "furniture" | "plants" | "decor"
     >("all");
     const [searchQuery, setSearchQuery] = useState("");
-    const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false);
     const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
     const [discoveredTick, setDiscoveredTick] = useState(0);
     const [isDraggingCatalogItem, setIsDraggingCatalogItem] = useState(false);
@@ -179,6 +179,26 @@ export const LeftCatalogLauncher: React.FC<LeftCatalogLauncherProps> = React.mem
     };
 
     const isDrawerOpen = Boolean(activeDrawer);
+    const defaultDrawerSheetDvh =
+      renderedDrawer === "catalog" ? 66 : renderedDrawer === "modules" ? 54 : 60;
+    const {
+      sheetRef: leftSheetRef,
+      isExpanded: mobileSheetExpanded,
+      toggleExpanded: toggleMobileSheetExpanded,
+      isSheetDragging,
+      sheetCssHeight,
+      dragTranslateYPx,
+      dragOpacity,
+      handleDragProps,
+      headerDragProps,
+    } = useMobileSheetDrag({
+      isOpen: isDrawerOpen,
+      defaultDvh: defaultDrawerSheetDvh,
+      compactDvh: 42,
+      expandedDvh: 88,
+      closeThresholdDvh: 26,
+      onClose: () => onChangeDrawer(null),
+    });
 
     const fmtLen = (mm: number, withUnit = true) => {
       if (displayUnit === "cm") {
@@ -551,6 +571,7 @@ export const LeftCatalogLauncher: React.FC<LeftCatalogLauncherProps> = React.mem
 
         {/* YÜZEN KÜTÜPHANE / DİZİLİM / MEKÂN ÇEKMECESİ (Dramatik Füme Arduvaz Buzlu Cam + Yay Animasyonlu Açılış/Kapanış) */}
           <section
+            ref={leftSheetRef as React.RefObject<HTMLElement>}
             inert={!isDrawerOpen ? true : undefined}
             data-testid={activeDrawer ? `v11-left-popover-${activeDrawer}` : "v11-left-popover-closed"}
             style={
@@ -562,16 +583,15 @@ export const LeftCatalogLauncher: React.FC<LeftCatalogLauncherProps> = React.mem
                     : renderedDrawer === "modules"
                     ? "348px"
                     : "388px",
-                "--birim-left-sheet-h":
-                  mobileSheetExpanded
-                    ? "88dvh"
-                    : renderedDrawer === "catalog"
-                    ? "66dvh"
-                    : renderedDrawer === "modules"
-                    ? "52dvh"
-                    : "60dvh",
-                transition:
-                  "width 360ms cubic-bezier(0.16, 1, 0.3, 1), height 360ms cubic-bezier(0.16, 1, 0.3, 1), transform 360ms cubic-bezier(0.16, 1, 0.3, 1), opacity 240ms ease",
+                "--birim-left-sheet-h": sheetCssHeight,
+                transform:
+                  isDrawerOpen && dragTranslateYPx > 0
+                    ? `translate3d(0, ${dragTranslateYPx}px, 0)`
+                    : undefined,
+                opacity: isDrawerOpen && dragOpacity !== undefined ? dragOpacity : undefined,
+                transition: isSheetDragging
+                  ? "none"
+                  : "width 360ms cubic-bezier(0.16, 1, 0.3, 1), height 360ms cubic-bezier(0.16, 1, 0.3, 1), transform 360ms cubic-bezier(0.16, 1, 0.3, 1), opacity 240ms ease",
               } as React.CSSProperties
             }
             className={`birim-dramatic-panel fixed left-[76px] top-[72px] max-xl:top-[112px] bottom-[84px] max-w-[calc(100vw-96px)] max-lg:!w-auto max-lg:left-2.5 max-lg:right-2.5 max-lg:!top-auto max-lg:bottom-2.5 max-lg:h-[var(--birim-left-sheet-h)] max-lg:max-w-none max-lg:rounded-t-3xl max-lg:rounded-b-2xl max-lg:origin-bottom max-lg:z-[60] z-30 rounded-3xl bg-[#2A313F]/66 backdrop-blur-2xl border border-white/[0.22] ring-1 ring-black/60 shadow-[0_28px_68px_rgba(0,0,0,0.62)] flex flex-col overflow-hidden text-[#F3F4F6] origin-left will-change-[width,height,transform,opacity] ${
@@ -582,16 +602,24 @@ export const LeftCatalogLauncher: React.FC<LeftCatalogLauncherProps> = React.mem
                 : "opacity-100 scale-100 translate-x-0 max-lg:translate-y-0 pointer-events-auto"
             }`}
           >
-            {/* MOBİL / TABLET ALT ÇEKMECE TUTAMAÇ GÖSTERGESİ (<1024px) — Dokununca Tam Ekran ↔ Yarı Ekran */}
+            {/* MOBİL / TABLET ALT ÇEKMECE TUTAMAÇ GÖSTERGESİ (<1024px) — Dokun veya Yukarı/Aşağı Çek, En Aşağı Çekince Kapat */}
             <button
               type="button"
-              onClick={() => setMobileSheetExpanded((v) => !v)}
-              aria-label={mobileSheetExpanded ? "Çekmeceyi küçült" : "Çekmeceyi tam ekran yap"}
-              className="lg:hidden w-full pt-2 pb-1 flex items-center justify-center gap-2 shrink-0 cursor-pointer focus:outline-none"
+              data-testid="v11-left-sheet-drag-handle"
+              {...handleDragProps}
+              aria-label={mobileSheetExpanded ? "Çekmeceyi küçült veya aşağı çekerek kapat" : "Çekmeceyi büyüt, küçült veya en aşağı çekerek kapat"}
+              className="lg:hidden w-full pt-2.5 pb-1.5 flex items-center justify-center gap-2 shrink-0 cursor-grab active:cursor-grabbing touch-none select-none focus:outline-none"
             >
-              <span className="w-11 h-1.5 rounded-full bg-white/35" />
+              <span
+                className={`h-1.5 rounded-full transition-all duration-150 ${
+                  isSheetDragging ? "w-14 bg-sky-300/90" : "w-11 bg-white/40"
+                }`}
+              />
             </button>
-            <div className="px-4 py-2 lg:px-5 lg:pt-4 lg:pb-3 border-b border-white/15 flex items-center justify-between gap-2 shrink-0">
+            <div
+              {...headerDragProps}
+              className="px-4 py-2 lg:px-5 lg:pt-4 lg:pb-3 border-b border-white/15 flex items-center justify-between gap-2 shrink-0 max-lg:touch-none max-lg:select-none"
+            >
               <div key={renderedDrawer} className="birim-drawer-content-morph min-w-0">
                 <h2 className="text-sm font-bold tracking-tight truncate">
                   {renderedDrawer === "catalog"
@@ -626,7 +654,7 @@ export const LeftCatalogLauncher: React.FC<LeftCatalogLauncherProps> = React.mem
                 )}
                 <button
                   type="button"
-                  onClick={() => setMobileSheetExpanded((v) => !v)}
+                  onClick={toggleMobileSheetExpanded}
                   aria-label={mobileSheetExpanded ? "Paneli küçült" : "Paneli büyüt"}
                   title={mobileSheetExpanded ? "Küçült" : "Tam Ekran"}
                   className="lg:hidden w-8 h-8 rounded-full bg-white/[0.08] hover:bg-white/15 border border-white/15 text-slate-200 hover:text-white flex items-center justify-center transition cursor-pointer focus:outline-none"

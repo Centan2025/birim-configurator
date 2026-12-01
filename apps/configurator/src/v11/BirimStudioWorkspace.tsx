@@ -821,6 +821,16 @@ export const BirimStudioWorkspace: React.FC<BirimStudioWorkspaceProps> = ({
   );
 
   const isShowroom = workspaceMode === "showroom";
+  useEffect(() => {
+    if (!isShowroom) return;
+    const st = useConfiguratorStore.getState();
+    if (st.viewportRenderStyle !== "solid") {
+      st.setViewportRenderStyle("solid");
+    }
+    if (st.cncXrayMode) {
+      st.setCncXrayMode(false);
+    }
+  }, [isShowroom]);
   const show3DCanvas =
     workspaceMode === "3d" ||
     workspaceMode === "showroom" ||

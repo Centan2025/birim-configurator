@@ -373,26 +373,41 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
                   }}
                   className={`py-1.5 px-2 rounded-xl text-[11px] font-semibold transition cursor-pointer ${
                     renderStyle === "solid" && !cncXrayMode
-                      ? "bg-[#141413] text-white"
+                      ? "bg-[#0284C7] text-white shadow-sm"
                       : "bg-white hover:bg-[#EFECE4] border border-[#E5DFD3]"
                   }`}
                 >
-                  Gerçekçi PBR
+                  Gerçekçi
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    onChangeRenderStyle(renderStyle === "wireframe" ? "solid" : "wireframe")
-                  }
+                  data-testid="v11-render-style-clay-btn"
+                  onClick={() => {
+                    onChangeRenderStyle(renderStyle === "clay" ? "solid" : "clay");
+                    if (cncXrayMode) onToggleCncXray();
+                  }}
+                  className={`py-1.5 px-2 rounded-xl text-[11px] font-semibold transition cursor-pointer ${
+                    renderStyle === "clay"
+                      ? "bg-[#0284C7] text-white shadow-sm"
+                      : "bg-white hover:bg-[#EFECE4] border border-[#E5DFD3]"
+                  }`}
+                >
+                  Katı Model
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeRenderStyle(renderStyle === "wireframe" ? "solid" : "wireframe");
+                    if (cncXrayMode) onToggleCncXray();
+                  }}
                   className={`py-1.5 px-2 rounded-xl text-[11px] font-semibold transition cursor-pointer ${
                     renderStyle === "wireframe"
-                      ? "bg-[#141413] text-white"
+                      ? "bg-[#0284C7] text-white shadow-sm"
                       : "bg-white hover:bg-[#EFECE4] border border-[#E5DFD3]"
                   }`}
                 >
                   Tel Kafes
                 </button>
-
               </div>
             </div>
 
@@ -707,6 +722,7 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
                 type="button"
                 onClick={() => {
                   onChangeRenderStyle(renderStyle === "wireframe" ? "solid" : "wireframe");
+                  if (cncXrayMode) onToggleCncXray();
                   setMobileMoreOpen(false);
                 }}
                 className={`py-2 px-2 rounded-2xl border text-[11px] font-semibold flex flex-col items-center gap-1 cursor-pointer ${
@@ -731,7 +747,7 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
                 }`}
               >
                 <SlidersHorizontal className="w-4 h-4 text-sky-300" />
-                <span>Ultra PBR &amp; Işık Ayarları</span>
+                <span>Sahne &amp; Işık Ayarları</span>
               </button>
             </div>
           </div>
@@ -795,7 +811,23 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
                 }`}
               >
                 <Box className="w-3.5 h-3.5 shrink-0" />
-                <span>Tel Çerçeve</span>
+                <span>Tel Kafes</span>
+              </button>
+              <button
+                type="button"
+                data-testid="v11-bottom-clay-btn"
+                onClick={() => {
+                  onChangeRenderStyle(renderStyle === "clay" ? "solid" : "clay");
+                  setViewMenuOpen(false);
+                }}
+                className={`py-2 px-2.5 rounded-2xl border text-[11px] font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                  renderStyle === "clay"
+                    ? "bg-[#0284C7] border-sky-400/50 text-white"
+                    : "bg-white/[0.07] hover:bg-white/[0.14] border-white/[0.10] text-slate-200"
+                }`}
+              >
+                <Box className="w-3.5 h-3.5 shrink-0" />
+                <span>Katı Model</span>
               </button>
               <button
                 type="button"
@@ -1141,16 +1173,16 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
                 }}
                 title="Teknik Görünüm Modları (3B Kesit, Tel Çerçeve, İç Eşyalar, X-Ray)"
                 className={`hidden md:flex h-8 px-2.5 rounded-full items-center gap-1.5 text-[11px] font-semibold transition cursor-pointer shrink-0 ${
-                  viewMenuOpen || Boolean(sectionAxis) || renderStyle === "wireframe" || showInteriorProps || cncXrayMode
+                  viewMenuOpen || Boolean(sectionAxis) || renderStyle === "wireframe" || renderStyle === "clay" || showInteriorProps || cncXrayMode
                     ? "bg-white/[0.18] text-white border border-sky-400/45"
                     : "bg-white/[0.07] hover:bg-white/[0.15] text-slate-200 border border-white/[0.10]"
                 }`}
               >
                 <Eye className="w-3.5 h-3.5 text-sky-300" />
                 <span className="hidden xl:inline whitespace-nowrap">Görünüm</span>
-                {([Boolean(sectionAxis), renderStyle === "wireframe", showInteriorProps, cncXrayMode].filter(Boolean).length > 0) && (
+                {([Boolean(sectionAxis), renderStyle === "wireframe" || renderStyle === "clay", showInteriorProps, cncXrayMode].filter(Boolean).length > 0) && (
                   <span className="w-4 h-4 rounded-full bg-[#0284C7] text-white text-[10px] font-mono font-bold flex items-center justify-center">
-                    {[Boolean(sectionAxis), renderStyle === "wireframe", showInteriorProps, cncXrayMode].filter(Boolean).length}
+                    {[Boolean(sectionAxis), renderStyle === "wireframe" || renderStyle === "clay", showInteriorProps, cncXrayMode].filter(Boolean).length}
                   </span>
                 )}
                 <ChevronDown className={`w-3 h-3 opacity-75 transition-transform ${viewMenuOpen ? "rotate-180" : ""}`} />
@@ -1202,7 +1234,7 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
                 setCameraMenuOpen(false);
                 setMobileMoreOpen(false);
               }}
-              title="Ultra PBR Render, Sahne Işığı ve Zemin Ayarları"
+              title="Görünüm Stili, Sahne Işığı ve Zemin Ayarları"
               className={`h-8 px-2.5 rounded-full hidden md:flex items-center gap-1.5 text-[11px] font-semibold transition cursor-pointer ${
                 scenePopoverOpen || renderStyle !== "solid"
                   ? "bg-[#0284C7] text-white"
@@ -1210,7 +1242,7 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline whitespace-nowrap">Ultra PBR</span>
+              <span className="hidden xl:inline whitespace-nowrap">Sahne &amp; Işık</span>
             </button>
           )}
 
@@ -1227,7 +1259,7 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
                     setSectionPopoverOpen(false);
                     setMobileMoreOpen((v) => !v);
                   }}
-                  title="Görünüm, Kesit, Ölçü ve Ultra PBR Araçları"
+                  title="Görünüm, Kesit, Ölçü ve Sahne Araçları"
                   className={`md:hidden h-8 px-2.5 max-sm:w-8 max-sm:px-0 max-sm:justify-center rounded-full flex items-center gap-1 text-[11px] font-semibold transition cursor-pointer shrink-0 ${
                     mobileMoreOpen || cncXrayMode || sectionPopoverOpen || scenePopoverOpen
                       ? "bg-[#0284C7] text-white"

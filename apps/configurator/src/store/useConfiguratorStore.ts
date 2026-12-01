@@ -21,7 +21,7 @@ export type ViewMode = "3d" | "2d_elevation" | "2d_plan" | "2d_section";
 export type CameraPreset = "front" | "side" | "top" | "iso";
 export type UserExperienceTier = "simple" | "architect" | "factory";
 export type ToolbarLabelMode = "labeled" | "compact";
-export type ViewportRenderStyle = "solid" | "wireframe" | "transparent" | "carcass_only" | "exploded";
+export type ViewportRenderStyle = "solid" | "clay" | "wireframe" | "transparent" | "carcass_only" | "exploded";
 
 export interface LiveChangeImpactSummary {
   timestampMs: number;

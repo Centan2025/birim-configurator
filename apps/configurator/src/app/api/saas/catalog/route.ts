@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { ModuleInstance } from "@birim/core";
 import {
   TenantSecurityError,
+  assertSameOriginMutation,
   assertTenantPermissionAndEntitlement,
   recordTenantAuditEvent,
   resolveTenantRequestContext,
@@ -32,6 +33,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    assertSameOriginMutation(req);
     const body = (await req.json()) as {
       action?: "import_materials_csv" | "publish_template";
       csvText?: string;

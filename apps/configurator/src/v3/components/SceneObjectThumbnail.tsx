@@ -422,7 +422,7 @@ function renderArchitecturalObjectSvg(catalogId: string, name: string) {
 export const SceneObjectThumbnail: React.FC<SceneObjectThumbnailProps> = React.memo(
   ({ item, className = "w-full h-full object-contain" }) => {
     const embeddedThumbUrl = SCENE_OBJECT_THUMB_DATA[item.catalogId] || null;
-    const staticThumbUrl = embeddedThumbUrl || `/models/scene-objects/thumbs/${item.catalogId}.png`;
+    const staticThumbUrl = embeddedThumbUrl || `/models/scene-objects/thumbs/${item.catalogId}.webp`;
     const [staticFailed, setStaticFailed] = useState(false);
     const [src, setSrc] = useState<string | null>(
       () => thumbnailCache.get(item.catalogId) || null

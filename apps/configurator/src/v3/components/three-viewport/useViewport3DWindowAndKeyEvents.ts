@@ -87,12 +87,32 @@ export function useViewport3DWindowAndKeyEvents(ctx: UseViewport3DWindowAndKeyEv
       };
       const onOpenGlbLib = () => setGlbLibraryOpen(true);
       const onFitCamera3D = (ev: Event) => {
+        const rawDetail = (
+          ev as CustomEvent<
+            | "hero"
+            | "front"
+            | "room_front_persp"
+            | "focus_module"
+            | "focus_part"
+            | "side"
+            | "top"
+            | {
+                preset?: "hero" | "front" | "room_front_persp" | "focus_module" | "focus_part" | "side" | "top";
+                componentId?: string;
+                moduleIndex?: number;
+              }
+          >
+        ).detail;
         const preset =
-          (
-            ev as CustomEvent<
-              "hero" | "front" | "room_front_persp" | "focus_module" | "side" | "top"
-            >
-          ).detail || "hero";
+          typeof rawDetail === "string"
+            ? rawDetail
+            : rawDetail?.preset || "hero";
+        const focusCompId =
+          typeof rawDetail === "object" && rawDetail ? rawDetail.componentId : undefined;
+        const focusModIdxOverride =
+          typeof rawDetail === "object" && rawDetail && typeof rawDetail.moduleIndex === "number"
+            ? rawDetail.moduleIndex
+            : undefined;
         const controls = controlsRef.current;
         const perspective = perspCamRef.current;
         if (!controls || !perspective) return;
@@ -108,8 +128,12 @@ export function useViewport3DWindowAndKeyEvents(ctx: UseViewport3DWindowAndKeyEv
         const tanHalfV = Math.tan(THREE.MathUtils.degToRad(perspective.fov) / 2);
         const tanHalfH = tanHalfV * Math.max(0.55, perspective.aspect || 1.5);
 
-        if (preset === "focus_module") {
-          const focusMod = curMods[stNow.activeModuleIndex] || curMods[0];
+        if (preset === "focus_module" || preset === "focus_part") {
+          const effModIdx =
+            typeof focusModIdxOverride === "number"
+              ? focusModIdxOverride
+              : stNow.activeModuleIndex;
+          const focusMod = curMods[effModIdx] || curMods[0];
           if (focusMod) {
             const fp = getModuleOrientedFootprint(focusMod, 0);
             const modCx = fp.x + fp.planWidth * 0.5;
@@ -130,17 +154,43 @@ export function useViewport3DWindowAndKeyEvents(ctx: UseViewport3DWindowAndKeyEv
                 break;
               }
             }
-            const spanW = Math.max(700, focusMod.dimensions.width);
-            const spanH = Math.max(700, focusMod.dimensions.height);
-            const spanD = Math.max(400, focusMod.dimensions.depth);
-            const distV = (spanH * 0.5) / (tanHalfV * 0.72);
-            const distH = (spanW * 0.5) / (tanHalfH * 0.72);
-            const focusDist = Math.max(1250, distV, distH) + spanD * 0.55;
-            const targetVec = new THREE.Vector3(modCx, modCy, modCz);
+
+            // If focusing on a specific clicked part/area, frame its exact world-space bounding box smoothly
+            let targetVec = new THREE.Vector3(modCx, modCy, modCz);
+            let spanW = Math.max(700, focusMod.dimensions.width);
+            let spanH = Math.max(700, focusMod.dimensions.height);
+            let spanD = Math.max(400, focusMod.dimensions.depth);
+            let minFocusDist = 1250;
+
+            if (preset === "focus_part" && focusCompId && meshGroupRef.current) {
+              let foundObj: THREE.Object3D | null = null;
+              meshGroupRef.current.traverse((obj) => {
+                if (foundObj) return;
+                if (obj.userData?.componentId === focusCompId) {
+                  foundObj = obj;
+                }
+              });
+              if (foundObj) {
+                const partBox = new THREE.Box3().setFromObject(foundObj);
+                if (!partBox.isEmpty()) {
+                  const pCenter = partBox.getCenter(new THREE.Vector3());
+                  const pSize = partBox.getSize(new THREE.Vector3());
+                  targetVec = pCenter;
+                  spanW = Math.max(360, pSize.x, pSize.z);
+                  spanH = Math.max(360, pSize.y);
+                  spanD = Math.max(260, Math.min(pSize.x, pSize.z));
+                  minFocusDist = 780;
+                }
+              }
+            }
+
+            const distV = (spanH * 0.5) / (tanHalfV * 0.68);
+            const distH = (spanW * 0.5) / (tanHalfH * 0.68);
+            const focusDist = Math.max(minFocusDist, distV, distH) + spanD * 0.58;
             const endPosVec = new THREE.Vector3(
-              modCx + frontNx * focusDist + frontNz * (spanW * 0.08),
-              modCy + Math.min(180, spanH * 0.08),
-              modCz + frontNz * focusDist - frontNx * (spanW * 0.08)
+              targetVec.x + frontNx * focusDist + frontNz * (spanW * 0.12),
+              targetVec.y + Math.min(180, spanH * 0.10),
+              targetVec.z + frontNz * focusDist - frontNx * (spanW * 0.12)
             );
             cameraFlightRef.current = {
               startPos: perspective.position.clone(),
@@ -148,7 +198,7 @@ export function useViewport3DWindowAndKeyEvents(ctx: UseViewport3DWindowAndKeyEv
               startTarget: controls.target.clone(),
               endTarget: targetVec,
               startTime: performance.now(),
-              durationMs: 520,
+              durationMs: 620,
             };
             perspective.updateProjectionMatrix();
             needsRenderRef.current = true;

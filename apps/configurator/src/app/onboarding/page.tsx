@@ -16,12 +16,13 @@ export default function ModulSaasOnboardingWizardPage() {
   const router = useRouter();
   const switchActiveTenant = useConfiguratorStore((s: ConfiguratorState) => s.switchActiveTenant);
 
-  const [companyDisplayName, setCompanyDisplayName] = useState("NOVA MUTFAK");
-  const [companyLegalName, setCompanyLegalName] = useState("Nova Mutfak ve Modüler Mobilya San. A.Ş.");
-  const [slug, setSlug] = useState("nova-mutfak");
+  const [companyDisplayName, setCompanyDisplayName] = useState("");
+  const [companyLegalName, setCompanyLegalName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [slugTouched, setSlugTouched] = useState(false);
   const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("kurucu@novamutfak.com.tr");
-  const [password, setPassword] = useState("Nova2026!");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [planId, setPlanId] = useState<SaasPlanId>("business");
   const [currency, setCurrency] = useState<"TRY" | "EUR">("TRY");
   const [carcassThicknessMm, setCarcassThicknessMm] = useState<number>(18);
@@ -38,6 +39,7 @@ export default function ModulSaasOnboardingWizardPage() {
     try {
       const res = await fetch("/api/saas/auth", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "register_org",
@@ -76,7 +78,7 @@ export default function ModulSaasOnboardingWizardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F3EE] text-[#141413] py-10 px-4 flex items-center justify-center">
+    <div className="modul-saas-light-page min-h-screen bg-[#F5F3EE] text-[#141413] py-10 px-4 flex items-center justify-center">
       <div className="w-full max-w-3xl bg-white border border-[#DED8CC] rounded-3xl p-8 shadow-xl space-y-6">
         <div className="flex items-center justify-between border-b border-[#EFECE5] pb-4">
           <div>
@@ -98,8 +100,25 @@ export default function ModulSaasOnboardingWizardPage() {
               <span className="font-semibold">Marka Kısa Adı</span>
               <input
                 required
+                placeholder="Örn: NOVA MUTFAK"
                 value={companyDisplayName}
-                onChange={(e) => setCompanyDisplayName(e.target.value)}
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  setCompanyDisplayName(nextVal);
+                  if (!slugTouched) {
+                    const autoSlug = nextVal
+                      .toLowerCase()
+                      .replace(/ğ/g, "g")
+                      .replace(/ü/g, "u")
+                      .replace(/ş/g, "s")
+                      .replace(/ı/g, "i")
+                      .replace(/ö/g, "o")
+                      .replace(/ç/g, "c")
+                      .replace(/[^a-z0-9]+/g, "-")
+                      .replace(/^-+|-+$/g, "");
+                    setSlug(autoSlug);
+                  }
+                }}
                 className="w-full h-9 px-3 rounded-xl border border-[#DED8CC] bg-[#FAF9F6] font-semibold"
               />
             </label>
@@ -107,6 +126,7 @@ export default function ModulSaasOnboardingWizardPage() {
               <span className="font-semibold">Resmi Ticari Unvan</span>
               <input
                 required
+                placeholder="Örn: Nova Mutfak San. ve Tic. A.Ş."
                 value={companyLegalName}
                 onChange={(e) => setCompanyLegalName(e.target.value)}
                 className="w-full h-9 px-3 rounded-xl border border-[#DED8CC] bg-[#FAF9F6]"
@@ -116,8 +136,12 @@ export default function ModulSaasOnboardingWizardPage() {
               <span className="font-semibold">Alt Alan Adı (Subdomain)</span>
               <input
                 required
+                placeholder="nova-mutfak"
                 value={slug}
-                onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
+                onChange={(e) => {
+                  setSlugTouched(true);
+                  setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"));
+                }}
                 className="w-full h-9 px-3 rounded-xl border border-[#DED8CC] bg-[#FAF9F6] font-mono"
               />
             </label>
@@ -139,6 +163,8 @@ export default function ModulSaasOnboardingWizardPage() {
               <input
                 type="email"
                 required
+                autoComplete="email"
+                placeholder="kurucu@firma.com.tr"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full h-9 px-3 rounded-xl border border-[#DED8CC] bg-[#FAF9F6]"
@@ -149,6 +175,10 @@ export default function ModulSaasOnboardingWizardPage() {
               <input
                 type="password"
                 required
+                minLength={8}
+                maxLength={128}
+                autoComplete="new-password"
+                placeholder="En az 8 karakterli güçlü parola"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full h-9 px-3 rounded-xl border border-[#DED8CC] bg-[#FAF9F6]"

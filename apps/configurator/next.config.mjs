@@ -14,7 +14,7 @@ const nextConfig = {
   env: {
     NEXT_PUBLIC_APP_BUILD_ID: APP_BUILD_ID,
   },
-  reactStrictMode: false,
+  reactStrictMode: true,
   distDir: process.env.BIRIM_AUDIT_BUILD === "1" ? ".next-v41" : ".next",
   onDemandEntries: {
     maxInactiveAge: 60 * 60 * 1000,
@@ -46,6 +46,37 @@ const nextConfig = {
     "@birim/manufacturing",
     "@birim/integrations",
   ],
+  async headers() {
+    return [
+      {
+        source: "/draco/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+      {
+        source: "/models/scene-objects/thumbs/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+      {
+        source: "/models/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return {
       beforeFiles: [

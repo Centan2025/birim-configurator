@@ -246,16 +246,13 @@ export function getCachedJPullBevelDoorGeometry(
   h: number,
   d: number,
   isCrossGrain = false,
-  edgePlacement: "top" | "bottom" = "top"
+  edgePlacement: "top" | "bottom" | "left" | "right" = "top"
 ): { geo: THREE.BufferGeometry; edges: THREE.EdgesGeometry } {
-  const key = `jpull_v4_${edgePlacement}_${Math.round(w)}_${Math.round(h)}_${Math.round(d * 10)}_${isCrossGrain ? 1 : 0}`;
+  const key = `jpull_v5_${edgePlacement}_${Math.round(w)}_${Math.round(h)}_${Math.round(d * 10)}_${isCrossGrain ? 1 : 0}`;
   const hit = contouredDoorCache.get(key);
   if (hit) return hit;
 
   evictOldest(contouredDoorCache);
-
-  const hw = w / 2;
-  const yzLoop = buildJPullCrossSectionLoop(h, d, edgePlacement);
 
   const positions: number[] = [];
   const pushQuad = (
@@ -267,23 +264,48 @@ export function getCachedJPullBevelDoorGeometry(
     positions.push(...a, ...b, ...c, ...a, ...c, ...e);
   };
 
-  for (let i = 0; i < yzLoop.length; i++) {
-    const [y0, z0] = yzLoop[i];
-    const [y1, z1] = yzLoop[(i + 1) % yzLoop.length];
-    pushQuad([-hw, y0, z0], [hw, y0, z0], [hw, y1, z1], [-hw, y1, z1]);
-  }
+  if (edgePlacement === "left" || edgePlacement === "right") {
+    // Vertical CNC J-pull milled along Left (-w/2) or Right (+w/2) opening edge, extruded along Y (height)
+    const hh = h / 2;
+    const xzLoop = buildJPullCrossSectionLoop(w, d, edgePlacement === "right" ? "top" : "bottom");
+    for (let i = 0; i < xzLoop.length; i++) {
+      const [x0, z0] = xzLoop[i];
+      const [x1, z1] = xzLoop[(i + 1) % xzLoop.length];
+      pushQuad([x0, hh, z0], [x0, -hh, z0], [x1, -hh, z1], [x1, hh, z1]);
+    }
+    const contour2D = xzLoop.map(([px, pz]) => new THREE.Vector2(px, pz));
+    const faces = THREE.ShapeUtils.triangulateShape(contour2D, []);
+    for (const [ia, ib, ic] of faces) {
+      const [xa, za] = xzLoop[ia];
+      const [xb, zb] = xzLoop[ib];
+      const [xc, zc] = xzLoop[ic];
+      // Top cap (+Y)
+      positions.push(xa, hh, za, xc, hh, zc, xb, hh, zb);
+      // Bottom cap (-Y)
+      positions.push(xa, -hh, za, xb, -hh, zb, xc, -hh, zc);
+    }
+  } else {
+    const hw = w / 2;
+    const yzLoop = buildJPullCrossSectionLoop(h, d, edgePlacement);
 
-  // Concave-safe triangulation for Left (-hw) and Right (+hw) end caps via earcut (`ShapeUtils.triangulateShape`)
-  const contour2D = yzLoop.map(([py, pz]) => new THREE.Vector2(py, pz));
-  const faces = THREE.ShapeUtils.triangulateShape(contour2D, []);
-  for (const [ia, ib, ic] of faces) {
-    const [ya, za] = yzLoop[ia];
-    const [yb, zb] = yzLoop[ib];
-    const [yc, zc] = yzLoop[ic];
-    // Right cap (+X)
-    positions.push(hw, ya, za, hw, yb, zb, hw, yc, zc);
-    // Left cap (-X)
-    positions.push(-hw, ya, za, -hw, yc, zc, -hw, yb, zb);
+    for (let i = 0; i < yzLoop.length; i++) {
+      const [y0, z0] = yzLoop[i];
+      const [y1, z1] = yzLoop[(i + 1) % yzLoop.length];
+      pushQuad([-hw, y0, z0], [hw, y0, z0], [hw, y1, z1], [-hw, y1, z1]);
+    }
+
+    // Concave-safe triangulation for Left (-hw) and Right (+hw) end caps via earcut (`ShapeUtils.triangulateShape`)
+    const contour2D = yzLoop.map(([py, pz]) => new THREE.Vector2(py, pz));
+    const faces = THREE.ShapeUtils.triangulateShape(contour2D, []);
+    for (const [ia, ib, ic] of faces) {
+      const [ya, za] = yzLoop[ia];
+      const [yb, zb] = yzLoop[ib];
+      const [yc, zc] = yzLoop[ic];
+      // Right cap (+X)
+      positions.push(hw, ya, za, hw, yb, zb, hw, yc, zc);
+      // Left cap (-X)
+      positions.push(-hw, ya, za, -hw, yc, zc, -hw, yb, zb);
+    }
   }
 
   let rawGeo = new THREE.BufferGeometry();

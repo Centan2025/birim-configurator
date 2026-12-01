@@ -170,7 +170,7 @@ export const HardwareQuickSwapPopover: React.FC<HardwareQuickSwapPopoverProps> =
     }, [activeModule.bays, bay, safeBayIdx, target.componentId]);
 
     const currentDrawerHwId =
-      matchedDrawerRef?.drawer?.hardwareProductId || "hw_blum_movento_40";
+      matchedDrawerRef?.drawer?.hardwareProductId || "hw_blum_movento_760h";
     // Match the exact clicked hanging rail from target.componentId across all bays
     const matchedRailRef = useMemo(() => {
       const cid = target.componentId || "";

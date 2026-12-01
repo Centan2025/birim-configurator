@@ -80,6 +80,14 @@ export function syncParametricCabinetMeshes3D(ctx: SyncParametricCabinetMeshes3D
         project.modules.forEach((m, idx) => {
           const child = meshGroup.children[idx];
           if (!child) return;
+          if (
+            child instanceof THREE.Group &&
+            (doorOpenAngleDeg !== 0 || drawerOpenMm !== 0 || explodedFactor !== 0 || idx === activeModuleIndex)
+          ) {
+            if (unbatchStaticModuleMeshes(child) > 0) {
+              solidMeshesCacheRef.current.dirty = true;
+            }
+          }
           child.userData.moduleIndex = idx;
           child.userData.renderSig = moduleSigs[idx];
           const pl = calculateModulePlacement(m);
@@ -118,6 +126,17 @@ export function syncParametricCabinetMeshes3D(ctx: SyncParametricCabinetMeshes3D
             const aventosHousing = sub.userData?.aventosHousingGroup;
             if (aventosHousing instanceof THREE.Object3D) {
               aventosHousing.rotation.x = -(comp.rotation?.[0] || 0);
+            }
+            if (comp.role === "drawer_slide") {
+              const nextPullExt = Math.max(0, comp.drawerPullExtensionMm || 0);
+              const midStage = sub.userData?.drawerSlideMidStage;
+              if (midStage instanceof THREE.Object3D) {
+                midStage.position.z = nextPullExt * 0.5;
+              }
+              const innerStage = sub.userData?.drawerSlideInnerStage;
+              if (innerStage instanceof THREE.Object3D) {
+                innerStage.position.z = nextPullExt;
+              }
             }
           }
         });
@@ -237,7 +256,11 @@ export function syncParametricCabinetMeshes3D(ctx: SyncParametricCabinetMeshes3D
                 !sub.userData?.isSelectionHelper &&
                 !sub.userData?.isContactShadow
               ) {
-                sub.material = nextPbrMat;
+                if (sub.userData?.__origSolidMaterial !== undefined) {
+                  sub.userData.__origSolidMaterial = nextPbrMat;
+                } else {
+                  sub.material = nextPbrMat;
+                }
                 if (sub.userData) {
                   sub.userData.matDef = matDef;
                 }
@@ -513,20 +536,22 @@ export function syncParametricCabinetMeshes3D(ctx: SyncParametricCabinetMeshes3D
         });
         }
 
+        if (isActiveMod || isXrayActive) {
+          unbatchStaticModuleMeshes(modContainer);
+        } else if (mod.carcass.carcassJoineryTopology !== "miter_45" && mod.carcass.jointType !== "miter_45") {
+          batchStaticModuleCarcassMeshes(modContainer, modIdx, {
+            includeInteriorAndClosedFronts:
+              doorOpenAngleDeg === 0 && drawerOpenMm === 0 && explodedFactor === 0,
+          });
+        }
+
         const aoTex = renderEdgeMode === "cad" ? null : getContactAoShadowTexture();
         if (aoTex) {
           const { groundAoMat, wallAoMat } = getCachedContactAoMaterials(aoTex);
-          if (isActiveMod || isXrayActive) {
-            unbatchStaticModuleMeshes(modContainer);
-          } else if (mod.carcass.carcassJoineryTopology !== "miter_45" && mod.carcass.jointType !== "miter_45") {
-            batchStaticModuleCarcassMeshes(modContainer, modIdx, {
-              includeInteriorAndClosedFronts:
-                doorOpenAngleDeg === 0 && drawerOpenMm === 0 && explodedFactor === 0,
-            });
-          }
 
           if (mod.position.y <= 80) {
             const aoMesh = new THREE.Mesh(SHARED_UNIT_AO_PLANE_GEO, groundAoMat);
+            aoMesh.userData = { isContactShadow: true };
             aoMesh.scale.set(mod.dimensions.width + 150, mod.dimensions.depth + 150, 1);
             aoMesh.raycast = () => {};
             aoMesh.rotation.x = -Math.PI / 2;
@@ -539,6 +564,7 @@ export function syncParametricCabinetMeshes3D(ctx: SyncParametricCabinetMeshes3D
 
             // Crisp dark grounding contact shadow line directly beneath plinth toe-kick & side panels
             const baseCrevice = new THREE.Mesh(SHARED_UNIT_AO_PLANE_GEO, SHARED_BASE_CREVICE_MAT);
+            baseCrevice.userData = { isContactShadow: true, isShadowDecal: true };
             baseCrevice.scale.set(mod.dimensions.width + 8, mod.dimensions.depth + 8, 1);
             baseCrevice.raycast = () => {};
             baseCrevice.rotation.x = -Math.PI / 2;
@@ -552,6 +578,7 @@ export function syncParametricCabinetMeshes3D(ctx: SyncParametricCabinetMeshes3D
 
           // Wide Back-Wall Contact Shadow Halo behind EVERY cabinet so carcass NEVER blends into the wall
           const wallAoMesh = new THREE.Mesh(SHARED_UNIT_AO_PLANE_GEO, wallAoMat);
+          wallAoMesh.userData = { isContactShadow: true, isShadowDecal: true };
           wallAoMesh.scale.set(mod.dimensions.width + 280, mod.dimensions.height + 260, 1);
           wallAoMesh.raycast = () => {};
           wallAoMesh.position.set(

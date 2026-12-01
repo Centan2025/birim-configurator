@@ -462,12 +462,16 @@ export const V3CadViewport2D: React.FC<V3CadViewport2DProps> = React.memo(
     const [spatialAlertsMinimized, setSpatialAlertsMinimized] = useState<boolean>(false);
     const [cadTextScale, setCadTextScale] = useState<number>(() => {
       if (typeof window !== "undefined") {
-        const globalUi = Number(window.localStorage.getItem("birim_ui_font_scale"));
-        if (Number.isFinite(globalUi) && globalUi >= 0.75 && globalUi <= 1.6) {
-          return Number((1.65 * globalUi).toFixed(2));
+        try {
+          const globalUi = Number(window.localStorage.getItem("birim_ui_font_scale"));
+          if (Number.isFinite(globalUi) && globalUi >= 0.75 && globalUi <= 1.6) {
+            return Number((1.65 * globalUi).toFixed(2));
+          }
+          const saved = Number(window.localStorage.getItem("birim_v4_cad_text_scale"));
+          if (saved >= 0.8 && saved <= 2.6) return saved;
+        } catch {
+          // Safari Private / iframe storage guard
         }
-        const saved = Number(window.localStorage.getItem("birim_v4_cad_text_scale"));
-        if (saved >= 0.8 && saved <= 2.6) return saved;
       }
       return 1.65;
     });
