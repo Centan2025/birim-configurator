@@ -101,7 +101,7 @@ async function queryBlenderVersion(exePath: string): Promise<string | null> {
 let cachedBlenderProbe: { expiresAt: number; info: BlenderExecutableInfo } | null = null;
 const BLENDER_PROBE_TTL_MS = 5 * 60 * 1000;
 
-export async function GET(request?: NextRequest): Promise<NextResponse> {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     if (request) {
       const ctx = resolveTenantRequestContext(request);
