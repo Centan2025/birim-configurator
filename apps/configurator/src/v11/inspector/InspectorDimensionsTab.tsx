@@ -569,6 +569,76 @@ export const InspectorDimensionsTab: React.FC<InspectorDimensionsTabProps> = Rea
                 </div>
               )}
 
+              {/* Tezgâh Aç/Kapa & Kaldır (Mutfak Alt, Köşe, Ada ve Ankastre Bulaşık Modülleri) */}
+              {(activeModule.category === "kitchen_base" ||
+                activeModule.category === "kitchen_corner" ||
+                activeModule.category === "kitchen_island" ||
+                String(activeModule.templateId || "").toLowerCase().includes("_kb_") ||
+                String(activeModule.templateId || "").toLowerCase().includes("dishwasher")) && (
+                <div className="p-3.5 rounded-2xl bg-white border border-[#E5DFD3] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-bold text-[#141413] text-[12px]">Üst Tezgâh (38 mm)</div>
+                      <div className="text-[10px] text-[#78716C]">
+                        {activeModule.carcass.hasCountertopTray === false
+                          ? "Tezgâh kaldırıldı • Tekrar eklemek için açın"
+                          : "Aktif • Malzeme için alt çubuktan Kartela (M) → Tezgâh seçin"}
+                      </div>
+                    </div>
+                    <StudioToggleSwitch
+                      checked={activeModule.carcass.hasCountertopTray !== false}
+                      onChange={(nextOn) =>
+                        onUpdateCarcassConfig({
+                          hasCountertopTray: nextOn,
+                          countertopMaterialId: nextOn
+                            ? activeModule.carcass.countertopMaterialId || "mat_neolith_calacatta_luxe"
+                            : activeModule.carcass.countertopMaterialId,
+                        })
+                      }
+                    />
+                  </div>
+                  {!String(activeModule.templateId || "").toLowerCase().includes("dishwasher") && (
+                    <div className="pt-2 border-t border-[#EFECE4] space-y-1.5">
+                      <div className="text-[10.5px] font-semibold text-[#57534E]">
+                        Üst Kayıt (Travers) Tipi
+                      </div>
+                      <div className="grid grid-cols-3 gap-1">
+                        {(
+                          [
+                            { id: "horizontal", label: "2 Yatay" },
+                            { id: "rear_vertical", label: "Arka Dik" },
+                            { id: "vertical_sink", label: "2 Dik (Evye)" },
+                          ] as const
+                        ).map((opt) => {
+                          const effMode =
+                            activeModule.carcass.kitchenTopStretcherMode ||
+                            (String(activeModule.templateId || "").includes("sink")
+                              ? "vertical_sink"
+                              : activeModule.dimensions.width >= 800
+                              ? "rear_vertical"
+                              : "horizontal");
+                          const active = effMode === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => onUpdateCarcassConfig({ kitchenTopStretcherMode: opt.id })}
+                              className={`py-1 px-1.5 rounded-lg text-[10px] font-semibold transition cursor-pointer ${
+                                active
+                                  ? "bg-[#141413] text-white"
+                                  : "bg-[#F5F2EA] hover:bg-[#EAE5D9] text-[#44403C]"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Baza & Yan Dikme Yere Oturuşu (Tüm Modlarda Görünür — Dünya Standartları) */}
               <div className="p-3.5 rounded-2xl bg-white border border-[#E5DFD3] space-y-2.5">
                 <div className="flex items-center justify-between">

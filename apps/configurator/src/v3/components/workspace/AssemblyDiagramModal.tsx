@@ -699,7 +699,7 @@ export const AssemblyDiagramModal: React.FC<AssemblyDiagramModalProps> = ({
                 setVideoExportState({ mode: "2d", progress: 1, message: null });
                 const res = await recordStepByStepAssemblyVideo({
                   getSvgElement: () => svgRef.current,
-                  steps: assemblyData.steps.map((s) => ({ ...s, desc: s.detail })),
+                  steps: assemblyData.steps,
                   setActiveStep,
                   restoreStep: activeStep,
                   projectTitle: project.title,

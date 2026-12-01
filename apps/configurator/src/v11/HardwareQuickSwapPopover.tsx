@@ -38,12 +38,14 @@ export interface HardwareQuickSwapPopoverProps {
   onApplyDrawerHardware: (
     bayIndices: number[],
     patch: Partial<DrawerConfig>,
-    toastMessage: string
+    toastMessage: string,
+    targetDrawerId?: string
   ) => void;
   onApplyRailProfile: (
     bayIndices: number[],
     profileType: NonNullable<HangingRailConfig["profileType"]>,
-    toastMessage: string
+    toastMessage: string,
+    targetRailId?: string
   ) => void;
   onClose: () => void;
 }
@@ -153,10 +155,38 @@ export const HardwareQuickSwapPopover: React.FC<HardwareQuickSwapPopoverProps> =
 
     const currentDoorHwId = bay?.door?.hardwareProductId || "hw_blum_71b3550";
     const currentHandleProfileId = bay?.door?.handleProfileId || "K019";
+    // Match the exact clicked drawer from target.componentId across all bays (never blindly default to bay.drawers[0]!)
+    const matchedDrawerRef = useMemo(() => {
+      const cid = target.componentId || "";
+      if (cid) {
+        for (let bi = 0; bi < activeModule.bays.length; bi++) {
+          const bDrws = activeModule.bays[bi]?.drawers || [];
+          const hit = bDrws.find((d) => cid === d.id || cid.startsWith(`${d.id}_`));
+          if (hit) return { bayIdx: bi, drawer: hit };
+        }
+      }
+      const fallback = bay?.drawers?.[0];
+      return fallback ? { bayIdx: safeBayIdx, drawer: fallback } : null;
+    }, [activeModule.bays, bay, safeBayIdx, target.componentId]);
+
     const currentDrawerHwId =
-      bay?.drawers?.[0]?.hardwareProductId || "hw_blum_tandembox_m30";
+      matchedDrawerRef?.drawer?.hardwareProductId || "hw_blum_movento_40";
+    // Match the exact clicked hanging rail from target.componentId across all bays
+    const matchedRailRef = useMemo(() => {
+      const cid = target.componentId || "";
+      if (cid) {
+        for (let bi = 0; bi < activeModule.bays.length; bi++) {
+          const bRails = activeModule.bays[bi]?.hangingRails || [];
+          const hit = bRails.find((r) => cid === r.id || cid.startsWith(`${r.id}_`));
+          if (hit) return { bayIdx: bi, rail: hit };
+        }
+      }
+      const fallback = bay?.hangingRails?.[0];
+      return fallback ? { bayIdx: safeBayIdx, rail: fallback } : null;
+    }, [activeModule.bays, bay, safeBayIdx, target.componentId]);
+
     const currentRailProfile =
-      bay?.hangingRails?.[0]?.profileType || "oval_30x15";
+      matchedRailRef?.rail?.profileType || "oval_30x15";
 
     const currentPriceEur = useMemo(() => {
       if (activeGroup === "hinge") {
@@ -501,20 +531,33 @@ export const HardwareQuickSwapPopover: React.FC<HardwareQuickSwapPopoverProps> =
                 <button
                   key={hw.id}
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    const hwLower = hw.id.toLowerCase();
+                    const inferredBoxSys: DrawerConfig["boxSystemType"] = hwLower.includes("avantech")
+                      ? "metal_box_avantech"
+                      : hwLower.includes("legrabox")
+                      ? "metal_box_legrabox"
+                      : hwLower.includes("tandembox")
+                      ? "metal_box_tandembox"
+                      : "wooden_undermount";
+                    const resolvedTargetBays = applyAllBays
+                      ? targetBayIndices
+                      : [matchedDrawerRef ? matchedDrawerRef.bayIdx : safeBayIdx];
                     onApplyDrawerHardware(
-                      targetBayIndices,
+                      resolvedTargetBays,
                       {
                         hardwareProductId: hw.id,
+                        boxSystemType: inferredBoxSys,
                         slideType: hw.name.toLowerCase().includes("tip-on")
                           ? "push_to_open"
                           : "soft_close",
                       },
                       `Çekmece sistemi "${hw.manufacturerName} ${hw.name}" olarak güncellendi (${
-                        applyAllBays ? "Tüm dolap" : `${safeBayIdx + 1}. bölme`
-                      }).`
-                    )
-                  }
+                        applyAllBays ? "Tüm dolap" : "Seçili çekmece"
+                      }).`,
+                      applyAllBays ? undefined : matchedDrawerRef?.drawer?.id
+                    );
+                  }}
                   className={`w-full p-2.5 rounded-xl border text-left transition cursor-pointer ${
                     isSelected
                       ? "bg-[#141413] text-white border-[#141413]"
@@ -575,11 +618,12 @@ export const HardwareQuickSwapPopover: React.FC<HardwareQuickSwapPopoverProps> =
                   type="button"
                   onClick={() =>
                     onApplyRailProfile(
-                      targetBayIndices,
+                      applyAllBays ? targetBayIndices : [matchedRailRef ? matchedRailRef.bayIdx : safeBayIdx],
                       opt.id,
                       `Askı borusu "${opt.name}" olarak değiştirildi (${
-                        applyAllBays ? "Tüm dolap" : `${safeBayIdx + 1}. bölme`
-                      }).`
+                        applyAllBays ? "Tüm dolap" : "Seçili askı borusu"
+                      }).`,
+                      applyAllBays ? undefined : matchedRailRef?.rail?.id
                     )
                   }
                   className={`w-full p-2.5 rounded-xl border text-left transition cursor-pointer ${

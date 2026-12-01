@@ -183,12 +183,12 @@ export const V3IsometricModuleIcon: React.FC<V3IsometricModuleIconProps> = React
     const doorSystemId =
       firstDoor?.doorSystemId || template?.defaultDoorSystemId || "hinged_double";
 
-    const isOpen = resolvedModule
-      ? Boolean(
-          resolvedModule.isOpenFront ||
-            resolvedModule.bays.every((b) => b.door.type === "open" || b.door.doorSystemId === "open")
-        )
-      : Boolean(propOpen);
+    const isOpen = Boolean(
+      propOpen ||
+        (resolvedModule &&
+          (resolvedModule.isOpenFront ||
+            resolvedModule.bays.every((b) => b.door.type === "open" || b.door.doorSystemId === "open")))
+    );
 
     const matDef = resolvedModule
       ? DEFAULT_MATERIALS.find(
@@ -566,7 +566,7 @@ export const V3IsometricModuleIcon: React.FC<V3IsometricModuleIconProps> = React
     const isHood = tplId.includes("hood");
     const isFridge = tplId.includes("fridge");
     const isSliding =
-      doorSystemId.startsWith("sliding") || tplId.includes("sliding");
+      !isOpen && (doorSystemId.startsWith("sliding") || tplId.includes("sliding"));
     const isLift = doorSystemId.startsWith("lift_");
 
     const hasPlinthIcon = !isWallCab && (resolvedModule?.carcass?.plinthHeight ?? 80) > 0;

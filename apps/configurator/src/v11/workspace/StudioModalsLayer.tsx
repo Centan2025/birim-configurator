@@ -476,19 +476,21 @@ export const StudioModalsLayer: React.FC<StudioModalsLayerProps> = React.memo((p
             });
             showToast(msg);
           }}
-          onApplyDrawerHardware={(bayIndices, patch, msg) => {
+          onApplyDrawerHardware={(bayIndices, patch, msg, targetDrawerId) => {
             bayIndices.forEach((bIdx) => {
               const drws = activeModule.bays[bIdx]?.drawers || [];
               drws.forEach((d) => {
+                if (targetDrawerId && d.id !== targetDrawerId) return;
                 updateBayDrawerConfig(bIdx, d.id, patch);
               });
             });
             showToast(msg);
           }}
-          onApplyRailProfile={(bayIndices, profileType, msg) => {
+          onApplyRailProfile={(bayIndices, profileType, msg, targetRailId) => {
             bayIndices.forEach((bIdx) => {
               const rails = activeModule.bays[bIdx]?.hangingRails || [];
               rails.forEach((r) => {
+                if (targetRailId && r.id !== targetRailId) return;
                 setHangingRailProfile(bIdx, r.id, profileType);
               });
             });

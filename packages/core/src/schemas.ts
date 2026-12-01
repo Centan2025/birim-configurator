@@ -441,7 +441,7 @@ export const CarcassConfigSchema = z.object({
     .optional(),
   connectorSystem: z.enum(["minifix_dowel", "lamello_cabineo", "confirmat"]).optional(),
   kitchenTopStretcherMode: z
-    .enum(["horizontal", "vertical_sink", "aluminum_reinforced"])
+    .enum(["horizontal", "rear_vertical", "vertical_sink", "aluminum_reinforced"])
     .optional(),
   appliedEndPanelLeft: z.enum(["none", "carcass_height", "floor_to_top"]).optional(),
   appliedEndPanelRight: z.enum(["none", "carcass_height", "floor_to_top"]).optional(),

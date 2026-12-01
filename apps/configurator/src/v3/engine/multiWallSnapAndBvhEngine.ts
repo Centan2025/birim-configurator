@@ -32,51 +32,16 @@ export function startSceneObjectSilhouetteDrag(
   setActiveDraggedSceneCatalogId(catalogId);
   e.dataTransfer.setData("application/x-birim-scene-object-id", catalogId);
   e.dataTransfer.effectAllowed = "copy";
-  // V72: Crisp architectural wireframe blueprint drawing ghost under cursor while dragging!
+  // Transparent 1x1 drag image so ZERO 2D framed icon sticks to the cursor — the real 1:1 3D GLB model glides live in the scene!
   if (typeof document !== "undefined" && e.dataTransfer.setDragImage) {
     try {
-      const c = document.createElement("canvas");
-      c.width = 116;
-      c.height = 84;
-      const ctx = c.getContext("2d");
-      if (ctx) {
-        const low = catalogId.toLowerCase();
-        ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
-        ctx.strokeStyle = "#38BDF8";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(4, 4, 108, 76, 12);
-        ctx.fill();
-        ctx.stroke();
-        ctx.strokeStyle = "#BAE6FD";
-        ctx.lineWidth = 2;
-        if (low.includes("table") || low.includes("masa")) {
-          ctx.strokeRect(22, 24, 72, 10);
-          ctx.beginPath();
-          ctx.moveTo(28, 34); ctx.lineTo(28, 62);
-          ctx.moveTo(88, 34); ctx.lineTo(88, 62);
-          ctx.stroke();
-        } else if (low.includes("chair") || low.includes("stool") || low.includes("sandalye")) {
-          ctx.beginPath();
-          ctx.moveTo(40, 18); ctx.lineTo(40, 44); ctx.lineTo(74, 44);
-          ctx.moveTo(40, 44); ctx.lineTo(40, 66);
-          ctx.moveTo(74, 44); ctx.lineTo(74, 66);
-          ctx.stroke();
-        } else {
-          // Isometric architectural cube wireframe
-          ctx.beginPath();
-          ctx.moveTo(58, 16); ctx.lineTo(86, 28); ctx.lineTo(86, 56); ctx.lineTo(58, 68); ctx.lineTo(30, 56); ctx.lineTo(30, 28); ctx.closePath();
-          ctx.moveTo(30, 28); ctx.lineTo(58, 40); ctx.lineTo(86, 28);
-          ctx.moveTo(58, 40); ctx.lineTo(58, 68);
-          ctx.stroke();
-        }
-        c.style.position = "fixed";
-        c.style.top = "-200px";
-        document.body.appendChild(c);
-        e.dataTransfer.setDragImage(c, 58, 42);
-        window.setTimeout(() => c.remove(), 0);
-      }
-    } catch {}
+      const blank = document.createElement("canvas");
+      blank.width = 1;
+      blank.height = 1;
+      e.dataTransfer.setDragImage(blank, 0, 0);
+    } catch {
+      // ignore
+    }
   }
 }
 

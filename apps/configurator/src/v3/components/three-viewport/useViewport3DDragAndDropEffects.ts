@@ -9,7 +9,8 @@ import { getEffectiveSpaceWalls } from "../../engine/kitchenSpatialEngine";
 import { createComponentMesh, createModuleGroup } from "../../../components/componentMesh";
 import { generateModuleGeometry, DEFAULT_MATERIALS, getActiveDraggedTemplateId, setActiveDraggedTemplateId } from "../../adapter/useV3Adapter";
 import { calculateNetInnerHeight, calculateBayWidths, calculateModulePlacement, evaluateHardwareMountPlacement } from "@birim/core";
-import { getHardwareProductById } from "@birim/catalog";
+import { getHardwareProductById, createSceneObjectInstanceFromCatalog } from "@birim/catalog";
+import { buildSceneObject3DGroup } from "../../materials/sceneObject3DBuilder";
 import { computeBaySystem32ShelfHoleElevations } from "../../engine/elevationSnapEngine";
 import { getV3PbrMaterial } from "../../materials/pbrMaterialSystem";
 import { markSharedGeometry, markSharedMaterial, disposeObject3DTree } from "../../materials/webglResourceGuard";
@@ -1038,13 +1039,96 @@ const clear3DGhostPreview = useCallback(() => {
         return;
       }
 
-      // CASE 1.5: V5 SCENE OBJECT (APPLIANCE / FURNITURE / GLB) DRAG
+      // CASE 1.5: V5 SCENE OBJECT (APPLIANCE / FURNITURE / GLB) DRAG — LIVE 1:1 3D GHOST IN SCENE!
       const hasSceneObjMime = e.dataTransfer.types.includes("application/x-birim-scene-object-id");
       const activeSceneCatId = getActiveDraggedSceneCatalogId();
       if (hasSceneObjMime || activeSceneCatId) {
         e.preventDefault();
         e.dataTransfer.dropEffect = "copy";
-        const wx = resolve3DWorldXFromDragEvent(e);
+        const catId = activeSceneCatId;
+        const dragTarget = resolve3DDragTargetWallAndPoint(e);
+        const wx = Math.round(dragTarget.hitPoint ? dragTarget.hitPoint.x : resolve3DWorldXFromDragEvent(e));
+        const wz = Math.round(dragTarget.hitPoint ? dragTarget.hitPoint.z : 900);
+
+        if (catId && ghostSnapGroupRef.current) {
+          const gGroup = ghostSnapGroupRef.current;
+          const ghostKey = `sceneobj_${catId}`;
+          if (lastGhostKeyRef.current !== ghostKey) {
+            lastGhostKeyRef.current = ghostKey;
+            disposeObject3DTree(gGroup);
+            gGroup.clear();
+            const previewInst = createSceneObjectInstanceFromCatalog(catId, {
+              position: { x: 0, y: 0, z: 0 },
+              rotation: { x: 0, y: 0, z: 0 },
+            });
+            if (previewInst) {
+              const wrapper = new THREE.Group();
+              const obj3d = buildSceneObject3DGroup(previewInst, {
+                renderer: rendererRef.current || undefined,
+              });
+              // Reset buildSceneObject3DGroup world offset so wrapper controls live position cleanly
+              obj3d.position.set(0, 0, 0);
+              obj3d.traverse((ch) => {
+                if (ch instanceof THREE.Mesh) {
+                  ch.castShadow = false;
+                  ch.receiveShadow = false;
+                  const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+                  const cloned = mats.map((m) => {
+                    if (!m) return m;
+                    const cm = m.clone();
+                    cm.transparent = true;
+                    cm.opacity = Math.min(0.82, cm.opacity ?? 1);
+                    return cm;
+                  });
+                  ch.material = Array.isArray(ch.material) ? cloned : cloned[0];
+                }
+              });
+              wrapper.add(obj3d);
+
+              // Crisp glowing footprint ring on floor/surface underneath the 3D object
+              const pw = Math.max(180, previewInst.dimensions.width || 600);
+              const pd = Math.max(180, previewInst.dimensions.depth || 500);
+              const ringPts = [
+                new THREE.Vector3(-pw * 0.5, 4, -pd * 0.5),
+                new THREE.Vector3(pw * 0.5, 4, -pd * 0.5),
+                new THREE.Vector3(pw * 0.5, 4, pd * 0.5),
+                new THREE.Vector3(-pw * 0.5, 4, pd * 0.5),
+                new THREE.Vector3(-pw * 0.5, 4, -pd * 0.5),
+              ];
+              const ringGeo = new THREE.BufferGeometry().setFromPoints(ringPts);
+              const ringLine = new THREE.Line(ringGeo, ghostLockedEdgeMat);
+              wrapper.add(ringLine);
+
+              wrapper.userData = {
+                isSceneObjGhost: true,
+                defaultY: previewInst.position.y ?? 0,
+                objName: previewInst.name,
+              };
+              gGroup.add(wrapper);
+            }
+          }
+
+          const wrapper = gGroup.children[0];
+          if (wrapper && wrapper.userData?.isSceneObjGhost) {
+            const wy = typeof wrapper.userData.defaultY === "number" ? wrapper.userData.defaultY : 0;
+            wrapper.position.set(wx, wy, wz);
+            // Align rotation to hovered wall if wall-mounted
+            const effWalls = getEffectiveSpaceWalls(project);
+            const targetWall = effWalls.find((w) => w.id === dragTarget.wallId);
+            if (targetWall) {
+              const basis = getWallRoomBasis(targetWall, computeRoomDynamicCenter(effWalls));
+              wrapper.rotation.y = Math.atan2(-basis.rawTangent.z, basis.rawTangent.x);
+            } else {
+              wrapper.rotation.y = 0;
+            }
+            requestRender();
+            setSnapBannerDedup(
+              `🧲 ${wrapper.userData.objName || "3B Eşya"} • X: ${wx} mm • Z: ${wz} mm (Bırakmak için fareyi serbest bırakın)`
+            );
+            return;
+          }
+        }
+
         setSnapBannerDedup(`🧲 3D OBJE YERLEŞTİRME: X ≈ ${wx} mm (Yüzey / Tezgâh Mıknatısı Aktif)`);
         return;
       }

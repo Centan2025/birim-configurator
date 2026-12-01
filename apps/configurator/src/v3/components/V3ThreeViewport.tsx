@@ -211,6 +211,33 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
     const [badgeDraftValue, setBadgeDraftValue] = useState<string>("");
     const [doorsHiddenIn3D, setDoorsHiddenIn3D] = useState<boolean>(false);
     const [cutawayActiveBay, setCutawayActiveBay] = useState<boolean>(false);
+    const [soloModuleMode, setSoloModuleMode] = useState<boolean>(false);
+    useEffect(() => {
+      if (typeof window === "undefined") return;
+      const onSoloToggle = (ev: Event) => {
+        const d = (ev as CustomEvent<{ enabled?: boolean }>).detail;
+        setSoloModuleMode((prev) => (typeof d?.enabled === "boolean" ? d.enabled : !prev));
+      };
+      window.addEventListener("birim:set-solo-module", onSoloToggle);
+      return () => window.removeEventListener("birim:set-solo-module", onSoloToggle);
+    }, []);
+    useEffect(() => {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("birim:solo-module-state-changed", { detail: { enabled: soloModuleMode } })
+        );
+      }
+      const mg = meshGroupRef.current;
+      if (mg) {
+        mg.children.forEach((ch, idx) => {
+          ch.visible = !soloModuleMode || idx === activeModuleIndex;
+        });
+      }
+      needsRenderRef.current = true;
+      if (soloModuleMode && typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("birim:fit-camera-3d", { detail: "focus_module" }));
+      }
+    }, [soloModuleMode, activeModuleIndex, project.modules.length]);
     useEffect(() => {
       if (typeof window === "undefined") return;
       window.dispatchEvent(
@@ -221,6 +248,27 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
     }, [doorsHiddenIn3D, cutawayActiveBay]);
     const [showInteriorProps3D, setShowInteriorProps3D] = useState<boolean>(true);
     const [engineeringAlertCollapsed, setEngineeringAlertCollapsed] = useState<boolean>(false);
+    const [beaconDragOffset, setBeaconDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+    const startBeaconDrag = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+      if ((e.target as HTMLElement).closest("button")) return;
+      e.preventDefault();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const origX = beaconDragOffset.x;
+      const origY = beaconDragOffset.y;
+      const onMove = (ev: PointerEvent) => {
+        setBeaconDragOffset({
+          x: origX + (ev.clientX - startX),
+          y: origY + (ev.clientY - startY),
+        });
+      };
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    }, [beaconDragOffset]);
     const [selectedBeaconFinding, setSelectedBeaconFinding] = useState<{
       code: string;
       severity: string;
@@ -2219,11 +2267,14 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
                 {selectedBeaconFinding && (
                   <div
                     data-testid="v11-3d-beacon-popover"
+                    onPointerDown={startBeaconDrag}
                     style={{
                       bottom: "84px",
                       left: `${stageSafeInsets?.leftPx ?? 84}px`,
+                      transform: `translate3d(${beaconDragOffset.x}px, ${beaconDragOffset.y}px, 0)`,
                     }}
-                    className="birim-dramatic-panel absolute z-50 w-[296px] max-w-[calc(100vw-32px)] rounded-2xl bg-[#262D3B]/70 backdrop-blur-2xl border border-white/25 ring-1 ring-red-400/35 shadow-[0_18px_46px_rgba(0,0,0,0.48)] p-3 space-y-2 text-[11px] text-slate-100"
+                    title="Sürükleyerek taşıyabilirsiniz"
+                    className="birim-dramatic-panel absolute z-[60] w-[296px] max-w-[calc(100vw-32px)] rounded-2xl bg-[#262D3B]/88 backdrop-blur-xl border border-white/25 ring-1 ring-red-400/35 shadow-[0_18px_46px_rgba(0,0,0,0.52)] p-3 space-y-2 text-[11px] text-slate-100 cursor-grab active:cursor-grabbing"
                   >
                     <Viewport3DBeaconPopoverBody activeBayIndex={activeBayIndex} activeModuleIndex={activeModuleIndex} applyApprovedEngineeringFix={applyApprovedEngineeringFix} project={project} selectedBeaconFinding={selectedBeaconFinding} setActiveBayIndex={setActiveBayIndex} setActiveModuleIndex={setActiveModuleIndex} setSelectedBeaconFinding={setSelectedBeaconFinding} spatialItems={spatialItems} />
                   </div>
@@ -2231,7 +2282,7 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
               </>
             );
           })()}
-        <Viewport3DBottomAlertsAndContextMenu addAdjacentModule={addAdjacentModule} addInteriorItemAtElevation={addInteriorItemAtElevation} applyApprovedEngineeringFix={applyApprovedEngineeringFix} applyBayInteriorPreset={applyBayInteriorPreset} applyMaterialToSimilarComponents={applyMaterialToSimilarComponents} applyV4Template={applyV4Template} canRedo3D={canRedo3D} canUndo3D={canUndo3D} contextMenuTarget={contextMenuTarget} controlsRef={controlsRef} doorOpenAngleDeg={doorOpenAngleDeg} doorsHiddenIn3D={doorsHiddenIn3D} drawerOpenMm={drawerOpenMm} duplicateActiveModule={duplicateActiveModule} effectiveShowDimensions={effectiveShowDimensions} engineeringAlertCollapsed={engineeringAlertCollapsed} equalizeBaysAndShelves={equalizeBaysAndShelves} flipActiveDoorDirection={flipActiveDoorDirection} handleToggleDimensions={handleToggleDimensions} live3DEngineeringReport={live3DEngineeringReport} minimalChrome={minimalChrome} moveInteriorItemToBay={moveInteriorItemToBay} paintTool3D={paintTool3D} perspCamRef={perspCamRef} project={project} redo={redo} removeActiveModule={removeActiveModule} removeBayAt={removeBayAt} removeSelectedInteriorComponent={removeSelectedInteriorComponent} removeSpaceObstacle={removeSpaceObstacle} requestRender={requestRender} restoreHoverPreviewMaterials={restoreHoverPreviewMaterials} rotateActiveModule90={rotateActiveModule90} setBayDoorType={setBayDoorType} setContextMenuTarget={setContextMenuTarget} setDoorsHiddenIn3D={setDoorsHiddenIn3D} setDrawerPlacement={setDrawerPlacement} setEngineeringAlertCollapsed={setEngineeringAlertCollapsed} setHangingRailElevation={setHangingRailElevation} setPaintTool3D={setPaintTool3D} setPlinthHeight={setPlinthHeight} setShelfElevation={setShelfElevation} setShelfThickness={setShelfThickness} setShowInteriorProps3D={setShowInteriorProps3D} showInCanvasHud={showInCanvasHud} showInteriorProps3D={showInteriorProps3D} splitBayIntoTwo={splitBayIntoTwo} stageSafeInsets={stageSafeInsets} swapModuleWithNeighbor={swapModuleWithNeighbor} toggleDoorOpen={toggleDoorOpen} toggleModuleLedLighting={toggleModuleLedLighting} undo={undo} />
+        <Viewport3DBottomAlertsAndContextMenu addAdjacentModule={addAdjacentModule} addInteriorItemAtElevation={addInteriorItemAtElevation} applyApprovedEngineeringFix={applyApprovedEngineeringFix} applyBayInteriorPreset={applyBayInteriorPreset} applyMaterialToSimilarComponents={applyMaterialToSimilarComponents} applyV4Template={applyV4Template} canRedo3D={canRedo3D} canUndo3D={canUndo3D} contextMenuTarget={contextMenuTarget} controlsRef={controlsRef} doorOpenAngleDeg={doorOpenAngleDeg} doorsHiddenIn3D={doorsHiddenIn3D} drawerOpenMm={drawerOpenMm} duplicateActiveModule={duplicateActiveModule} effectiveShowDimensions={effectiveShowDimensions} engineeringAlertCollapsed={engineeringAlertCollapsed} hideEngineeringAlert={Boolean(selectedBeaconFinding)} equalizeBaysAndShelves={equalizeBaysAndShelves} flipActiveDoorDirection={flipActiveDoorDirection} handleToggleDimensions={handleToggleDimensions} live3DEngineeringReport={live3DEngineeringReport} minimalChrome={minimalChrome} moveInteriorItemToBay={moveInteriorItemToBay} paintTool3D={paintTool3D} perspCamRef={perspCamRef} project={project} redo={redo} removeActiveModule={removeActiveModule} removeBayAt={removeBayAt} removeSelectedInteriorComponent={removeSelectedInteriorComponent} removeSpaceObstacle={removeSpaceObstacle} requestRender={requestRender} restoreHoverPreviewMaterials={restoreHoverPreviewMaterials} rotateActiveModule90={rotateActiveModule90} setBayDoorType={setBayDoorType} setContextMenuTarget={setContextMenuTarget} setDoorsHiddenIn3D={setDoorsHiddenIn3D} setDrawerPlacement={setDrawerPlacement} setEngineeringAlertCollapsed={setEngineeringAlertCollapsed} setHangingRailElevation={setHangingRailElevation} setPaintTool3D={setPaintTool3D} setPlinthHeight={setPlinthHeight} setShelfElevation={setShelfElevation} setShelfThickness={setShelfThickness} setShowInteriorProps3D={setShowInteriorProps3D} showInCanvasHud={showInCanvasHud} showInteriorProps3D={showInteriorProps3D} splitBayIntoTwo={splitBayIntoTwo} stageSafeInsets={stageSafeInsets} swapModuleWithNeighbor={swapModuleWithNeighbor} toggleDoorOpen={toggleDoorOpen} toggleModuleLedLighting={toggleModuleLedLighting} undo={undo} />
         </>
         )}
       </div>

@@ -1249,7 +1249,7 @@ export function appendBaysAndDoorsGeometry(params: BaysAndDoorsParams) {
           );
       const rawBoxH = isMetalBoxSystem
         ? metalSideProfileH
-        : Math.max(72, Math.min(220, drawer.height - (hasUpperLGola || hasUpperCGola ? 36 : 26)));
+        : Math.max(70, Math.min(165, drawer.height - (hasUpperLGola || hasUpperCGola ? 64 : 56)));
       const topGolaHousingH =
         isBevel30BackingDrawer || isWoodGolaBoxDrawer
           ? 64
@@ -1444,26 +1444,36 @@ export function appendBaysAndDoorsGeometry(params: BaysAndDoorsParams) {
         thicknessAxis: "y",
       });
 
-      // 7. Left & Right Realistic Telescopic Undermount Slide Rails (strictly BELOW drawer_bottom, ABOVE carcass_bottom, recessed behind Gola/backing!)
-      const slideRecessFront = isGolaDrawer ? 28 : 4;
-      const slideD = Math.max(120, boxD - slideRecessFront);
-      const slideZ0 = boxZ0 - (pulledZ > 0 ? pulledZ * 0.48 : 0);
-      const slideH = isMetalBoxSystem ? 14 : 20;
+      // 7. Left & Right True 3-Stage Telescopic Undermount Slide Rails:
+      //    - Outer cabinet member stays FIXED on carcass side wall (closedBoxZ0, 0% travel)
+      //    - Middle synchronized carriage extends 50% of pulledZ
+      //    - Inner undermount support rail + 4D front locking device + rear hook extend 100% of pulledZ
+      //    - Strictly tucked inside the 13mm wooden drawer underside pocket (zero dangling below boxBaseY!)
+      const closedBoxZ0 = boxZ0 - pulledZ;
+      const slideRecessFront = isGolaDrawer ? 24 : 6;
+      const slideD = Math.max(140, boxD - slideRecessFront);
+      const slideH = isMetalBoxSystem ? 14 : 15;
       const slideY = isMetalBoxSystem
         ? Math.max(plinthHeight + T + 1, boxBaseY - slideH)
-        : Math.max(plinthHeight + T + 1, boxBaseY + 13 - slideH);
+        : Math.max(plinthHeight + T + 1, boxBaseY - 1);
       const slideBrandTag = (drawer.hardwareProductId || "").includes("hettich") ? "Hettich" : "Blum";
+      const slideModelTag = isMetalBoxSystem
+        ? "Legrabox"
+        : (drawer.hardwareProductId || "").toLowerCase().includes("ball") || (drawer.hardwareProductId || "").toLowerCase().includes("bily")
+        ? "Bilyalı Yan Ray"
+        : "Movento Gizli";
       components.push({
         id: `${drawer.id}_slide_left`,
         role: "drawer_slide",
-        label: `${slideBrandTag} Çekmece Rayı Sol B${bayIdx + 1}-${dIdx + 1}`,
+        label: `${slideBrandTag} ${slideModelTag} Çekmece Rayı Sol B${bayIdx + 1}-${dIdx + 1}`,
         bayIndex: bayIdx,
         dimensions: { width: 16, height: slideH, depth: slideD },
         position: {
           x: bayStartX + 1,
           y: slideY,
-          z: slideZ0,
+          z: closedBoxZ0,
         },
+        drawerPullExtensionMm: pulledZ,
         materialId: "mat_anodized_metal",
         isManufacturablePanel: false,
       });
@@ -1471,14 +1481,15 @@ export function appendBaysAndDoorsGeometry(params: BaysAndDoorsParams) {
       components.push({
         id: `${drawer.id}_slide_right`,
         role: "drawer_slide",
-        label: `${slideBrandTag} Çekmece Rayı Sağ B${bayIdx + 1}-${dIdx + 1}`,
+        label: `${slideBrandTag} ${slideModelTag} Çekmece Rayı Sağ B${bayIdx + 1}-${dIdx + 1}`,
         bayIndex: bayIdx,
         dimensions: { width: 16, height: slideH, depth: slideD },
         position: {
           x: bayStartX + bayW - 17,
           y: slideY,
-          z: slideZ0,
+          z: closedBoxZ0,
         },
+        drawerPullExtensionMm: pulledZ,
         materialId: "mat_anodized_metal",
         isManufacturablePanel: false,
       });

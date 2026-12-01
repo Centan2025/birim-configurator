@@ -240,7 +240,7 @@ describe("V7.5 — Desen Takibi Termal Etiketler, 2D Montaj Dizilimi ve Ortak Bi
         "00000000-0000-0000-0000-000000000001/configurator/glb/1763100000000-Birim_CAM_Paket.zip"
       );
 
-      const healthRes = await getR2Health(new Request("https://localhost/api/integrations/r2-upload"));
+      const healthRes = await getR2Health();
       const healthJson = await healthRes.json();
       expect(healthJson.ok).toBe(true);
       expect(healthJson.sharedWithBirimPortal).toBe(true);

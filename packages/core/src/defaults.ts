@@ -1309,8 +1309,8 @@ export function createDefaultWardrobeModule(id = "module_1"): ModuleInstance {
         ],
         hangingRails: [{ id: `${pfx}rail_1_1`, bayIndex: 1, elevationY: 1730 }],
         drawers: [
-          { id: `${pfx}drawer_1_1`, bayIndex: 1, elevationY: 0, height: 180, slideType: "soft_close" },
-          { id: `${pfx}drawer_1_2`, bayIndex: 1, elevationY: 180, height: 180, slideType: "soft_close" },
+          { id: `${pfx}drawer_1_1`, bayIndex: 1, elevationY: 0, height: 180, slideType: "soft_close", boxSystemType: "wooden_undermount", hardwareProductId: "hw_blum_movento_760h" },
+          { id: `${pfx}drawer_1_2`, bayIndex: 1, elevationY: 180, height: 180, slideType: "soft_close", boxSystemType: "wooden_undermount", hardwareProductId: "hw_blum_movento_760h" },
         ],
         specialFittings: [],
       },

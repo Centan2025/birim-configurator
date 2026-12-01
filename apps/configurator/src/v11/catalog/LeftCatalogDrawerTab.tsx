@@ -1,7 +1,7 @@
 "use client";
 import React from "react";
 import { Plus, ArrowLeft, ArrowRight, ArrowUp, Shuffle, UtensilsCrossed, Box } from "lucide-react";
-import { V3StudioModuleThumbnail } from "../../v3/components/V3StudioModuleThumbnail";
+import { V3StudioModuleThumbnail, type CatalogPreviewStyle } from "../../v3/components/V3StudioModuleThumbnail";
 import { SceneObjectThumbnail } from "../../v3/components/SceneObjectThumbnail";
 import type { V4ModuleTemplateDefinition, SceneObjectCatalogItem } from "@birim/catalog";
 import { V11_CATALOG_GROUPS, type V11CatalogGroup, type V11LeftDrawerTab } from "../v11Constants";
@@ -40,6 +40,7 @@ export interface LeftCatalogDrawerTabProps {
 }
 
 export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.memo((props) => {
+  const [previewStyle, setPreviewStyle] = React.useState<CatalogPreviewStyle>("studio_3d");
   const {
     activeGroup,
     classifyKitchenSub,
@@ -76,7 +77,7 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
               <>
                 <div className="px-4 pt-3 pb-2 space-y-2.5 shrink-0">
                   {/* 4 Görsel Ağırlıklı Ana Kategori Kartı (Kayarak Giden Gölgeli Seçici) */}
-                  <div className="relative grid grid-cols-4 gap-1.5 p-1.5 rounded-2xl bg-slate-900/[0.07] border border-white/55 shadow-inner">
+                  <div className="relative grid grid-cols-4 gap-1.5 p-1.5 rounded-2xl bg-[#111622]/90 border border-white/[0.10] shadow-inner">
                     {!searchQuery && (
                       <span
                         aria-hidden="true"
@@ -87,7 +88,7 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                             V11_CATALOG_GROUPS.findIndex((g) => g.id === activeGroup)
                           )} * (100% + 6px)), 0, 0)`,
                         }}
-                        className="pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 rounded-xl bg-[#18181B] shadow-[0_6px_16px_rgba(15,23,42,0.30)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                        className="pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 rounded-xl bg-gradient-to-br from-[#2B231A] via-[#221C16] to-[#171411] border border-[#D4A76A]/65 shadow-[0_6px_18px_rgba(212,167,106,0.20),inset_0_1px_0_rgba(245,213,165,0.20)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                       />
                     )}
                     {V11_CATALOG_GROUPS.map((grp) => {
@@ -102,8 +103,8 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                           }}
                           className={`relative z-10 py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-1 transition-all duration-250 cursor-pointer ${
                             active
-                              ? "text-white"
-                              : "bg-white/70 hover:bg-white/95 text-slate-700 hover:text-[#18181B] shadow-[0_2px_8px_rgba(15,23,42,0.08)]"
+                              ? "text-[#F5DFC0]"
+                              : "bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white border border-transparent hover:border-white/[0.08]"
                           }`}
                         >
                           {renderPrimaryGroupVisualSvg(grp.id, active)}
@@ -126,14 +127,14 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                     ] as const;
                     const kIdx = Math.max(0, kTabs.findIndex((x) => x.id === kitchenSubFilter));
                     return (
-                      <div className="relative grid grid-cols-5 gap-1 p-1 rounded-2xl bg-slate-900/[0.06] border border-white/55">
+                      <div className="relative grid grid-cols-5 gap-1 p-1 rounded-2xl bg-[#111622]/85 border border-white/[0.09]">
                         <span
                           aria-hidden="true"
                           style={{
                             width: "calc((100% - 8px - 16px) / 5)",
                             transform: `translate3d(calc(${kIdx} * (100% + 4px)), 0, 0)`,
                           }}
-                          className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-xl bg-gradient-to-br from-[#0284C7] via-[#1D4ED8] to-[#1E3A8A] shadow-[0_5px_16px_rgba(56,189,248,0.38)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                          className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-xl bg-gradient-to-br from-[#2B231A] via-[#221C16] to-[#171411] border border-[#D4A76A]/60 shadow-[0_4px_14px_rgba(212,167,106,0.18),inset_0_1px_0_rgba(245,213,165,0.18)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                         />
                         {kTabs.map((sf) => {
                           const active = kitchenSubFilter === sf.id;
@@ -149,15 +150,15 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                               onClick={() => setKitchenSubFilter(sf.id)}
                               className={`relative z-10 py-1.5 px-1 rounded-xl flex flex-col items-center gap-0.5 transition-all duration-250 cursor-pointer ${
                                 active
-                                  ? "text-white"
-                                  : "bg-white/75 hover:bg-white text-slate-700 shadow-[0_2px_6px_rgba(15,23,42,0.08)]"
+                                  ? "text-[#F5DFC0]"
+                                  : "bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white"
                               }`}
                             >
                               {renderKitchenSubFilterSvg(sf.id, active)}
                               <span className="text-[9.5px] font-bold leading-none mt-0.5">{sf.label}</span>
                               <span
                                 className={`text-[8.5px] font-mono ${
-                                  active ? "text-slate-300" : "text-slate-500"
+                                  active ? "text-[#D4A76A]" : "text-slate-400"
                                 }`}
                               >
                                 {cnt}
@@ -178,14 +179,14 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                     ] as const;
                     const wIdx = Math.max(0, wTabs.findIndex((x) => x.id === wardrobeSubFilter));
                     return (
-                      <div className="relative grid grid-cols-4 gap-1.5 p-1 rounded-2xl bg-slate-900/[0.06] border border-white/55">
+                      <div className="relative grid grid-cols-4 gap-1.5 p-1 rounded-2xl bg-[#111622]/85 border border-white/[0.09]">
                         <span
                           aria-hidden="true"
                           style={{
                             width: "calc((100% - 8px - 18px) / 4)",
                             transform: `translate3d(calc(${wIdx} * (100% + 6px)), 0, 0)`,
                           }}
-                          className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-xl bg-gradient-to-br from-[#0284C7] via-[#1D4ED8] to-[#1E3A8A] shadow-[0_5px_16px_rgba(56,189,248,0.38)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                          className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-xl bg-gradient-to-br from-[#2B231A] via-[#221C16] to-[#171411] border border-[#D4A76A]/60 shadow-[0_4px_14px_rgba(212,167,106,0.18),inset_0_1px_0_rgba(245,213,165,0.18)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                         />
                         {wTabs.map((wf) => {
                           const active = wardrobeSubFilter === wf.id;
@@ -201,15 +202,15 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                               onClick={() => setWardrobeSubFilter(wf.id)}
                               className={`relative z-10 py-1.5 px-1 rounded-xl flex flex-col items-center gap-0.5 transition-all duration-250 cursor-pointer ${
                                 active
-                                  ? "text-white"
-                                  : "bg-white/75 hover:bg-white text-slate-700 shadow-[0_2px_6px_rgba(15,23,42,0.08)]"
+                                  ? "text-[#F5DFC0]"
+                                  : "bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white"
                               }`}
                             >
                               {renderWardrobeSubFilterSvg(wf.id, active)}
                               <span className="text-[9.5px] font-bold leading-none mt-0.5">{wf.label}</span>
                               <span
                                 className={`text-[8.5px] font-mono ${
-                                  active ? "text-slate-300" : "text-slate-500"
+                                  active ? "text-[#D4A76A]" : "text-slate-400"
                                 }`}
                               >
                                 {cnt}
@@ -222,6 +223,39 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                   })()}
                 </div>
 
+                {(activeGroup !== "objects" || Boolean(searchQuery)) && (
+                <div className="px-4 pb-1.5">
+                  <div
+                    data-testid="v11-catalog-preview-style-bar"
+                    className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#111622]/90 border border-white/[0.10]"
+                  >
+                    {([
+                      { id: "studio_3d", label: "3B Vitrin", title: "Sıcak İskandinav 3B Stüdyo (üzerine gelince içini gösterir)" },
+                      { id: "interior_xray", label: "İç Röntgen", title: "Kapaksız İç Düzen: raf, askı ve çekmece görünümü" },
+                      { id: "cad_elevation", label: "2B Teknik", title: "Ölçülü 2B Mimari CAD cephe ve kapak açılım şeması" },
+                      { id: "exploded_iso", label: "Patlatılmış", title: "Demonte parça kiti ve montaj vektörleri görünümü" },
+                    ] as const).map((opt) => {
+                      const active = previewStyle === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          title={opt.title}
+                          data-testid={`v11-catalog-style-${opt.id}`}
+                          onClick={() => setPreviewStyle(opt.id)}
+                          className={`py-1.5 px-1.5 rounded-lg text-[10px] font-semibold border transition cursor-pointer ${
+                            active
+                              ? "bg-gradient-to-br from-[#2B231A] via-[#221C16] to-[#171411] border-[#D4A76A]/65 text-[#F5DFC0] shadow-[0_4px_12px_rgba(212,167,106,0.18),inset_0_1px_0_rgba(245,213,165,0.18)]"
+                              : "border-transparent text-slate-300/90 hover:text-white hover:bg-white/[0.06]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                )}
                 <div className="flex-1 overflow-y-auto px-4 pb-4 pt-1 space-y-3">
                   {/* MUTFAK & ADA ÖZEL GÖRSEL HIZLI KARTLARI */}
                   {!searchQuery && activeGroup === "kitchen" && (
@@ -520,7 +554,7 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                           </div>
                         )}
 
-                        <div className="grid grid-cols-2 gap-2.5">
+                        <div className="grid grid-cols-1 gap-2.5">
                           {filteredSceneObjects.map((obj) => (
                             <div
                               key={obj.catalogId}
@@ -534,35 +568,53 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                 setIsDraggingCatalogItem(false);
                               }}
                               title="Sahneye sürükleyip bırakın veya tıklayarak ekleyin"
-                              className="group relative p-3 rounded-2xl bg-white/90 hover:bg-white border border-[#E5DFD3] hover:border-[#141413]/40 flex flex-col justify-between gap-2 transition shadow-2xs cursor-grab active:cursor-grabbing"
+                              className="group relative rounded-2xl bg-gradient-to-br from-[#1C2331] via-[#151B26] to-[#0F141D] hover:from-[#212A3A] hover:to-[#131924] border border-white/[0.11] hover:border-[#D4A76A]/55 p-3 flex items-center gap-2.5 transition-all duration-200 shadow-[0_10px_24px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.08)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.55),0_0_18px_rgba(212,167,106,0.12)] cursor-grab active:cursor-grabbing overflow-hidden h-[132px]"
                             >
-                              <span className="absolute top-4 right-4 z-10 px-1.5 py-0.5 rounded-md bg-[#141413]/75 text-white text-[9px] font-semibold opacity-0 group-hover:opacity-100 transition pointer-events-none">
-                                ⠿ Sürükle
-                              </span>
+                              <div
+                                className="pointer-events-none absolute -right-8 -top-8 w-36 h-36 rounded-full opacity-35 group-hover:opacity-55 transition"
+                                style={{
+                                  background:
+                                    "radial-gradient(circle, rgba(212,167,106,0.20) 0%, rgba(15,20,29,0) 70%)",
+                                }}
+                              />
+
                               <button
                                 type="button"
                                 draggable={false}
                                 onClick={() => onAddSceneObject(obj.catalogId)}
-                                className="w-full text-left flex flex-col cursor-pointer"
+                                className="relative z-10 w-[52%] text-left flex flex-col justify-between h-full cursor-pointer pr-1"
                               >
-                                <div className="w-full h-24 rounded-xl bg-[#F6F3EC] flex items-center justify-center mb-2 overflow-hidden p-1.5 pointer-events-none">
-                                  <SceneObjectThumbnail item={obj} />
+                                <div className="space-y-1">
+                                  <div className="text-[12.5px] font-bold text-[#F8FAFC] leading-snug line-clamp-2">
+                                    {obj.name}
+                                  </div>
+                                  <div className="text-[10.5px] font-mono text-slate-400">
+                                    {fmtLen(obj.defaultDimensions.width, false)}×{fmtLen(obj.defaultDimensions.depth)}
+                                  </div>
+                                  <div className="w-7 h-[2px] rounded-full bg-gradient-to-r from-[#D4A76A] to-[#D4A76A]/15 mt-1" />
                                 </div>
-                                <div className="text-xs font-semibold text-[#141413] leading-snug line-clamp-2">
-                                  {obj.name}
-                                </div>
-                                <div className="text-[10px] font-mono text-[#78716C] mt-0.5">
-                                  {fmtLen(obj.defaultDimensions.width, false)}×{fmtLen(obj.defaultDimensions.depth)}
-                                </div>
+                                <span className="text-[10px] font-medium text-slate-400 group-hover:text-[#E5B87B] transition">
+                                  Sürükle veya ekle
+                                </span>
                               </button>
+
                               <button
                                 type="button"
                                 draggable={false}
                                 onClick={() => onAddSceneObject(obj.catalogId)}
-                                className="w-full h-7 rounded-full bg-[#141413] hover:bg-[#292524] text-white text-[10.5px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                                className="relative z-10 flex-1 h-[108px] flex items-center justify-center cursor-pointer pr-5 pointer-events-auto"
                               >
-                                <Plus className="w-3 h-3" />
-                                <span>Sahneye Ekle</span>
+                                <SceneObjectThumbnail item={obj} className="w-full h-full object-contain" />
+                              </button>
+
+                              <button
+                                type="button"
+                                draggable={false}
+                                onClick={() => onAddSceneObject(obj.catalogId)}
+                                title="Sahneye Ekle"
+                                className="absolute bottom-2.5 right-2.5 z-20 w-7 h-7 rounded-lg bg-[#202735]/95 hover:bg-[#D4A76A] border border-[#D4A76A]/45 text-[#E5B87B] hover:text-[#11151C] flex items-center justify-center shadow-[0_6px_14px_rgba(0,0,0,0.45)] transition cursor-pointer"
+                              >
+                                <Plus className="w-3.5 h-3.5 stroke-[2.4]" />
                               </button>
                             </div>
                           ))}
@@ -575,9 +627,9 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                               onChangeDrawer(null);
                               onOpenCapsuleAndGlbHub("custom_glb");
                             }}
-                            className="w-full py-2.5 px-3.5 rounded-2xl bg-white hover:bg-[#EFECE4] border border-[#DED8CC] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                            className="w-full py-2.5 px-3.5 rounded-2xl bg-[#181F2C] hover:bg-[#212A3A] border border-[#D4A76A]/35 text-[#F5DFC0] text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer"
                           >
-                            <Box className="w-3.5 h-3.5 text-[#8C7A6B]" />
+                            <Box className="w-3.5 h-3.5 text-[#E5B87B]" />
                             <span>+ Dışarıdan Özel 3B Model (.GLB) Yükle</span>
                           </button>
                         )}
@@ -594,10 +646,18 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                             {filteredTemplates.length} model
                           </span>
                         </div>
-                        <div className="grid grid-cols-2 gap-2.5 content-start">
+                        <div className="grid grid-cols-1 gap-2.5 content-start">
                           {filteredTemplates.map((tpl) => {
                             const minVal = fmtLen(tpl.dimensionLimits.minW, false);
                             const maxVal = fmtLen(tpl.dimensionLimits.maxW, false);
+                            const nameLower = tpl.name.toLowerCase();
+                            const isSlidingTpl =
+                              nameLower.includes("sürgü") || tpl.templateId.includes("sliding");
+                            const isDrawerTpl =
+                              nameLower.includes("çekmece") || tpl.templateId.includes("drawer");
+                            const isFourDoor = nameLower.includes("dört") || tpl.templateId.includes("4door");
+                            const isThreeDoor = nameLower.includes("üç") || tpl.templateId.includes("3door");
+                            const isDoubleDoor = nameLower.includes("çift") || nameLower.includes("iki") || tpl.templateId.includes("2door");
                             const isKitchenTpl =
                               tpl.familyId === "fam_kitchen_base" ||
                               tpl.familyId === "fam_kitchen_wall" ||
@@ -607,32 +667,6 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                             const kSub = isKitchenTpl ? classifyKitchenSub(tpl) : null;
                             const isWallUpper =
                               kSub === "wall" || tpl.familyId === "fam_kitchen_wall";
-                            const kitchenBadge =
-                              kSub === "wall"
-                                ? {
-                                    label: "⬆ ÜST DOLAP",
-                                    cls: "bg-violet-500/30 border-violet-400/80 text-violet-100",
-                                    cardRing: "border-violet-400/40",
-                                  }
-                                : kSub === "base"
-                                ? {
-                                    label: "⬇ ALT DOLAP",
-                                    cls: "bg-sky-500/28 border-sky-400/80 text-sky-100",
-                                    cardRing: "border-sky-400/40",
-                                  }
-                                : kSub === "tall"
-                                ? {
-                                    label: "↕ BOY KULE",
-                                    cls: "bg-amber-500/28 border-amber-400/80 text-amber-100",
-                                    cardRing: "border-amber-400/40",
-                                  }
-                                : kSub === "corner"
-                                ? {
-                                    label: "◢ KÖŞE DOLAP",
-                                    cls: "bg-emerald-500/28 border-emerald-400/80 text-emerald-100",
-                                    cardRing: "border-emerald-400/40",
-                                  }
-                                : null;
 
                             return (
                               <div
@@ -647,89 +681,133 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                   setActiveDraggedTemplateId(null);
                                   setIsDraggingCatalogItem(false);
                                 }}
-                                title="3B sahneye veya 2B plana sürükleyip bırakın (mıknatıslı hizalama aktif)"
-                                className={`group relative rounded-2xl bg-white/90 hover:bg-white border p-2.5 flex flex-col justify-between transition shadow-[0_10px_24px_rgba(0,0,0,0.30)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.42)] cursor-grab active:cursor-grabbing ${
-                                  kitchenBadge ? kitchenBadge.cardRing : "border-[#E5DFD3]"
-                                }`}
+                                title="3B sahneye sürükleyin veya tıklayarak uygulayın"
+                                className="group relative rounded-2xl bg-gradient-to-br from-[#1C2331] via-[#151B26] to-[#0F141D] hover:from-[#212A3A] hover:to-[#131924] border border-white/[0.11] hover:border-[#D4A76A]/55 p-3 flex items-stretch gap-2 transition-all duration-200 shadow-[0_12px_28px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] hover:shadow-[0_16px_34px_rgba(0,0,0,0.58),0_0_20px_rgba(212,167,106,0.12)] cursor-grab active:cursor-grabbing overflow-hidden h-[192px]"
                               >
-                                {kitchenBadge ? (
-                                  <span
-                                    className={`absolute top-3.5 left-3.5 z-10 px-2 py-0.5 rounded-md border text-[9.5px] font-extrabold tracking-wide backdrop-blur-md shadow-sm pointer-events-none ${kitchenBadge.cls}`}
-                                  >
-                                    {kitchenBadge.label}
-                                  </span>
-                                ) : (
-                                  <span className="absolute top-3.5 left-3.5 z-10 px-2 py-0.5 rounded-md bg-black/55 border border-white/25 text-slate-100 text-[9px] font-bold backdrop-blur-md shadow-sm pointer-events-none">
-                                    {tpl.name.toLowerCase().includes("sürgü") || tpl.templateId.includes("sliding")
-                                      ? "↔ Sürgülü"
-                                      : tpl.name.toLowerCase().includes("açık") || tpl.templateId.includes("open")
-                                      ? "▦ Açık Raf"
-                                      : "▯ Menteşeli"}
-                                  </span>
-                                )}
-                                <span title="Sürükleyip sahneye bırak" className="absolute top-3 right-3 z-10 w-6 h-6 rounded-lg bg-black/65 border border-white/20 text-white text-xs font-bold flex items-center justify-center opacity-0 group-hover:opacity-100 transition pointer-events-none">
-                                  ⠿
-                                </span>
-                                <button
-                                  type="button"
-                                  draggable={false}
-                                  onClick={() => onApplyTemplateToActive(tpl.templateId)}
-                                  className="w-full text-left flex flex-col items-center cursor-pointer"
-                                >
-                                  {/* REAL 3D PBR ARCHITECTURAL SHOWROOM RENDER THUMBNAIL */}
-                                  <V3StudioModuleThumbnail template={tpl} isWallUpper={isWallUpper} />
-                                  <div className="w-full text-xs font-bold text-[#141413] leading-snug line-clamp-2">
-                                    {tpl.name}
-                                  </div>
-                                  <div className="w-full text-[10.5px] font-mono text-[#78716C] mt-0.5">
-                                    {minVal === maxVal ? `${minVal} ${displayUnit}` : `${minVal}–${maxVal} ${displayUnit}`}
-                                  </div>
-                                </button>
+                                {/* Subtle warm ambient glow behind the 3D cutaway */}
+                                <div
+                                  className="pointer-events-none absolute -right-8 -top-8 w-44 h-44 rounded-full opacity-35 group-hover:opacity-55 transition"
+                                  style={{
+                                    background:
+                                      "radial-gradient(circle, rgba(212,167,106,0.22) 0%, rgba(15,20,29,0) 70%)",
+                                  }}
+                                />
 
-                                {/* V89 KAPSÜL DÜĞME BAR: [ ← ]  ( 🔀 )  [ → ] */}
-                                <div className="mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between gap-1.5">
-                                  <button
-                                    type="button"
-                                    draggable={false}
-                                    data-testid={`v40-add-left-${tpl.templateId}`}
-                                    onClick={() => onAppendTemplateAdjacent(tpl.templateId, "left")}
-                                    title="Seçili modülün SOL tarafına ekle"
-                                    className="flex-1 h-9 rounded-full bg-gradient-to-b from-[#444C5C] to-[#2C3341] hover:from-[#525B6E] hover:to-[#353E4F] hover:scale-[1.03] active:scale-95 text-slate-100 leading-none flex items-center justify-center border border-white/15 shadow-[0_6px_14px_rgba(0,0,0,0.42),inset_0_1px_0.5px_rgba(255,255,255,0.22)] transition cursor-pointer"
-                                  >
-                                    <ArrowLeft className="w-[16px] h-[16px] stroke-[2.35] block" />
-                                  </button>
+                                {/* LEFT COLUMN: Bronze Icon Badge + Bold Title + Dimension Range + Bronze Accent Bar + Subtle Actions */}
+                                <div className="relative z-10 w-[39%] flex flex-col justify-between pr-0.5">
                                   <button
                                     type="button"
                                     draggable={false}
                                     onClick={() => onApplyTemplateToActive(tpl.templateId)}
-                                    title="Seçili mevcut modülü bu modelle değiştir"
-                                    className="w-11 h-9 rounded-full bg-gradient-to-b from-[#343B49] to-[#1F2531] hover:from-[#3F4758] hover:to-[#272F3E] hover:scale-105 active:scale-95 border-[1.5px] border-[#C99F78]/85 text-[#E4BC96] leading-none flex items-center justify-center shadow-[0_0_14px_rgba(201,159,120,0.42),0_6px_14px_rgba(0,0,0,0.48),inset_0_1px_0.5px_rgba(255,255,255,0.18)] transition cursor-pointer shrink-0"
+                                    className="text-left cursor-pointer space-y-1.5"
                                   >
-                                    <Shuffle className="w-[15px] h-[15px] stroke-[2.25] block" />
+                                    {/* Minimalist Bronze-Framed Module Glyph */}
+                                    <div className="w-7 h-7 rounded-lg bg-[#232A38]/90 border border-[#D4A76A]/40 text-[#E5B87B] flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                                      <svg viewBox="0 0 20 20" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
+                                        {isSlidingTpl ? (
+                                          <>
+                                            <rect x="2.5" y="3.5" width="15" height="13" rx="1.2" />
+                                            <line x1="10" y1="3.5" x2="10" y2="16.5" />
+                                            <path d="M6 10h2.2M11.8 10H14" />
+                                          </>
+                                        ) : isDrawerTpl ? (
+                                          <>
+                                            <rect x="3" y="3.5" width="14" height="13" rx="1.2" />
+                                            <line x1="3" y1="8" x2="17" y2="8" />
+                                            <line x1="3" y1="12.2" x2="17" y2="12.2" />
+                                            <line x1="8.5" y1="5.8" x2="11.5" y2="5.8" />
+                                            <line x1="8.5" y1="10.1" x2="11.5" y2="10.1" />
+                                          </>
+                                        ) : isFourDoor ? (
+                                          <>
+                                            <rect x="2" y="3.5" width="16" height="13" rx="1.2" />
+                                            <line x1="6" y1="3.5" x2="6" y2="16.5" />
+                                            <line x1="10" y1="3.5" x2="10" y2="16.5" />
+                                            <line x1="14" y1="3.5" x2="14" y2="16.5" />
+                                          </>
+                                        ) : isThreeDoor ? (
+                                          <>
+                                            <rect x="2.5" y="3.5" width="15" height="13" rx="1.2" />
+                                            <line x1="7.5" y1="3.5" x2="7.5" y2="16.5" />
+                                            <line x1="12.5" y1="3.5" x2="12.5" y2="16.5" />
+                                          </>
+                                        ) : isDoubleDoor ? (
+                                          <>
+                                            <rect x="3" y="3.5" width="14" height="13" rx="1.2" />
+                                            <line x1="10" y1="3.5" x2="10" y2="16.5" />
+                                          </>
+                                        ) : (
+                                          <>
+                                            <rect x="4" y="3" width="12" height="14" rx="1.2" />
+                                            <circle cx="13.2" cy="10" r="0.8" fill="currentColor" stroke="none" />
+                                          </>
+                                        )}
+                                      </svg>
+                                    </div>
+
+                                    <div className="text-[13px] font-bold text-[#F8FAFC] leading-snug tracking-[-0.01em] line-clamp-2 pt-0.5">
+                                      {tpl.name}
+                                    </div>
+                                    <div className="text-[11px] font-mono text-slate-400">
+                                      {minVal === maxVal
+                                        ? `${minVal} ${displayUnit}`
+                                        : `${minVal}–${maxVal} ${displayUnit}`}
+                                    </div>
+                                    {/* Signature Warm Bronze Accent Line */}
+                                    <div className="w-8 h-[2px] rounded-full bg-gradient-to-r from-[#D4A76A] to-[#D4A76A]/15 mt-1.5" />
                                   </button>
-                                  {isWallUpper && (
+
+                                  {/* Compact Quick-Action Strip (Left Insert + Swap) */}
+                                  <div className="mt-2.5 flex items-center gap-1.5">
                                     <button
                                       type="button"
                                       draggable={false}
-                                      data-testid={`v40-add-above-${tpl.templateId}`}
-                                      onClick={() => onAppendTemplateAdjacent(tpl.templateId, "above")}
-                                      title="Seçili alt dolabın ÜSTÜNE (145 cm duvar kotuna) ekle"
-                                      className="w-9 h-9 rounded-full bg-gradient-to-b from-[#444C5C] to-[#2C3341] hover:from-violet-600 hover:to-indigo-700 hover:scale-105 active:scale-95 border border-violet-300/45 text-violet-200 leading-none flex items-center justify-center shadow-[0_6px_14px_rgba(0,0,0,0.42),inset_0_1px_0.5px_rgba(255,255,255,0.2)] transition cursor-pointer shrink-0"
+                                      data-testid={`v40-add-left-${tpl.templateId}`}
+                                      onClick={() => onAppendTemplateAdjacent(tpl.templateId, "left")}
+                                      title="Seçili modülün SOL tarafına ekle"
+                                      className="h-7 px-2 rounded-lg bg-[#1F2634]/90 hover:bg-[#2A3346] border border-white/[0.12] hover:border-white/[0.25] text-slate-200 hover:text-white text-[10px] font-semibold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
                                     >
-                                      <ArrowUp className="w-[15px] h-[15px] stroke-[2.35] block" />
+                                      <Plus className="w-3 h-3 stroke-[2.2] text-slate-300" />
+                                      <span>Sol</span>
                                     </button>
-                                  )}
-                                  <button
-                                    type="button"
-                                    draggable={false}
-                                    data-testid={`v40-add-right-${tpl.templateId}`}
-                                    onClick={() => onAppendTemplateAdjacent(tpl.templateId, "right")}
-                                    title="Seçili modülün SAĞ tarafına ekle"
-                                    className="flex-1 h-9 rounded-full bg-gradient-to-b from-[#444C5C] to-[#2C3341] hover:from-[#525B6E] hover:to-[#353E4F] hover:scale-[1.03] active:scale-95 text-slate-100 leading-none flex items-center justify-center border border-white/15 shadow-[0_6px_14px_rgba(0,0,0,0.42),inset_0_1px_0.5px_rgba(255,255,255,0.22)] transition cursor-pointer"
-                                  >
-                                    <ArrowRight className="w-[16px] h-[16px] stroke-[2.35] block" />
-                                  </button>
+                                    <button
+                                      type="button"
+                                      draggable={false}
+                                      onClick={() => onApplyTemplateToActive(tpl.templateId)}
+                                      title="Seçili mevcut modülü bu modelle değiştir"
+                                      className="h-7 px-2 rounded-lg bg-[#202735]/90 hover:bg-[#D4A76A]/20 border border-[#D4A76A]/40 text-[#E5B87B] text-[10px] font-semibold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
+                                    >
+                                      <Shuffle className="w-3 h-3 stroke-[2.2]" />
+                                      <span>Değiştir</span>
+                                    </button>
+                                  </div>
                                 </div>
+
+                                {/* RIGHT COLUMN: Floating Architectural 3D Cutaway / X-Ray / Exploded / 2D Blueprint */}
+                                <button
+                                  type="button"
+                                  draggable={false}
+                                  onClick={() => onApplyTemplateToActive(tpl.templateId)}
+                                  className="relative z-10 flex-1 flex items-center justify-center h-[176px] cursor-pointer pr-1"
+                                >
+                                  <V3StudioModuleThumbnail
+                                    template={tpl}
+                                    isWallUpper={isWallUpper}
+                                    previewStyle={previewStyle}
+                                  />
+                                </button>
+
+                                {/* Signature Bottom-Right Bronze '+' Add Button */}
+                                <button
+                                  type="button"
+                                  draggable={false}
+                                  data-testid={`v40-add-right-${tpl.templateId}`}
+                                  onClick={() => onAppendTemplateAdjacent(tpl.templateId, "right")}
+                                  title="Seçili modülün SAĞ tarafına ekle"
+                                  className="absolute bottom-2.5 right-2.5 z-20 w-7 h-7 rounded-lg bg-[#202735]/95 hover:bg-[#D4A76A] border border-[#D4A76A]/45 text-[#E5B87B] hover:text-[#11151C] flex items-center justify-center shadow-[0_6px_14px_rgba(0,0,0,0.45)] transition cursor-pointer"
+                                >
+                                  <Plus className="w-3.5 h-3.5 stroke-[2.4]" />
+                                </button>
                               </div>
                             );
                           })}

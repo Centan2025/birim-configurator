@@ -281,8 +281,7 @@ export function buildPanelAndDoorProfileMesh(ctx: ComponentMeshBuildContext): TH
       !isTranslucentGlassFront &&
       !(material as THREE.MeshPhysicalMaterial)?.transparent &&
       (comp.role === "door_left" ||
-        comp.role === "door_right" ||
-        comp.role === "drawer_front")
+        comp.role === "door_right")
     ) {
       const fugaPlate = new THREE.Mesh(box, fugaShadowGapMat);
       fugaPlate.scale.set(

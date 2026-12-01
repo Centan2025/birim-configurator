@@ -91,7 +91,12 @@ export function finalizeHandlesIslandAndHardwareGeometry(
         isTopAtCabinetCeiling: carcassMeta?.isTopAtCabinetCeiling,
         emitTopLGola: carcassMeta?.emitTopLGola,
         emitIntermediateCGola: carcassMeta?.emitIntermediateCGola,
-        handleOrientation: bay.door.handleOrientation,
+        handleOrientation:
+          bay.door.handleOrientation && bay.door.handleOrientation !== "auto"
+            ? bay.door.handleOrientation
+            : (bay.specialFittings || []).some((sf) => sf.type === "waste_bin")
+            ? "horizontal"
+            : bay.door.handleOrientation,
         handleOffsetY:
           front.role !== "drawer_front" && front.dimensions.height < 420
             ? undefined
@@ -113,8 +118,12 @@ export function finalizeHandlesIslandAndHardwareGeometry(
 
     // Emit visible 3D/2D concealed hinge cups & mounting plates along the hinge edge of hinged doors
     const dSys = bay.door.doorSystemId || inferDoorSystemIdFromType(bay.door.type);
+    const bayHasFrontPullout = (bay.specialFittings || []).some(
+      (sf) => sf.type === "waste_bin" || sf.type === "spice_pullout" || sf.type === "pantry_pullout"
+    );
     const isHingedLeaf =
       (front.role === "door_left" || front.role === "door_right") &&
+      !bayHasFrontPullout &&
       !dSys.startsWith("sliding") &&
       !dSys.startsWith("lift") &&
       dSys !== "tambour_roller" &&

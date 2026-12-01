@@ -277,18 +277,42 @@ export function useAdapterHardwareLedMaterialAndDeleteActions(
         ? "blum_movento"
         : "blum_legrabox";
 
+      const hwLow = hardwareProductId.toLowerCase();
+      const targetBoxSys: import("@birim/core").DrawerBoxSystemType = hwLow.includes("avantech") || hwLow.includes("hettich")
+        ? "metal_box_avantech"
+        : hwLow.includes("legrabox")
+        ? "metal_box_legrabox"
+        : hwLow.includes("tandembox")
+        ? "metal_box_tandembox"
+        : "wooden_undermount";
+      const selCompId = st.selectedComponentId || "";
+      let matchedSingleDrawerId: string | null = null;
+      if (selCompId) {
+        for (const b of mod.bays) {
+          const hit = (b.drawers || []).find((d) => selCompId === d.id || selCompId.startsWith(`${d.id}_`));
+          if (hit) {
+            matchedSingleDrawerId = hit.id;
+            break;
+          }
+        }
+      }
+
       commitActiveModuleUpdate((nextMod) => {
         nextMod.carcass.drawerDrillingSetId = drillingSetId;
         nextMod.bays = nextMod.bays.map((b, bIdx) => {
-          if (!applyAllBays && bIdx !== safeBayIndex) return b;
+          if (!matchedSingleDrawerId && !applyAllBays && bIdx !== safeBayIndex) return b;
           return {
             ...b,
-            drawers: b.drawers.map((d) => ({
-              ...d,
-              hardwareProductId,
-              nominalLengthMm: targetNl,
-              slideType: slideTypeOverride || d.slideType || "soft_close",
-            })),
+            drawers: b.drawers.map((d) => {
+              if (matchedSingleDrawerId && d.id !== matchedSingleDrawerId) return d;
+              return {
+                ...d,
+                boxSystemType: targetBoxSys,
+                hardwareProductId,
+                nominalLengthMm: targetNl,
+                slideType: slideTypeOverride || d.slideType || "soft_close",
+              };
+            }),
           };
         });
         return nextMod;

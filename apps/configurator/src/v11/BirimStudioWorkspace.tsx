@@ -303,7 +303,7 @@ export const BirimStudioWorkspace: React.FC<BirimStudioWorkspaceProps> = ({
     }
   }, []);
   const handleChangeExperienceTier = useCallback(
-    (nextTier: ReturnType<typeof useConfiguratorStore.getState>["userExperienceTier"]) => {
+    (nextTier: "simple" | "pro" | "factory") => {
       setExperienceTier(nextTier);
       if (nextTier !== "simple" && typeof window !== "undefined" && window.innerWidth >= 1024) {
         setIsInspectorOpen(true);

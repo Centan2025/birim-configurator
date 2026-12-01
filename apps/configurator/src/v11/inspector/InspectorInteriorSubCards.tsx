@@ -499,6 +499,46 @@ export const InspectorBayDrawersRailsFittingsList: React.FC<InspectorBayDrawersR
                                       }))
                                 }
                               />
+                              <StudioSelect
+                                ariaLabel={`Çekmece ${i + 1} Kasa/Ray Sistemi`}
+                                size="sm"
+                                className="w-24"
+                                value={
+                                  dr.boxSystemType ||
+                                  ((dr.hardwareProductId || "").toLowerCase().includes("legrabox")
+                                    ? "metal_box_legrabox"
+                                    : (dr.hardwareProductId || "").toLowerCase().includes("tandembox")
+                                    ? "metal_box_tandembox"
+                                    : (dr.hardwareProductId || "").toLowerCase().includes("avantech")
+                                    ? "metal_box_avantech"
+                                    : activeModule.carcass.drawerBoxSystem || "wooden_undermount")
+                                }
+                                onChange={(val) => {
+                                  const nextSys = val as DrawerBoxSystemType;
+                                  const nextHwId =
+                                    nextSys === "metal_box_legrabox"
+                                      ? dr.height >= 220 ? "hw_blum_legrabox_c70" : "hw_blum_legrabox_m40"
+                                      : nextSys === "metal_box_tandembox"
+                                      ? "hw_blum_tandembox_m30"
+                                      : nextSys === "metal_box_avantech"
+                                      ? "hw_hettich_avantech_m"
+                                      : "hw_blum_movento_760h";
+                                  onSetDrawerPlacement(
+                                    safeBayIdx,
+                                    dr.id,
+                                    dr.elevationY,
+                                    dr.height,
+                                    true,
+                                    { boxSystemType: nextSys, hardwareProductId: nextHwId } as Parameters<NonNullable<RightParametricInspectorProps["onSetDrawerPlacement"]>>[5]
+                                  );
+                                }}
+                                options={[
+                                  { value: "wooden_undermount", label: "Ahşap" },
+                                  { value: "metal_box_legrabox", label: "Legrabox" },
+                                  { value: "metal_box_tandembox", label: "Tandembox" },
+                                  { value: "metal_box_avantech", label: "AvanTech" },
+                                ]}
+                              />
                               {!isSlidingBay && (
                                 <button
                                   type="button"

@@ -166,6 +166,51 @@ export function syncAllModulesToStructuralObstacles(project: DesignProject): boo
     const prevCutoutsSig = JSON.stringify(mod.utilityCutouts || []);
     const nextCutoutsSig = JSON.stringify(mergedCutouts);
 
+    // Sync drawer runner nominalLengthMm (NL) in BOM & 3D to the remaining clear depth in front of any intersecting column
+    const STANDARD_NLS = [600, 550, 500, 450, 400, 350, 300, 270];
+    const T_mod = mod.carcass.panelThickness || 18;
+    const plinth_mod = mod.carcass.plinthHeight ?? 80;
+    const bayCount = Math.max(1, mod.bays.length);
+    const defaultBayW = (W - (bayCount + 1) * T_mod) / bayCount;
+    let curBayX = T_mod;
+    for (let bi = 0; bi < mod.bays.length; bi++) {
+      const bay = mod.bays[bi];
+      const bw = bay.customWidth || defaultBayW;
+      const bx1 = curBayX;
+      const bx2 = curBayX + bw;
+      curBayX = bx2 + T_mod;
+
+      for (const drw of bay.drawers || []) {
+        const dy1 = plinth_mod + T_mod + drw.elevationY;
+        const dy2 = dy1 + drw.height;
+        const colHits = nextNotches.filter(
+          (n) =>
+            n.obstacleType !== "beam" &&
+            n.localMinX < bx2 - 2 &&
+            n.localMaxX > bx1 + 2 &&
+            n.localMinY < dy2 - 2 &&
+            n.localMaxY > dy1 + 2
+        );
+        if (colHits.length > 0) {
+          const maxNotchZ = Math.max(...colHits.map((n) => n.localMaxZ));
+          const clearDepth = D - maxNotchZ - 15 - (drw.isInternal ? 24 : 20);
+          const fitNl = STANDARD_NLS.find((nl) => nl <= clearDepth - 10) ?? 270;
+          if (drw.nominalLengthMm !== fitNl) {
+            drw.nominalLengthMm = fitNl;
+            anyChanged = true;
+          }
+        } else if (prevNotches && prevNotches.length > 0) {
+          // Column removed/moved away -> restore optimal full-depth NL
+          const fullClear = D - 28;
+          const fullNl = STANDARD_NLS.find((nl) => nl <= fullClear) ?? 500;
+          if (drw.nominalLengthMm !== fullNl) {
+            drw.nominalLengthMm = fullNl;
+            anyChanged = true;
+          }
+        }
+      }
+    }
+
     if (prevSig !== nextSig || prevCutoutsSig !== nextCutoutsSig) {
       (mod.carcass as unknown as { structuralNotches?: StructuralObstacleNotch[] }).structuralNotches =
         nextNotches.length > 0 ? nextNotches : undefined;

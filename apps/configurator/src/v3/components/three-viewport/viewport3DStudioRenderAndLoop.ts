@@ -496,6 +496,9 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
         hiddenSceneObjs: Array<{ obj: THREE.Object3D; prevVis: boolean }>;
         prevBg: THREE.Color | THREE.Texture | null;
         prevShadowEnabled: boolean;
+          prevExposure?: number;
+          groupHighlightMats?: Map<string, THREE.LineBasicMaterial>;
+          cabBox?: THREE.Box3;
         tempLights: THREE.Light[];
         tempEdgeLines: THREE.LineSegments[];
         tempHardwareGroup: THREE.Group | null;
@@ -536,9 +539,7 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
           // 1. Unbatch merged static carcass meshes so every single panel moves independently
           curMeshGrp.children.forEach((modGrp) => {
             try {
-              if (modGrp instanceof THREE.Group) {
-                unbatchStaticModuleMeshes(modGrp);
-              }
+              unbatchStaticModuleMeshes(modGrp);
             } catch {
               // ignore non-module children
             }
@@ -570,21 +571,23 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
             }
           });
 
-          // 3. Horizonless solid Rani-style slate-blue backdrop + 3-way bright studio lighting (ZERO black interior!)
+          // 3. Luxury Scandinavian Warm Limestone Studio Cyclorama + Warm/Cool 3-Point Architectural Lighting + AgX Color Grading
           const prevBg = curScene.background;
           const prevShadowEnabled = curRenderer.shadowMap.enabled;
+          const prevExposure = curRenderer.toneMappingExposure;
           curRenderer.shadowMap.enabled = false;
-          curScene.background = new THREE.Color(0x537b96);
+          curRenderer.toneMappingExposure = 1.02;
+          curScene.background = new THREE.Color(0xeae5dc);
 
-          // Balanced realistic architectural lighting (zero blowout/glare, clear tonal separation on white interiors!)
-          const hemi = new THREE.HemisphereLight(0xf8fafc, 0x64748b, 0.55);
-          const amb = new THREE.AmbientLight(0xf1f5f9, 0.34);
-          const key = new THREE.DirectionalLight(0xfffaf0, 0.88);
-          key.position.set(2400, 3200, 4800);
-          const fill = new THREE.DirectionalLight(0xdbeafe, 0.38);
-          fill.position.set(-3000, 1900, 3800);
-          const rim = new THREE.DirectionalLight(0xe2e8f0, 0.28);
-          rim.position.set(0, 3600, -3200);
+          // High-craft 3-point product studio lighting (warm sunlit key, cool sky fill, champagne rim for crisp wood & white edge separation)
+          const hemi = new THREE.HemisphereLight(0xffffff, 0xb8afa2, 0.48);
+          const amb = new THREE.AmbientLight(0xf7f4ee, 0.24);
+          const key = new THREE.DirectionalLight(0xfff3e0, 1.04);
+          key.position.set(2600, 3400, 4600);
+          const fill = new THREE.DirectionalLight(0xdceeff, 0.44);
+          fill.position.set(-3100, 1950, 3600);
+          const rim = new THREE.DirectionalLight(0xfff7e6, 0.38);
+          rim.position.set(-400, 3700, -3000);
           const tempLights: THREE.Light[] = [hemi, amb, key, fill, rim];
           tempLights.forEach((l) => curScene.add(l));
 
@@ -840,14 +843,22 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
           const fitW = (cabSize.x * 0.80) / (Math.tan(fovRad / 2) * Math.max(1.2, curCam.aspect));
           const heroDist = Math.max(2500, fitH, fitW);
 
-          // Add crisp subtle architectural edge outlines to every real panel so white interior parts read clearly
+          // Add crisp architectural edge outlines + per-group warm copper active-step highlight edges!
           const tempEdgeLines: THREE.LineSegments[] = [];
           const sharedEdgeMat = new THREE.LineBasicMaterial({
             color: 0x475569,
             transparent: true,
             opacity: 0.34,
           });
+          const groupHighlightMats = new Map<string, THREE.LineBasicMaterial>();
           for (const grp of groups) {
+            const hlMat = new THREE.LineBasicMaterial({
+              color: 0xd97706,
+              transparent: true,
+              opacity: 0,
+              depthTest: true,
+            });
+            groupHighlightMats.set(grp.id, hlMat);
             for (const mem of grp.members) {
               try {
                 if (mem.obj.geometry) {
@@ -857,6 +868,14 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
                   eLine.userData = { __birimVideoTempEdge: true };
                   mem.obj.add(eLine);
                   tempEdgeLines.push(eLine);
+
+                  const hlGeo = eGeo.clone();
+                  const hlLine = new THREE.LineSegments(hlGeo, hlMat);
+                  hlLine.scale.set(1.004, 1.004, 1.004);
+                  hlLine.raycast = () => {};
+                  hlLine.userData = { __birimVideoTempEdge: true };
+                  mem.obj.add(hlLine);
+                  tempEdgeLines.push(hlLine);
                 }
               } catch {
                 // skip exotic geometry
@@ -986,7 +1005,7 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
               const defaultBayW = (mod.dimensions.width - (bayCount + 1) * pT) / bayCount;
               let cursorX = pT;
               for (const b of mod.bays) {
-                const bw = b.customWidth && b.customWidth > 120 ? b.customWidth : defaultBayW;
+                const bw = b.customWidthMm && b.customWidthMm > 120 ? b.customWidthMm : defaultBayW;
                 for (const sh of b.shelves || []) {
                   if (sh.isFixed || sh.isAdjustable === false) continue;
                   const sy = baseY + sh.elevationY;
@@ -1030,6 +1049,9 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
             hiddenSceneObjs,
             prevBg,
             prevShadowEnabled,
+            prevExposure,
+            groupHighlightMats,
+            cabBox,
             tempLights,
             tempEdgeLines,
             tempHardwareGroup,
@@ -1066,6 +1088,10 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
               grp.totalInStage,
               grp.role
             );
+            const hlMat = s.groupHighlightMats?.get(grp.id);
+            if (hlMat) {
+              hlMat.opacity = pose.visible && pose.activeHighlight ? Math.min(0.95, pose.activeHighlight) : 0;
+            }
 
             for (const mem of grp.members) {
               mem.obj.matrixAutoUpdate = true;
@@ -1152,62 +1178,12 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
             const settleU = Math.min(1, buildT / 0.06);
             const settleEase = 1 - Math.pow(1 - settleU, 3);
 
-            // Stage-specific close-up focus offset & zoom multiplier
-            let focusOffsetY = 0;
-            let focusOffsetX = 0;
-            let zoomFactor = 1.0;
-            let stageAzim = -0.22 + buildT * 0.50;
-
-            if (tNorm < 0.32) {
-              // Plinth & base close-up
-              const p = (tNorm - 0.21) / 0.11;
-              const zoomPulse = Math.sin(p * Math.PI);
-              focusOffsetY = -s.cabinetCenter.y * 0.55 * zoomPulse;
-              zoomFactor = 1.0 - 0.32 * zoomPulse;
-              stageAzim = -0.34;
-            } else if (tNorm < 0.46) {
-              // Carcass upper corner Minifix close-up
-              const p = (tNorm - 0.32) / 0.14;
-              const zoomPulse = Math.sin(p * Math.PI);
-              focusOffsetY = s.cabinetCenter.y * 0.42 * zoomPulse;
-              focusOffsetX = -220 * zoomPulse;
-              zoomFactor = 1.02 - 0.30 * zoomPulse;
-              stageAzim = -0.26 + p * 0.24;
-            } else if (tNorm < 0.56) {
-              // Back panel groove 3/4 rear-side angle
-              const p = (tNorm - 0.46) / 0.10;
-              const zoomPulse = Math.sin(p * Math.PI);
-              zoomFactor = 1.04 - 0.24 * zoomPulse;
-              stageAzim = 0.58 * zoomPulse + 0.14 * (1 - zoomPulse);
-            } else if (tNorm < 0.68) {
-              // Shelves & System-32 interior close-up
-              const p = (tNorm - 0.56) / 0.12;
-              const zoomPulse = Math.sin(p * Math.PI);
-              focusOffsetY = s.cabinetCenter.y * 0.12 * zoomPulse;
-              zoomFactor = 0.98 - 0.32 * zoomPulse;
-              stageAzim = -0.14 + p * 0.28;
-            } else if (tNorm < 0.78) {
-              // Lower drawer slide close-up
-              const p = (tNorm - 0.68) / 0.10;
-              const zoomPulse = Math.sin(p * Math.PI);
-              focusOffsetY = -s.cabinetCenter.y * 0.35 * zoomPulse;
-              zoomFactor = 0.98 - 0.34 * zoomPulse;
-              stageAzim = 0.22;
-            } else if (tNorm < 0.87) {
-              // Doors & handle close-up
-              const p = (tNorm - 0.78) / 0.09;
-              const zoomPulse = Math.sin(p * Math.PI);
-              zoomFactor = 1.02 - 0.22 * zoomPulse;
-              stageAzim = -0.20 + p * 0.44;
-            } else {
-              // Step 8: Hinge & door gap calibration close-up!
-              const p = (tNorm - 0.87) / 0.07;
-              const zoomPulse = Math.sin(p * Math.PI);
-              focusOffsetY = s.cabinetCenter.y * 0.28 * zoomPulse;
-              focusOffsetX = 180 * zoomPulse;
-              zoomFactor = 0.96 - 0.40 * zoomPulse;
-              stageAzim = 0.32;
-            }
+            // Calm, steady Master Establishing Camera (never lunges wildly in/out; macro details live in the PiP 3D Macro Lens!)
+            const smoothWave = Math.sin(buildT * Math.PI * 2);
+            const focusOffsetY = smoothWave * 45;
+            const focusOffsetX = 0;
+            const zoomFactor = 0.96 - 0.05 * Math.sin(buildT * Math.PI);
+            const stageAzim = -0.30 + buildT * 0.58;
 
             const focusTarget = new THREE.Vector3(
               s.cabinetCenter.x + focusOffsetX,
@@ -1267,7 +1243,73 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
           curCam.updateMatrixWorld();
           curRenderer.render(curScene, curCam);
         },
-        applyStepFreeOrbit: (tNorm: number) => {
+        renderMacroInsetFrame: (tNorm: number): { anchorScreenNorm?: [number, number] } | null => {
+          const s = stagedSession;
+          const curRenderer = rendererRef.current;
+          const curScene = sceneRef.current;
+          const curCam = perspCamRef.current;
+          if (!s || !curRenderer || !curScene || !curCam || !s.cabBox) return null;
+          if (tNorm < 0.21 || tNorm >= 0.94) return null;
+
+          // 1) Determine exact 3D joint anchor on the real cabinet for the active stage
+          const cb = s.cabBox;
+          const jointTarget = new THREE.Vector3();
+          const camOffset = new THREE.Vector3();
+
+          if (tNorm < 0.32) {
+            // Plinth & leveling foot joint (bottom-left front corner)
+            jointTarget.set(cb.min.x + 140, cb.min.y + 85, cb.max.z - 40);
+            camOffset.set(-340, 180, 520);
+          } else if (tNorm < 0.46) {
+            // Top-left Minifix cam & wooden dowel joint
+            jointTarget.set(cb.min.x + 42, cb.max.y - 42, cb.max.z - 90);
+            camOffset.set(290, -140, 480);
+          } else if (tNorm < 0.56) {
+            // Rear back-panel 8mm groove corner
+            jointTarget.set(cb.max.x - 48, s.cabinetCenter.y + 180, cb.min.z + 30);
+            camOffset.set(420, 160, 440);
+          } else if (tNorm < 0.68) {
+            // System-32 Ø5mm shelf pin & side upright holes
+            jointTarget.set(cb.min.x + 28, s.cabinetCenter.y + 80, cb.max.z - 75);
+            camOffset.set(320, 95, 430);
+          } else if (tNorm < 0.78) {
+            // Drawer concealed runner & front 4D orange locking latch
+            jointTarget.set(s.cabinetCenter.x + 60, cb.min.y + 240, cb.max.z - 30);
+            camOffset.set(-360, 175, 520);
+          } else {
+            // Ø35mm soft-close cup hinge & 3-way adjustment screws
+            jointTarget.set(cb.max.x - 32, s.cabinetCenter.y + 220, cb.max.z - 18);
+            camOffset.set(-340, 110, 460);
+          }
+
+          // Project jointTarget using CURRENT wide master camera BEFORE switching to macro camera!
+          const proj = jointTarget.clone().project(curCam);
+          const anchorScreenNorm: [number, number] | undefined =
+            proj.z >= -1 && proj.z <= 1
+              ? [(proj.x + 1) * 0.5, (1 - proj.y) * 0.5]
+              : undefined;
+
+          // Save wide camera pose, render genuine close-up 3D Macro view, then restore wide pose
+          const savedPos = curCam.position.clone();
+          const savedQuat = curCam.quaternion.clone();
+          const savedFov = curCam.fov;
+
+          curCam.fov = 30;
+          curCam.updateProjectionMatrix();
+          curCam.position.copy(jointTarget).add(camOffset);
+          curCam.lookAt(jointTarget);
+          curCam.updateMatrixWorld();
+          curRenderer.render(curScene, curCam);
+
+          curCam.fov = savedFov;
+          curCam.updateProjectionMatrix();
+          curCam.position.copy(savedPos);
+          curCam.quaternion.copy(savedQuat);
+          curCam.updateMatrixWorld();
+
+          return { anchorScreenNorm };
+        },
+                applyStepFreeOrbit: (tNorm: number) => {
           const s = stagedSession;
           const curRenderer = rendererRef.current;
           const curScene = sceneRef.current;
@@ -1359,6 +1401,7 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
           const curRenderer = rendererRef.current;
           if (curRenderer) {
             curRenderer.shadowMap.enabled = s.prevShadowEnabled;
+            if (typeof (s as { prevExposure?: number }).prevExposure === 'number') curRenderer.toneMappingExposure = (s as { prevExposure?: number }).prevExposure!;
             curRenderer.shadowMap.needsUpdate = true;
           }
           if (s.tempEdgeLines.length > 0) {

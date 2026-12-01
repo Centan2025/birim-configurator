@@ -103,7 +103,7 @@ export interface Viewport3DContextMenuProps {
   onToggleDimensions: () => void;
   onToggleInteriorProps: () => void;
   onFitScene: () => void;
-  onFlipDoorDirection: () => void;
+  onFlipDoorDirection: (bayIndex?: number) => void;
   onSetBayDoorType: (bayIndex: number, type: BayDoorKind) => void;
   onApplyMaterialToSimilar: (
     materialId: string | null,
@@ -659,7 +659,14 @@ export const Viewport3DContextMenu: React.FC<Viewport3DContextMenuProps> = ({
           bay.door.type === "single_left" ||
           bay.door.type === "single_right" ||
           bay.door.type === "inset_left" ||
-          bay.door.type === "inset_right";
+          bay.door.type === "inset_right" ||
+          bay.door.type === "half_overlay_left" ||
+          bay.door.type === "half_overlay_right" ||
+          bay.door.doorSystemId === "hinged_single";
+        const isCurrentlyLeftHinged =
+          bay.door.type === "single_left" ||
+          bay.door.type === "inset_left" ||
+          bay.door.type === "half_overlay_left";
         return (
           <>
             <div className="grid grid-cols-4 gap-1 py-1">
@@ -719,12 +726,17 @@ export const Viewport3DContextMenu: React.FC<Viewport3DContextMenuProps> = ({
               {isSingleSwingDoor && !isTambourDoor ? (
                 <button
                   type="button"
-                  title="Açılış Yönünü Çevir (Sol ⇄ Sağ)"
-                  onClick={() => run(onFlipDoorDirection)}
-                  className="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-[9.5px] font-bold bg-white/10 hover:bg-white/18 text-slate-200 transition cursor-pointer"
+                  data-testid="ctx-menu-flip-door-btn"
+                  title={
+                    isCurrentlyLeftHinged
+                      ? "Şu an: Sol Menteşeli • Sağ Menteşeye Çevir"
+                      : "Şu an: Sağ Menteşeli • Sol Menteşeye Çevir"
+                  }
+                  onClick={() => run(() => onFlipDoorDirection(bayIdx))}
+                  className="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-[9.5px] font-bold bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 transition cursor-pointer"
                 >
                   <FlipHorizontal className="w-4 h-4" />
-                  <span>Yön</span>
+                  <span>Sol ⇄ Sağ</span>
                 </button>
               ) : (
                 <button

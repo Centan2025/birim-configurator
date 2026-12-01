@@ -59,6 +59,8 @@ export interface ComponentGeometry {
   slidingMountingType?: import("@birim/core").SlidingMountingType;
   isInternalDrawer?: boolean;
   supportStemHeightMm?: number;
+  /** Exact drawer open travel (mm) for 3-stage telescopic runner kinematics (outer 0%, middle 50%, inner 100%) */
+  drawerPullExtensionMm?: number;
   crossSectionProfile?: import("@birim/core").DoorCrossSectionProfile;
   jPullEdge?: "top" | "bottom";
   customCadPolygon?: { x: number; y: number }[];

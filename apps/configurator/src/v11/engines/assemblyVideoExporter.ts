@@ -502,6 +502,8 @@ export interface RaniPartPose {
   offsetY: number;
   offsetZ: number;
   doorSwingRad: number;
+  /** 0..1 warm copper active-part highlight pulse while part is being mounted */
+  activeHighlight?: number;
 }
 
 /**
@@ -543,12 +545,15 @@ export function computeRaniPartPose(
     6: [0.78, 0.87],
   };
 
-  const [winStart, winEnd] = windows[stage];
+  const [winStart, rawWinEnd] = windows[stage];
+  // Reserve final 22% of each stage window as a calm SOLIDWORKS Composer "Hold & Inspect" beat!
+  const activeSpan = (rawWinEnd - winStart) * 0.78;
+  const winEnd = winStart + activeSpan;
   const safeTotal = Math.max(1, totalInStage);
-  const staggerSpan = (winEnd - winStart) * 0.34;
+  const staggerSpan = activeSpan * 0.36;
   const partDelay = safeTotal > 1 ? (indexInStage / (safeTotal - 1)) * staggerSpan : 0;
   const partStart = winStart + partDelay;
-  const partDur = Math.max(0.065, winEnd - winStart - staggerSpan);
+  const partDur = Math.max(0.042, activeSpan - staggerSpan);
 
   if (t < partStart) {
     return { visible: false, spreadFactor: 0, offsetX: 0, offsetY: 0, offsetZ: 0, doorSwingRad: 0 };
@@ -576,11 +581,21 @@ export function computeRaniPartPose(
   }
 
   if (t >= partStart + partDur) {
-    return { visible: true, spreadFactor: 0, offsetX: 0, offsetY: 0, offsetZ: 0, doorSwingRad: 0 };
+    // Brief warm settle glow right as part locks into joint
+    const postU = Math.max(0, 1 - (t - (partStart + partDur)) / 0.018);
+    return {
+      visible: true,
+      spreadFactor: 0,
+      offsetX: 0,
+      offsetY: 0,
+      offsetZ: 0,
+      doorSwingRad: 0,
+      activeHighlight: postU * 0.35,
+    };
   }
 
   const u = (t - partStart) / partDur;
-  // For doors (stage 6): first half slides in open (~52 deg), second half swings smoothly shut!
+  const hl = Math.sin(Math.min(1, u) * Math.PI) * 0.85 + 0.15;
   if (stage === 6) {
     const swingDir = r.includes("right") ? 1 : -1;
     if (u < 0.45) {
@@ -593,6 +608,7 @@ export function computeRaniPartPose(
         offsetY: 0,
         offsetZ: dz * slideRem,
         doorSwingRad: swingDir * 0.88,
+        activeHighlight: hl,
       };
     }
     const closeU = (u - 0.45) / 0.55;
@@ -604,6 +620,7 @@ export function computeRaniPartPose(
       offsetY: 0,
       offsetZ: 0,
       doorSwingRad: swingDir * 0.88 * closeRem,
+      activeHighlight: hl * 0.6,
     };
   }
 
@@ -615,6 +632,7 @@ export function computeRaniPartPose(
     offsetY: dy * remain,
     offsetZ: dz * remain,
     doorSwingRad: 0,
+    activeHighlight: hl,
   };
 }
 
@@ -1103,13 +1121,14 @@ export async function record3DExplodeAssemblyVideo(opts: {
     };
   }
 
-  const width = 1280;
-  const height = 720;
+  const width = 1920;
+  const height = 1080;
   const fps = 30;
   const winStaged = window as unknown as {
     __birimStaged3DAssembly?: {
       begin: () => boolean;
       renderFrame: (tNorm: number) => void;
+      renderMacroInsetFrame?: (tNorm: number) => { anchorScreenNorm?: [number, number] } | null;
       end: () => void;
     };
   };
@@ -1125,12 +1144,50 @@ export async function record3DExplodeAssemblyVideo(opts: {
     return { ok: false, error: "3B video birleştirici tuval oluşturulamadı." };
   }
 
+  // Helper: wrap Turkish storytelling text cleanly into max 2 lines
+  const drawWrappedLines = (
+    c: CanvasRenderingContext2D,
+    text: string,
+    x: number,
+    y: number,
+    maxW: number,
+    lineH: number,
+    maxLines = 2
+  ) => {
+    const words = text.split(/\s+/);
+    let line = "";
+    let lineIdx = 0;
+    for (let i = 0; i < words.length; i++) {
+      const test = line ? `${line} ${words[i]}` : words[i];
+      if (c.measureText(test).width > maxW && line) {
+        c.fillText(line, x, y + lineIdx * lineH);
+        lineIdx++;
+        if (lineIdx >= maxLines) return;
+        line = words[i];
+      } else {
+        line = test;
+      }
+    }
+    if (line && lineIdx < maxLines) {
+      c.fillText(line, x, y + lineIdx * lineH);
+    }
+  };
+
+  // Resolve matching rich Turkish storytelling step (narration + hardware chips) for current tNorm
+  const resolveStoryStep = (t: number): Interactive3DStepSpec => {
+    let best = INTERACTIVE_3D_ASSEMBLY_STEPS[0];
+    for (const st of INTERACTIVE_3D_ASSEMBLY_STEPS) {
+      if (t >= st.tNormTarget - 0.08) best = st;
+    }
+    return best;
+  };
+
   const codec = selectSupportedVideoMimeType();
   const stream = outCanvas.captureStream(fps);
   const chunks: BlobPart[] = [];
   const recorder = new MediaRecorder(stream, {
     mimeType: codec.mimeType,
-    videoBitsPerSecond: 5_500_000,
+    videoBitsPerSecond: 9_500_000,
   });
   recorder.ondataavailable = (ev) => {
     if (ev.data && ev.data.size > 0) chunks.push(ev.data);
@@ -1144,6 +1201,7 @@ export async function record3DExplodeAssemblyVideo(opts: {
     for (let f = 0; f <= totalFrames; f++) {
       const tNorm = f / Math.max(1, totalFrames);
       const raniMeta = computeRaniStageMeta(tNorm);
+      const storyStep = resolveStoryStep(tNorm);
       let phaseLabelTr = raniMeta.titleTr;
       if (useStagedDirector) {
         winStaged.__birimStaged3DAssembly?.renderFrame(tNorm);
@@ -1156,95 +1214,378 @@ export async function record3DExplodeAssemblyVideo(opts: {
         await waitFrames(1);
       }
 
-      // Seamless architectural backdrop matching the 3D WebGL background (#537B96)
-      ctx.fillStyle = "#537B96";
+      // 1. Luxury Scandinavian Warm Limestone Studio Cyclorama Backdrop (#EAE5DC -> #DDD6C8)
+      const bgGrad = ctx.createRadialGradient(
+        width * 0.56,
+        height * 0.42,
+        120,
+        width * 0.5,
+        height * 0.5,
+        width * 0.72
+      );
+      bgGrad.addColorStop(0, "#F1ECE4");
+      bgGrad.addColorStop(0.62, "#EAE5DC");
+      bgGrad.addColorStop(1, "#D8D0C2");
+      ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
 
       // Fit live 3D WebGL canvas preserving aspect ratio
       const scale = Math.min(width / webglCanvas.width, height / webglCanvas.height);
       const dw = webglCanvas.width * scale;
       const dh = webglCanvas.height * scale;
-      const shiftRight = useStagedDirector && (raniMeta.isIntroCard || raniMeta.isOutroCard) ? 180 : 0;
+      const shiftRight = useStagedDirector && (raniMeta.isIntroCard || raniMeta.isOutroCard) ? 260 : 0;
       ctx.drawImage(webglCanvas, (width - dw) / 2 + shiftRight, (height - dh) / 2, dw, dh);
 
-      // Top-left subtle brand watermark (Rani-style)
-      ctx.fillStyle = "rgba(255,255,255,0.92)";
+      // Subtle architectural vignette along bottom edge for crisp HUD readability
+      const botVig = ctx.createLinearGradient(0, height - 240, 0, height);
+      botVig.addColorStop(0, "rgba(22, 22, 21, 0)");
+      botVig.addColorStop(1, "rgba(22, 22, 21, 0.24)");
+      ctx.fillStyle = botVig;
+      ctx.fillRect(0, height - 240, width, 240);
+
+      // Top-left editorial brand mark
+      drawRoundedRect(ctx, 40, 34, 152, 44, 22);
+      ctx.fillStyle = "rgba(22, 22, 21, 0.86)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(200, 168, 120, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = "#C8A878";
+      ctx.beginPath();
+      ctx.arc(64, 56, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#FAF8F5";
       ctx.font = "800 18px Inter, system-ui, sans-serif";
-      ctx.fillText("BİRİM®", 28, 38);
+      ctx.fillText("BİRİM®", 80, 62);
 
       if (useStagedDirector && (raniMeta.isIntroCard || raniMeta.isOutroCard)) {
-        // Clean editorial split Intro / Outro card on left half
-        ctx.fillStyle = "rgba(255,255,255,0.55)";
-        ctx.fillRect(540, 140, 2, 440);
+        // Smooth kinetic ease-out entrance for Editorial Intro / Outro Card
+        const cardT = Math.min(1, Math.max(0, raniMeta.localStageProgress * 3.2));
+        const easeOut = 1 - Math.pow(1 - cardT, 3);
+        const slideX = Math.round((1 - easeOut) * -42);
 
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = "800 44px Inter, system-ui, sans-serif";
-        ctx.fillText("BİRİM®", 76, 275);
-
-        ctx.fillStyle = "rgba(255,255,255,0.95)";
-        ctx.font = "700 26px Inter, system-ui, sans-serif";
-        ctx.fillText((opts.projectTitle || "Modüler Dolap").slice(0, 28), 76, 330);
-
-        ctx.fillStyle = "rgba(255,255,255,0.45)";
-        ctx.fillRect(76, 354, 380, 2);
-
-        ctx.fillStyle = "#E0F2FE";
-        ctx.font = "700 18px Inter, system-ui, sans-serif";
-        ctx.fillText(
-          raniMeta.isIntroCard ? "ADIM ADIM MONTAJ KILAVUZU" : "MONTAJ TAMAMLANDI",
-          76,
-          394
-        );
-      } else {
-        // Bottom-left step pill
-        drawRoundedRect(ctx, 24, height - 74, 460, 50, 14);
-        ctx.fillStyle = "rgba(18, 26, 38, 0.78)";
+        ctx.save();
+        ctx.globalAlpha = easeOut;
+        // Frosted dark-espresso architectural editorial panel on left third
+        drawRoundedRect(ctx, 56 + slideX, 168, 660, 740, 32);
+        ctx.fillStyle = "rgba(22, 22, 21, 0.90)";
         ctx.fill();
-        ctx.fillStyle = "#7DD3FC";
-        ctx.font = "800 12px Inter, system-ui, sans-serif";
-        ctx.fillText("ADIM ADIM KURULUM", 40, height - 52);
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = "700 15px Inter, system-ui, sans-serif";
-        ctx.fillText(phaseLabelTr, 40, height - 32);
+        ctx.strokeStyle = "rgba(200, 168, 120, 0.38)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
 
-        // Real material & thickness sub-label above bottom-left step pill
-        if (opts.materialSpecSummary) {
-          drawRoundedRect(ctx, 24, height - 108, 460, 28, 10);
-          ctx.fillStyle = "rgba(255, 255, 255, 0.90)";
+        // Champagne-gold eyebrow tag
+        ctx.fillStyle = "#C8A878";
+        ctx.font = "800 16px Inter, system-ui, sans-serif";
+        ctx.fillText(
+          raniMeta.isIntroCard ? "3B MİMARİ MONTAJ KILAVUZU" : "✓ KURULUM TAMAMLANDI",
+          104 + slideX,
+          252
+        );
+
+        // Large editorial display title
+        ctx.fillStyle = "#FAF8F5";
+        ctx.font = "800 50px Inter, system-ui, sans-serif";
+        drawWrappedLines(
+          ctx,
+          opts.projectTitle || "Modüler Dolap Sistemi",
+          104 + slideX,
+          324,
+          560,
+          60,
+          2
+        );
+
+        // Champagne accent rule
+        ctx.fillStyle = "#C8A878";
+        ctx.fillRect(104 + slideX, 418, 120, 4);
+
+        // Material & Spec Summary
+        ctx.fillStyle = "rgba(245, 242, 236, 0.88)";
+        ctx.font = "600 21px Inter, system-ui, sans-serif";
+        drawWrappedLines(
+          ctx,
+          opts.materialSpecSummary || "18 mm Gövde • System-32 CNC Delik • Blum/Hettich Donanım",
+          104 + slideX,
+          472,
+          560,
+          32,
+          2
+        );
+
+        // Spec KPI pills
+        const kpiPills = raniMeta.isIntroCard
+          ? ["8 Adım Kurulum", "System-32 CNC", "Full HD 1080p"]
+          : ["Gönye Kontrolü ✓", "Duvar Sabitleme ✓", "Kullanıma Hazır ✓"];
+        let px = 104 + slideX;
+        for (const pill of kpiPills) {
+          ctx.font = "700 15px Inter, system-ui, sans-serif";
+          const pw = Math.round(ctx.measureText(pill).width + 32);
+          drawRoundedRect(ctx, px, 566, pw, 42, 21);
+          ctx.fillStyle = "rgba(200, 168, 120, 0.16)";
           ctx.fill();
-          ctx.fillStyle = "#0F172A";
-          ctx.font = "700 11.5px Inter, system-ui, sans-serif";
-          ctx.fillText(opts.materialSpecSummary.slice(0, 62), 38, height - 90);
+          ctx.strokeStyle = "rgba(200, 168, 120, 0.5)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = "#F5E6CC";
+          ctx.fillText(pill, px + 16, 592);
+          px += pw + 12;
         }
 
-        // Animated Rani-style circular close-up technical loupe on bottom-right!
-        if (raniMeta.detailInsetKind) {
-          drawAnimatedDetailInset(
-            ctx,
-            width - 134,
-            height - 142,
-            96,
-            raniMeta.detailInsetKind,
-            raniMeta.localStageProgress
-          );
-        } else {
-          drawRoundedRect(ctx, width - 344, height - 74, 320, 50, 14);
-          ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+        // Bottom safety / guidance note inside card
+        ctx.fillStyle = "rgba(226, 222, 214, 0.72)";
+        ctx.font = "500 18px Inter, system-ui, sans-serif";
+        drawWrappedLines(
+          ctx,
+          raniMeta.isIntroCard
+            ? "Her aşamada kullanılan bağlantı elemanları ve yakın plan montaj detayları sağ alt pencerede gösterilir."
+            : "Güvenlik için yüksek dolapları mutlaka devrilme önleyici L-braket ile duvara sabitleyin.",
+          104 + slideX,
+          668,
+          560,
+          28,
+          3
+        );
+        ctx.restore();
+      } else {
+        // 2. Top-Center 8-Chapter Broadcast Stepper Timeline
+        const totalStepsCount = INTERACTIVE_3D_ASSEMBLY_STEPS.length;
+        const barW = 720;
+        const barX = Math.round((width - barW) / 2);
+        drawRoundedRect(ctx, barX, 30, barW, 52, 26);
+        ctx.fillStyle = "rgba(22, 22, 21, 0.86)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        const stepSpacing = (barW - 180) / Math.max(1, totalStepsCount - 1);
+        const startDotX = barX + 46;
+        // Connecting rail
+        ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+        ctx.fillRect(startDotX, 54, barW - 180, 4);
+        const activeRatio = (storyStep.stepNum - 1) / Math.max(1, totalStepsCount - 1);
+        ctx.fillStyle = "#C8A878";
+        ctx.fillRect(startDotX, 54, Math.round((barW - 180) * activeRatio), 4);
+
+        for (let si = 0; si < totalStepsCount; si++) {
+          const dx = Math.round(startDotX + si * stepSpacing);
+          const isDone = si + 1 < storyStep.stepNum;
+          const isCur = si + 1 === storyStep.stepNum;
+          ctx.beginPath();
+          ctx.arc(dx, 56, isCur ? 13 : 9, 0, Math.PI * 2);
+          ctx.fillStyle = isCur ? "#C8A878" : isDone ? "#4ADE80" : "rgba(255,255,255,0.22)";
           ctx.fill();
-          ctx.fillStyle = "#0F172A";
-          ctx.font = "800 11px Inter, system-ui, sans-serif";
-          ctx.fillText("BAĞLANTI & DONANIM", width - 326, height - 52);
-          ctx.fillStyle = "#334155";
+          ctx.fillStyle = isCur || isDone ? "#161615" : "#E2E8F0";
+          ctx.font = "800 12px Inter, system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(isDone ? "✓" : String(si + 1), dx, 60);
+        }
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#FAF8F5";
+        ctx.font = "800 14px Inter, system-ui, sans-serif";
+        ctx.fillText(
+          `ADIM 0${storyStep.stepNum} / 0${totalStepsCount}`,
+          barX + barW - 114,
+          61
+        );
+
+        // 3. Bottom-Left Kinetic Editorial Storytelling Card (Title + 2-Line Turkish Narration + Hardware Chips)
+        const stageIntroEase = 1 - Math.pow(1 - Math.min(1, raniMeta.localStageProgress * 5), 3);
+        const cardSlideY = Math.round((1 - stageIntroEase) * 18);
+        const cardX = 40;
+        const cardW = 840;
+        const cardH = 196;
+        const cardY = height - cardH - 34 + cardSlideY;
+
+        ctx.save();
+        ctx.globalAlpha = 0.25 + 0.75 * stageIntroEase;
+        drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 24);
+        ctx.fillStyle = "rgba(22, 22, 21, 0.88)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(200, 168, 120, 0.36)";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Left champagne accent bar
+        drawRoundedRect(ctx, cardX + 18, cardY + 22, 5, cardH - 44, 3);
+        ctx.fillStyle = "#C8A878";
+        ctx.fill();
+
+        // Stage Eyebrow + Material Spec
+        ctx.fillStyle = "#C8A878";
+        ctx.font = "800 14px Inter, system-ui, sans-serif";
+        ctx.fillText(`AŞAMA ${storyStep.stepNum} • ADIM ADIM ANLATIM`, cardX + 38, cardY + 38);
+        if (opts.materialSpecSummary) {
+          ctx.fillStyle = "rgba(226, 222, 214, 0.65)";
           ctx.font = "600 13px Inter, system-ui, sans-serif";
-          ctx.fillText(raniMeta.hardwareHintTr, width - 326, height - 33);
+          ctx.fillText(opts.materialSpecSummary.slice(0, 56), cardX + 340, cardY + 38);
+        }
+
+        // Bold Headline
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "800 26px Inter, system-ui, sans-serif";
+        ctx.fillText(phaseLabelTr, cardX + 38, cardY + 74);
+
+        // Clear 2-Line Turkish Storytelling Subtitle
+        ctx.fillStyle = "rgba(241, 245, 249, 0.90)";
+        ctx.font = "500 17px Inter, system-ui, sans-serif";
+        drawWrappedLines(ctx, storyStep.voiceNarrationTr, cardX + 38, cardY + 106, cardW - 64, 24, 2);
+
+        // Hardware & Tool Micro-Chips along bottom of card
+        let chipX = cardX + 38;
+        const chipY = cardY + 150;
+        const chips = storyStep.hardwareTrayTr.slice(0, 3);
+        for (const chipTxt of chips) {
+          const label = `🔩 ${chipTxt}`;
+          ctx.font = "700 13px Inter, system-ui, sans-serif";
+          const cw = Math.min(280, Math.round(ctx.measureText(label).width + 24));
+          if (chipX + cw > cardX + cardW - 20) break;
+          drawRoundedRect(ctx, chipX, chipY, cw, 30, 15);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.10)";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(200, 168, 120, 0.35)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.fillStyle = "#F5E6CC";
+          ctx.fillText(label.slice(0, 34), chipX + 12, chipY + 20);
+          chipX += cw + 10;
+        }
+        ctx.restore();
+
+        // 4. True Dual-Camera 3D Picture-in-Picture (PiP) Macro Lens + Callout Leader Line!
+        if (raniMeta.detailInsetKind) {
+          const lx = width - 208;
+          const ly = height - 214;
+          const lr = 154;
+
+          // Render genuine 2nd-pass 3D Macro Camera if supported, else fall back to schematic vector inset
+          const has3DMacro = Boolean(useStagedDirector && winStaged.__birimStaged3DAssembly?.renderMacroInsetFrame);
+          let macroMeta: { anchorScreenNorm?: [number, number] } | null = null;
+          if (has3DMacro) {
+            macroMeta = winStaged.__birimStaged3DAssembly!.renderMacroInsetFrame!(tNorm);
+          }
+
+          // Leader callout line from real 3D joint anchor to Macro Lens!
+          if (macroMeta?.anchorScreenNorm) {
+            const ax = Math.round(
+              (width - dw) / 2 + shiftRight + macroMeta.anchorScreenNorm[0] * dw
+            );
+            const ay = Math.round((height - dh) / 2 + macroMeta.anchorScreenNorm[1] * dh);
+            if (ax > 120 && ax < width - 260 && ay > 90 && ay < height - 80) {
+              ctx.save();
+              ctx.strokeStyle = "rgba(200, 168, 120, 0.85)";
+              ctx.lineWidth = 2.2;
+              ctx.setLineDash([7, 5]);
+              ctx.beginPath();
+              ctx.moveTo(ax, ay);
+              ctx.lineTo(lx - lr * 0.78, ly - lr * 0.48);
+              ctx.stroke();
+              ctx.setLineDash([]);
+              // Pulsing target reticle on the exact 3D joint
+              ctx.beginPath();
+              ctx.arc(ax, ay, 13, 0, Math.PI * 2);
+              ctx.fillStyle = "rgba(200, 168, 120, 0.25)";
+              ctx.fill();
+              ctx.lineWidth = 2.5;
+              ctx.strokeStyle = "#C8A878";
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(ax, ay, 4.5, 0, Math.PI * 2);
+              ctx.fillStyle = "#FAF8F5";
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+
+          // Outer dark espresso glass ring
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(lx, ly, lr + 11, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(22, 22, 21, 0.82)";
+          ctx.fill();
+          ctx.restore();
+
+          if (has3DMacro) {
+            // Clip circular 3D macro camera view directly from WebGL canvas!
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(lx, ly, lr, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.fillStyle = "#EFEAE0";
+            ctx.fillRect(lx - lr, ly - lr, lr * 2, lr * 2);
+            const cropSide = Math.min(webglCanvas.width, webglCanvas.height) * 0.78;
+            const sx = (webglCanvas.width - cropSide) / 2;
+            const sy = (webglCanvas.height - cropSide) / 2;
+            ctx.drawImage(webglCanvas, sx, sy, cropSide, cropSide, lx - lr, ly - lr, lr * 2, lr * 2);
+            // Subtle bottom label strip inside macro lens
+            ctx.fillStyle = "rgba(22, 22, 21, 0.78)";
+            ctx.fillRect(lx - lr, ly + lr - 38, lr * 2, 40);
+            ctx.fillStyle = "#F5E6CC";
+            ctx.font = "700 12.5px Inter, system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(raniMeta.hardwareHintTr.slice(0, 32), lx, ly + lr - 14);
+            ctx.textAlign = "left";
+            ctx.restore();
+            // Restore main wide camera state for any subsequent inspection
+            winStaged.__birimStaged3DAssembly?.renderFrame(tNorm);
+          } else {
+            drawAnimatedDetailInset(
+              ctx,
+              lx,
+              ly,
+              lr,
+              raniMeta.detailInsetKind,
+              raniMeta.localStageProgress
+            );
+          }
+
+          // Champagne-gold circular progress arc around loupe
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(
+            lx,
+            ly,
+            lr + 7,
+            -Math.PI / 2,
+            -Math.PI / 2 + Math.PI * 2 * Math.max(0.05, raniMeta.localStageProgress)
+          );
+          ctx.strokeStyle = "#C8A878";
+          ctx.lineWidth = 5;
+          ctx.lineCap = "round";
+          ctx.stroke();
+          ctx.restore();
+
+          // Micro-label above loupe
+          drawRoundedRect(ctx, lx - 86, ly - lr - 36, 172, 28, 14);
+          ctx.fillStyle = "rgba(22, 22, 21, 0.88)";
+          ctx.fill();
+          ctx.fillStyle = "#C8A878";
+          ctx.font = "800 12px Inter, system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("YAKIN PLAN DETAY", lx, ly - lr - 18);
+          ctx.textAlign = "left";
+        } else {
+          drawRoundedRect(ctx, width - 480, height - 106, 440, 72, 20);
+          ctx.fillStyle = "rgba(22, 22, 21, 0.88)";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(200, 168, 120, 0.36)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = "#C8A878";
+          ctx.font = "800 13px Inter, system-ui, sans-serif";
+          ctx.fillText("BAĞLANTI & DONANIM", width - 456, height - 76);
+          ctx.fillStyle = "#FAF8F5";
+          ctx.font = "600 16px Inter, system-ui, sans-serif";
+          ctx.fillText(raniMeta.hardwareHintTr, width - 456, height - 50);
         }
       }
 
-      // Progress bar along bottom edge
-      ctx.fillStyle = "rgba(255,255,255,0.22)";
-      ctx.fillRect(0, height - 5, width, 5);
-      ctx.fillStyle = "#FFFFFF";
-      ctx.fillRect(0, height - 5, Math.round(width * tNorm), 5);
+      // Sleek champagne-gold progress bar along bottom edge
+      ctx.fillStyle = "rgba(22, 22, 21, 0.25)";
+      ctx.fillRect(0, height - 7, width, 7);
+      ctx.fillStyle = "#C8A878";
+      ctx.fillRect(0, height - 7, Math.round(width * tNorm), 7);
 
       opts.onProgress?.(Math.min(99, Math.round(tNorm * 100)));
       await new Promise((r) => window.setTimeout(r, Math.round(1000 / fps)));

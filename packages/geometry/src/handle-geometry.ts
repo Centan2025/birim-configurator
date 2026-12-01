@@ -91,13 +91,16 @@ export function generateHandleGeometry(
 
   // Top/bottom edge-mounted profiles (edge_profile, j_pull, gola_profile) are horizontal on drawers, base doors, or wall doors;
   // on tall/wardrobe doors (>= 1200mm), putting a J-pull or edge profile at the top edge (~2200mm) is unreachable, so it mounts vertically along the opening stile.
+  const isDropDownDishwasher =
+    front.id.includes("_dsh_door") || front.label.includes("Bulaşık");
   const isLiftDoor =
-    front.id.includes("lift_") || Boolean(front.rotation && Math.abs(front.rotation[0]) > 0.001);
+    !isDropDownDishwasher &&
+    (front.id.includes("lift_") || Boolean(front.rotation && Math.abs(front.rotation[0]) > 0.001));
   const isTopBottomEdgeProfile =
     category === "edge_profile" || (category as string) === "j_pull" || category === "gola_profile";
 
   const autoHorizontal =
-    drawer || isLiftDoor || (isTopBottomEdgeProfile && !isTallOrWardrobeFront);
+    drawer || isLiftDoor || isDropDownDishwasher || (isTopBottomEdgeProfile && !isTallOrWardrobeFront);
   const isExplicitVerticalGola = context?.handleProfileId === "hnd_gola_vertical";
   const horizontal = isExplicitVerticalGola
     ? false

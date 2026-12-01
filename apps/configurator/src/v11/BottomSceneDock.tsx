@@ -23,6 +23,7 @@ import {
   Undo2,
   Redo2,
   Scan,
+  Focus,
 } from "lucide-react";
 import type { ModuleInstance } from "@birim/core";
 import type { ViewportRenderStyle } from "../store/useConfiguratorStore";
@@ -106,6 +107,29 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
     const [renderingPhoto, setRenderingPhoto] = useState(false);
     const [moveMode3D, setMoveMode3D] = useState(false);
     const [humanScaleVisible, setHumanScaleVisible] = useState(false);
+    const [soloModuleMode, setSoloModuleMode] = useState(false);
+
+    useEffect(() => {
+      if (typeof window === "undefined") return;
+      const onSoloSync = (ev: Event) => {
+        const d = (ev as CustomEvent<{ enabled?: boolean }>).detail;
+        if (typeof d?.enabled === "boolean") setSoloModuleMode(d.enabled);
+      };
+      window.addEventListener("birim:solo-module-state-changed", onSoloSync);
+      return () => window.removeEventListener("birim:solo-module-state-changed", onSoloSync);
+    }, []);
+
+    const toggleSoloModule = () => {
+      const next = !soloModuleMode;
+      setSoloModuleMode(next);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("birim:set-solo-module", { detail: { enabled: next } }));
+        if (next) {
+          setActiveCam("focus_module");
+          window.dispatchEvent(new CustomEvent("birim:fit-camera-3d", { detail: "focus_module" }));
+        }
+      }
+    };
     const popRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -393,6 +417,12 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
                   onToggle: onToggleDoorsHidden,
                 },
                 {
+                  id: "sw_solo_module",
+                  label: "Tekil Modül Odak (İzole Et)",
+                  checked: soloModuleMode,
+                  onToggle: toggleSoloModule,
+                },
+                {
                   id: "sw_human_scale",
                   label: "175 cm İnsan Boy Ölçeği",
                   checked: humanScaleVisible,
@@ -663,6 +693,18 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
               </button>
               <button
                 type="button"
+                onClick={() => { toggleSoloModule(); setMobileMoreOpen(false); }}
+                className={`py-2 px-2 rounded-2xl border text-[11px] font-semibold flex flex-col items-center gap-1 cursor-pointer ${
+                  soloModuleMode
+                    ? "bg-[#C2410C] border-orange-400/50 text-white"
+                    : "bg-white/[0.06] border-white/[0.10] text-slate-200"
+                }`}
+              >
+                <Focus className="w-4 h-4" />
+                <span>{soloModuleMode ? "Tüm Sahne" : "Tekil Odak"}</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   onChangeRenderStyle(renderStyle === "wireframe" ? "solid" : "wireframe");
                   setMobileMoreOpen(false);
@@ -785,6 +827,22 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
               >
                 <Scan className="w-3.5 h-3.5 shrink-0" />
                 <span>X-Ray</span>
+              </button>
+              <button
+                type="button"
+                data-testid="v11-bottom-solo-module-btn"
+                onClick={() => {
+                  toggleSoloModule();
+                  setViewMenuOpen(false);
+                }}
+                className={`col-span-2 py-2 px-2.5 rounded-2xl border text-[11px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  soloModuleMode
+                    ? "bg-[#C2410C] border-orange-400/60 text-white shadow-[0_0_14px_rgba(194,65,12,0.45)]"
+                    : "bg-white/[0.07] hover:bg-white/[0.14] border-white/[0.10] text-slate-200"
+                }`}
+              >
+                <Focus className="w-3.5 h-3.5 shrink-0" />
+                <span>{soloModuleMode ? "Tekil Modül Odak Açık (Tüm Sahneyi Göster)" : "Tekil Modül Odak (İzole Et)"}</span>
               </button>
             </div>
             {/* V15 Güneş Işığı & Saat Simülasyonu (Kolay, Pro ve Üretim modlarında Görünüm menüsünden anında erişim) */}
@@ -1054,6 +1112,21 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
               >
                 <Ruler className="w-3.5 h-3.5" />
                 <span className="hidden xl:inline whitespace-nowrap">Ölçüler</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="v11-bottom-solo-bar-btn"
+                onClick={toggleSoloModule}
+                title={soloModuleMode ? "Tekil Modül Odağını Kapat ve Tüm Sahneyi Göster" : "Tekil Modül Odak (Diğer Modülleri Gizleyip Seçili Modülü İzole Et)"}
+                className={`hidden md:flex h-8 px-2.5 rounded-full items-center gap-1.5 text-[11px] font-semibold transition cursor-pointer shrink-0 ${
+                  soloModuleMode
+                    ? "bg-gradient-to-br from-[#EA580C] via-[#C2410C] to-[#9A3412] text-white shadow-[0_0_16px_rgba(194,65,12,0.55)]"
+                    : "hover:bg-white/[0.14] text-slate-200"
+                }`}
+              >
+                <Focus className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden xl:inline whitespace-nowrap">{soloModuleMode ? "Tüm Sahne" : "Tekil Odak"}</span>
               </button>
 
               <button

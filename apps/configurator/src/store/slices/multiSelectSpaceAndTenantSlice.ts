@@ -191,6 +191,24 @@ export function createMultiSelectSpaceAndTenantSlice(set: StoreSet, get: StoreGe
     const mod = updated.modules[activeModuleIndex] || updated.modules[0];
     if (!mod) return;
     mod.carcass = { ...mod.carcass, ...patch };
+    if (patch.drawerBoxSystem) {
+      const targetSys = patch.drawerBoxSystem;
+      mod.bays.forEach((b) => {
+        (b.drawers || []).forEach((d) => {
+          d.boxSystemType = targetSys;
+          d.hardwareProductId =
+            targetSys === "metal_box_avantech"
+              ? "hw_hettich_avantech_m"
+              : targetSys === "metal_box_legrabox"
+              ? d.height >= 220
+                ? "hw_blum_legrabox_c70"
+                : "hw_blum_legrabox_m40"
+              : targetSys === "metal_box_tandembox"
+              ? "hw_blum_tandembox_m30"
+              : "hw_blum_movento_40";
+        });
+      });
+    }
     if (
       (patch.multiHoleMode !== undefined && patch.multiHoleMode !== "none") ||
       ((patch.multiHoleEdgeMarginMm !== undefined ||

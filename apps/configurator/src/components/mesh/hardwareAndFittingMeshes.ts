@@ -333,9 +333,15 @@ export function tryBuildHardwareOrFittingMesh(ctx: ComponentMeshBuildContext): T
   if (comp.role === "drawer_slide") {
     const { width: w, height: h, depth: d } = comp.dimensions;
     const isRightSlide = comp.id.includes("right");
-    const isHettich = (comp.label || "").toLowerCase().includes("hettich");
+    const lblLow = (comp.label || "").toLowerCase();
+    const isHettich = lblLow.includes("hettich");
+    const isBallBearingSide = lblLow.includes("teleskopik") || lblLow.includes("bilyalı") || lblLow.includes("yan ray");
+    const isWoodenUndermount = lblLow.includes("movento") || lblLow.includes("tandem") || lblLow.includes("gizli");
     const inwardSign = isRightSlide ? -1 : 1;
-    const railLen = Math.max(180, d);
+    const railLen = Math.max(140, d);
+    const pullExt = Math.max(0, comp.drawerPullExtensionMm || 0);
+    const midTravelZ = pullExt * 0.50;
+    const innerTravelZ = pullExt;
 
     const zincSteelMat = SHARED_ZINC_STEEL_MAT;
     const innerCarriageMat = SHARED_INNER_CARRIAGE_MAT;
@@ -375,13 +381,13 @@ export function tryBuildHardwareOrFittingMesh(ctx: ComponentMeshBuildContext): T
     const midX = wallX + inwardSign * 6.4;
     const midCarriage = new THREE.Mesh(box, innerCarriageMat);
     midCarriage.scale.set(4.8, Math.max(8, h * 0.52), railLen * 0.88);
-    midCarriage.position.set(midX, cy, cz + railLen * 0.04);
+    midCarriage.position.set(midX, cy, cz + midTravelZ + railLen * 0.04);
     tagSubMesh(midCarriage, userData, comp);
     group.add(midCarriage);
 
     const rollerCage = new THREE.Mesh(box, darkPolymerMat);
     rollerCage.scale.set(2.6, Math.min(7.5, h * 0.42), railLen * 0.56);
-    rollerCage.position.set(midX - inwardSign * 1.4, cy, cz);
+    rollerCage.position.set(midX - inwardSign * 1.4, cy, cz + midTravelZ);
     tagSubMesh(rollerCage, userData, comp);
     group.add(rollerCage);
 
@@ -389,7 +395,7 @@ export function tryBuildHardwareOrFittingMesh(ctx: ComponentMeshBuildContext): T
     const innerX = wallX + inwardSign * 11.2;
     const supportShelf = new THREE.Mesh(box, zincSteelMat);
     supportShelf.scale.set(8.8, 2.8, railLen * 0.94);
-    supportShelf.position.set(innerX, cy + h * 0.36, cz + railLen * 0.02);
+    supportShelf.position.set(innerX, cy + h * 0.36, cz + innerTravelZ);
     tagSubMesh(supportShelf, userData, comp);
     group.add(supportShelf);
 
@@ -411,15 +417,36 @@ export function tryBuildHardwareOrFittingMesh(ctx: ComponentMeshBuildContext): T
     // E. Front 4D Locking Device Latch (Blum Orange / Hettich Slate)
     const frontLatch = new THREE.Mesh(box, latchAccentMat);
     frontLatch.scale.set(14, 9.5, 32);
-    frontLatch.position.set(innerX + inwardSign * 3.5, cy + h * 0.22, d - 22);
+    frontLatch.position.set(innerX + inwardSign * 3.5, cy + h * 0.22, d + innerTravelZ - 18);
     tagSubMesh(frontLatch, userData, comp);
     group.add(frontLatch);
 
-    const latchTrigger = new THREE.Mesh(box, darkPolymerMat);
-    latchTrigger.scale.set(9, 4.5, 16);
-    latchTrigger.position.set(innerX + inwardSign * 5.2, cy + h * 0.05, d - 16);
-    tagSubMesh(latchTrigger, userData, comp);
-    group.add(latchTrigger);
+    if (!isBallBearingSide) {
+      const latchTrigger = new THREE.Mesh(box, darkPolymerMat);
+      latchTrigger.scale.set(9, 4.5, 16);
+      latchTrigger.position.set(innerX + inwardSign * 5.2, cy + h * 0.05, d + innerTravelZ - 12);
+      tagSubMesh(latchTrigger, userData, comp);
+      group.add(latchTrigger);
+
+      // Authentic Blum MOVENTO / TANDEM rear steel locating hook pin (Ø6x10mm) engaging wooden drawer back
+      if (isWoodenUndermount) {
+        const rearHook = new THREE.Mesh(cylinderY, chromeHardwareMat);
+        rearHook.scale.set(5.5, 11, 5.5);
+        rearHook.position.set(innerX + inwardSign * 1.8, cy + h * 0.48 + 4.5, 14);
+        tagSubMesh(rearHook, userData, comp);
+        group.add(rearHook);
+      }
+    } else {
+      // Side-mounted ball-bearing telescopic runner: visible chrome steel bearing balls along track
+      for (let bi = 0; bi < 4; bi++) {
+        const ball = new THREE.Mesh(cylinderY, chromeHardwareMat);
+        ball.rotation.z = Math.PI / 2;
+        ball.scale.set(3.2, 3.2, 3.2);
+        ball.position.set(midX, cy, Math.max(24, (bi + 1) * (railLen / 5)));
+        tagSubMesh(ball, userData, comp);
+        group.add(ball);
+      }
+    }
 
     // F. Rear Positioning Hook Pin (axis along Z -> `cylinder` with NO rotation!)
     const rearHook = new THREE.Mesh(cylinder, chromeHardwareMat);

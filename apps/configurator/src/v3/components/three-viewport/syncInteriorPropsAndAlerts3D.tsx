@@ -539,8 +539,8 @@ export function syncInteriorWardrobeProps3D(ctx: SyncInteriorWardrobeProps3DCtx)
       requestRender();
 }
 
-export const Viewport3DBottomAlertsAndContextMenu: React.FC<Viewport3DBottomAlertsAndContextMenuProps> = (props) => {
-  const { addAdjacentModule, addInteriorItemAtElevation, applyApprovedEngineeringFix, applyBayInteriorPreset, applyMaterialToSimilarComponents, applyV4Template, canRedo3D, canUndo3D, contextMenuTarget, controlsRef, doorOpenAngleDeg, doorsHiddenIn3D, drawerOpenMm, duplicateActiveModule, effectiveShowDimensions, engineeringAlertCollapsed, equalizeBaysAndShelves, flipActiveDoorDirection, handleToggleDimensions, live3DEngineeringReport, minimalChrome, moveInteriorItemToBay, paintTool3D, perspCamRef, project, redo, removeActiveModule, removeBayAt, removeSelectedInteriorComponent, removeSpaceObstacle, requestRender, restoreHoverPreviewMaterials, rotateActiveModule90, setBayDoorType, setContextMenuTarget, setDoorsHiddenIn3D, setDrawerPlacement, setEngineeringAlertCollapsed, setHangingRailElevation, setPaintTool3D, setPlinthHeight, setShelfElevation, setShelfThickness, setShowInteriorProps3D, showInCanvasHud, showInteriorProps3D, splitBayIntoTwo, stageSafeInsets, swapModuleWithNeighbor, toggleDoorOpen, toggleModuleLedLighting, undo } = props;
+export const Viewport3DBottomAlertsAndContextMenu: React.FC<Viewport3DBottomAlertsAndContextMenuProps & { hideEngineeringAlert?: boolean }> = (props) => {
+  const { addAdjacentModule, addInteriorItemAtElevation, applyApprovedEngineeringFix, applyBayInteriorPreset, applyMaterialToSimilarComponents, applyV4Template, canRedo3D, canUndo3D, contextMenuTarget, controlsRef, doorOpenAngleDeg, doorsHiddenIn3D, drawerOpenMm, duplicateActiveModule, effectiveShowDimensions, engineeringAlertCollapsed, hideEngineeringAlert, equalizeBaysAndShelves, flipActiveDoorDirection, handleToggleDimensions, live3DEngineeringReport, minimalChrome, moveInteriorItemToBay, paintTool3D, perspCamRef, project, redo, removeActiveModule, removeBayAt, removeSelectedInteriorComponent, removeSpaceObstacle, requestRender, restoreHoverPreviewMaterials, rotateActiveModule90, setBayDoorType, setContextMenuTarget, setDoorsHiddenIn3D, setDrawerPlacement, setEngineeringAlertCollapsed, setHangingRailElevation, setPaintTool3D, setPlinthHeight, setShelfElevation, setShelfThickness, setShowInteriorProps3D, showInCanvasHud, showInteriorProps3D, splitBayIntoTwo, stageSafeInsets, swapModuleWithNeighbor, toggleDoorOpen, toggleModuleLedLighting, undo } = props;
   return (
     <>
         {(() => {
@@ -554,7 +554,7 @@ export const Viewport3DBottomAlertsAndContextMenu: React.FC<Viewport3DBottomAler
           const shouldShowAlertHud =
             allBlocking.length > 0 && (!minimalChrome || (showInCanvasHud && Boolean(spatialBlocking)));
           const activeAlertFinding = spatialBlocking || allBlocking[0];
-          if (!shouldShowAlertHud || !activeAlertFinding) return null;
+          if (hideEngineeringAlert || !shouldShowAlertHud || !activeAlertFinding) return null;
           return (
           <div
             data-testid="viewport-3d-engineering-alert-hud"

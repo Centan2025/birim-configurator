@@ -260,7 +260,8 @@ function buildTemplateFromSeed(seed: TemplateSeed): V4ModuleTemplateDefinition {
           height: dh,
           slideType: "soft_close" as const,
           isInternal: seed.isInternalDrawers,
-          hardwareProductId: dh >= 220 ? "hw_blum_legrabox_c70" : "hw_blum_legrabox_m40",
+          boxSystemType: "wooden_undermount" as const,
+          hardwareProductId: "hw_blum_movento_760h",
         }));
 
         const hangingRails = Array.from({ length: bayRailsCount }, (__, rIdx) => {
@@ -427,7 +428,20 @@ function buildTemplateFromSeed(seed: TemplateSeed): V4ModuleTemplateDefinition {
         carcass: {
           panelThickness: 18,
           backPanelThickness: 8,
-          backPanelType: "grooved",
+          backPanelType:
+            seed.templateId === "tpl_kb_08_sink_base" ||
+            seed.templateId === "tpl_kb_09_oven_housing" ||
+            seed.templateId === "tpl_kb_10_dishwasher_front" ||
+            seed.templateId === "tpl_kw_10_microwave_wall" ||
+            seed.templateId === "tpl_kt_04_oven_tower" ||
+            seed.templateId === "tpl_kt_05_oven_microwave_tower" ||
+            seed.templateId === "tpl_kt_06_builtin_fridge" ||
+            seed.templateId === "tpl_kt_07_fridge_surround"
+              ? "none"
+              : "grooved",
+          ...(seed.templateId === "tpl_kb_09_oven_housing"
+            ? { kitchenTopStretcherMode: "rear_vertical" as const }
+            : {}),
           plinthHeight,
           doorPerimeterGap: 2,
           edgeBandThickness: 1,
@@ -459,26 +473,26 @@ const TEMPLATE_SEEDS: TemplateSeed[] = [
   // ============================================================================
   // A. MUTFAK ALT DOLAPLARI (20 Şablon)
   // ============================================================================
-  { templateId: "tpl_kb_01_single_door", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Tek Kapaklı Alt Dolap", description: "450mm tek kapaklı, 1 orta raflı alt modül", w: 450, h: 720, d: 580, minW: 300, maxW: 600, doorSystemId: "hinged_single", shelvesPerBay: 1 },
-  { templateId: "tpl_kb_02_double_door", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Çift Kapaklı Alt Dolap", description: "800mm çift kapaklı alt modül", w: 800, h: 720, d: 580, minW: 600, maxW: 1200, doorSystemId: "hinged_double", shelvesPerBay: 1 },
-  { templateId: "tpl_kb_03_single_drawer", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Tek Derin Çekmeceli Alt Dolap", description: "600mm 70kg ağır hizmet tek çekmeceli alt dolap", w: 600, h: 720, d: 580, minW: 400, maxW: 1000, doorSystemId: "open", drawersHeights: [440] },
-  { templateId: "tpl_kb_04_two_drawers", familyId: "fam_kitchen_base", category: "kitchen_base", name: "İki Çekmeceli Alt Dolap (2 Derin)", description: "800mm 2 eşit derin tencere çekmeceli modül", w: 800, h: 720, d: 580, minW: 450, maxW: 1200, doorSystemId: "open", drawersHeights: [285, 285] },
-  { templateId: "tpl_kb_05_three_drawers", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Üç Çekmeceli Alt Dolap (1+2)", description: "1 çatal-kaşık + 2 derin tencere çekmeceli modül", w: 800, h: 720, d: 580, minW: 450, maxW: 1200, doorSystemId: "open", drawersHeights: [215, 215, 140] },
-  { templateId: "tpl_kb_06_four_drawers", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Dört Çekmeceli Alt Dolap", description: "600mm 4 eşit çekmeceli bıçak/baharat/servis modülü", w: 600, h: 720, d: 580, minW: 400, maxW: 900, doorSystemId: "open", drawersHeights: [140, 140, 140, 140] },
-  { templateId: "tpl_kb_07_door_internal_drawer", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Kapak + İç Çekmeceli Alt Dolap", description: "155° sıfır çıkıntılı menteşeli kapak + 2 iç çekmece", w: 600, h: 720, d: 580, minW: 450, maxW: 900, doorSystemId: "hinged_single", hardwareProductId: "hw_blum_71b7550", drawersHeights: [160, 160], isInternalDrawers: true, shelvesPerBay: 1 },
-  { templateId: "tpl_kb_08_sink_base", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Evye Alt Dolabı", description: "800mm tesisat geçişli çift kapaklı evye dolabı", w: 800, h: 720, d: 580, minW: 600, maxW: 1200, doorSystemId: "hinged_double", shelvesPerBay: 0 },
-  { templateId: "tpl_kb_09_oven_housing", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Ankastre Fırın Alt Dolabı", description: "EN 1116 600mm ankastre fırın yuvası + alt tepsi çekmecesi", w: 600, h: 720, d: 580, minW: 600, maxW: 600, doorSystemId: "open", drawersHeights: [115], shelvesPerBay: 1, isFixedWidth: true },
-  { templateId: "tpl_kb_10_dishwasher_front", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Bulaşık Makinesi Entegrasyon Cephesi", description: "600mm tam ankastre bulaşık makinesi mobilya kapağı", w: 600, h: 720, d: 580, minW: 450, maxW: 600, doorSystemId: "hinged_single", shelvesPerBay: 0, isFixedWidth: true },
-  { templateId: "tpl_kb_11_narrow_spice", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Dar Baharatlık Modülü", description: "200mm teleskopik raylı şişelik ve baharatlık", w: 200, h: 720, d: 580, minW: 150, maxW: 300, doorSystemId: "hinged_single", specialFitting: "spice_pullout", shelvesPerBay: 0 },
-  { templateId: "tpl_kb_12_waste_sorting", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Çöp Ayrıştırma Dolabı", description: "600mm raylı geri dönüşüm çöp kovası modülü", w: 600, h: 720, d: 580, minW: 450, maxW: 800, doorSystemId: "hinged_single", specialFitting: "waste_bin", shelvesPerBay: 0 },
-  { templateId: "tpl_kb_13_blind_corner", familyId: "fam_kitchen_base", category: "kitchen_corner", name: "Kör Köşe Alt Dolabı (LeMans)", description: "1050mm kör köşe + LeMans II fasulye mekanizmalı alt dolap", w: 1050, h: 720, d: 580, minW: 900, maxW: 1200, doorSystemId: "hinged_single", specialFitting: "corner_lemans", shelvesPerBay: 0, isCorner: true },
-  { templateId: "tpl_kb_14_l_corner", familyId: "fam_kitchen_base", category: "kitchen_corner", name: "L Köşe Alt Dolabı (90° Katlanır)", description: "900x900mm katlanır köşe kapaklı alt dolap", w: 900, h: 720, d: 900, minW: 800, maxW: 1050, doorSystemId: "folding_side", isCorner: true },
-  { templateId: "tpl_kb_15_diagonal_corner", familyId: "fam_kitchen_base", category: "kitchen_corner", name: "Diyagonal (45°) Köşe Alt Dolabı", description: "900mm +45° açılı menteşeli köşe alt dolap", w: 900, h: 720, d: 900, minW: 850, maxW: 1050, doorSystemId: "hinged_single", hardwareProductId: "hw_blum_79b9458", isCorner: true },
-  { templateId: "tpl_kb_16_open_shelf", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Açık Raflı Alt Modül", description: "450mm kapaksız dekoratif açık raflı alt dolap", w: 450, h: 720, d: 580, minW: 200, maxW: 900, doorSystemId: "open", isOpenFront: true, shelvesPerBay: 2 },
-  { templateId: "tpl_kb_17_bottle_rack", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Şaraplık / Şişelik Modülü", description: "300mm bölmeli şişelik alt modülü", w: 300, h: 720, d: 580, minW: 150, maxW: 450, doorSystemId: "open", isOpenFront: true, shelvesPerBay: 4 },
-  { templateId: "tpl_kb_18_cooktop_base", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Ocak Altı Modülü", description: "900mm indüksiyon ocağı ısı boşluklu 3 çekmeceli modül", w: 900, h: 720, d: 580, minW: 600, maxW: 1200, doorSystemId: "open", drawersHeights: [220, 220, 120] },
-  { templateId: "tpl_kb_19_drawer_door_combo", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Çekmece + Kapak Kombinasyonu", description: "Üstte 1 çatal-kaşık çekmecesi + altta kapaklı bölme", w: 600, h: 720, d: 580, minW: 400, maxW: 1000, doorSystemId: "hinged_single", drawersHeights: [140], topDrawerCombo: true, shelvesPerBay: 1 },
-  { templateId: "tpl_kb_20_custom_base", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Özel Ölçü Alt Modül", description: "Serbest parametrik tezgâh altı modül", w: 600, h: 720, d: 580, minW: 150, maxW: 1200, doorSystemId: "hinged_single", shelvesPerBay: 1 },
+  { templateId: "tpl_kb_01_single_door", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Tek Kapaklı Alt Dolap", description: "450mm tek kapaklı, 1 orta raflı alt modül", w: 450, h: 820, d: 580, minW: 300, maxW: 600, doorSystemId: "hinged_single", shelvesPerBay: 1 },
+  { templateId: "tpl_kb_02_double_door", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Çift Kapaklı Alt Dolap", description: "800mm çift kapaklı alt modül", w: 800, h: 820, d: 580, minW: 600, maxW: 1200, doorSystemId: "hinged_double", shelvesPerBay: 1 },
+  { templateId: "tpl_kb_03_single_drawer", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Tek Derin Çekmeceli Alt Dolap", description: "600mm 70kg ağır hizmet tek çekmeceli alt dolap", w: 600, h: 820, d: 580, minW: 400, maxW: 1000, doorSystemId: "open", drawersHeights: [440] },
+  { templateId: "tpl_kb_04_two_drawers", familyId: "fam_kitchen_base", category: "kitchen_base", name: "İki Çekmeceli Alt Dolap (2 Derin)", description: "800mm 2 eşit derin tencere çekmeceli modül", w: 800, h: 820, d: 580, minW: 450, maxW: 1200, doorSystemId: "open", drawersHeights: [285, 285] },
+  { templateId: "tpl_kb_05_three_drawers", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Üç Çekmeceli Alt Dolap (1+2)", description: "1 çatal-kaşık + 2 derin tencere çekmeceli modül", w: 800, h: 820, d: 580, minW: 450, maxW: 1200, doorSystemId: "open", drawersHeights: [260, 260, 150] },
+  { templateId: "tpl_kb_06_four_drawers", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Dört Çekmeceli Alt Dolap", description: "600mm 4 eşit çekmeceli bıçak/baharat/servis modülü", w: 600, h: 820, d: 580, minW: 400, maxW: 900, doorSystemId: "open", drawersHeights: [140, 140, 140, 140] },
+  { templateId: "tpl_kb_07_door_internal_drawer", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Kapak + İç Çekmeceli Alt Dolap", description: "155° sıfır çıkıntılı menteşeli kapak + 2 iç çekmece", w: 600, h: 820, d: 580, minW: 450, maxW: 900, doorSystemId: "hinged_single", hardwareProductId: "hw_blum_71b7550", drawersHeights: [160, 160], isInternalDrawers: true, shelvesPerBay: 1 },
+  { templateId: "tpl_kb_08_sink_base", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Evye Alt Dolabı", description: "800mm tesisat geçişli çift kapaklı evye dolabı", w: 800, h: 820, d: 580, minW: 600, maxW: 1200, doorSystemId: "hinged_double", shelvesPerBay: 0 },
+  { templateId: "tpl_kb_09_oven_housing", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Ankastre Fırın Alt Dolabı", description: "EN 1116 600mm ankastre fırın yuvası + alt tepsi çekmecesi", w: 600, h: 820, d: 580, minW: 600, maxW: 600, doorSystemId: "open", drawersHeights: [115], shelvesPerBay: 1, isFixedWidth: true },
+  { templateId: "tpl_kb_10_dishwasher_front", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Bulaşık Makinesi Entegrasyon Cephesi", description: "600mm tam ankastre bulaşık makinesi mobilya kapağı", w: 600, h: 820, d: 580, minW: 450, maxW: 600, doorSystemId: "hinged_single", shelvesPerBay: 0, isFixedWidth: true },
+  { templateId: "tpl_kb_11_narrow_spice", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Dar Baharatlık Modülü", description: "200mm teleskopik raylı şişelik ve baharatlık", w: 200, h: 820, d: 580, minW: 150, maxW: 300, doorSystemId: "hinged_single", specialFitting: "spice_pullout", shelvesPerBay: 0 },
+  { templateId: "tpl_kb_12_waste_sorting", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Çöp Ayrıştırma Dolabı", description: "600mm raylı geri dönüşüm çöp kovası modülü", w: 600, h: 820, d: 580, minW: 450, maxW: 800, doorSystemId: "hinged_single", specialFitting: "waste_bin", shelvesPerBay: 0 },
+  { templateId: "tpl_kb_13_blind_corner", familyId: "fam_kitchen_base", category: "kitchen_corner", name: "Kör Köşe Alt Dolabı (LeMans)", description: "1050mm kör köşe + LeMans II fasulye mekanizmalı alt dolap", w: 1050, h: 820, d: 580, minW: 900, maxW: 1200, doorSystemId: "hinged_single", specialFitting: "corner_lemans", shelvesPerBay: 0, isCorner: true },
+  { templateId: "tpl_kb_14_l_corner", familyId: "fam_kitchen_base", category: "kitchen_corner", name: "L Köşe Alt Dolabı (90° Katlanır)", description: "900x900mm katlanır köşe kapaklı alt dolap", w: 900, h: 820, d: 900, minW: 800, maxW: 1050, doorSystemId: "folding_side", isCorner: true },
+  { templateId: "tpl_kb_15_diagonal_corner", familyId: "fam_kitchen_base", category: "kitchen_corner", name: "Diyagonal (45°) Köşe Alt Dolabı", description: "900mm +45° açılı menteşeli köşe alt dolap", w: 900, h: 820, d: 900, minW: 850, maxW: 1050, doorSystemId: "hinged_single", hardwareProductId: "hw_blum_79b9458", isCorner: true },
+  { templateId: "tpl_kb_16_open_shelf", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Açık Raflı Alt Modül", description: "450mm kapaksız dekoratif açık raflı alt dolap", w: 450, h: 820, d: 580, minW: 200, maxW: 900, doorSystemId: "open", isOpenFront: true, shelvesPerBay: 2 },
+  { templateId: "tpl_kb_17_bottle_rack", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Şaraplık / Şişelik Modülü", description: "300mm bölmeli şişelik alt modülü", w: 300, h: 820, d: 580, minW: 150, maxW: 450, doorSystemId: "open", isOpenFront: true, shelvesPerBay: 4 },
+  { templateId: "tpl_kb_18_cooktop_base", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Ocak Altı Modülü", description: "900mm indüksiyon ocağı ısı boşluklu 3 çekmeceli modül", w: 900, h: 820, d: 580, minW: 600, maxW: 1200, doorSystemId: "open", drawersHeights: [220, 220, 120] },
+  { templateId: "tpl_kb_19_drawer_door_combo", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Çekmece + Kapak Kombinasyonu", description: "Üstte 1 çatal-kaşık çekmecesi + altta kapaklı bölme", w: 600, h: 820, d: 580, minW: 400, maxW: 1000, doorSystemId: "hinged_single", drawersHeights: [140], topDrawerCombo: true, shelvesPerBay: 1 },
+  { templateId: "tpl_kb_20_custom_base", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Özel Ölçü Alt Modül", description: "Serbest parametrik tezgâh altı modül", w: 600, h: 820, d: 580, minW: 150, maxW: 1200, doorSystemId: "hinged_single", shelvesPerBay: 1 },
 
   // ============================================================================
   // B. MUTFAK ÜST DOLAPLARI (15 Şablon)

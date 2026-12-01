@@ -282,7 +282,224 @@ export function buildExplodedIsoBoxes(
       cornerRadiusMm: stadiumR,
     });
 
-    boxes.sort((a, b) => {
+    // Kolon U-Kapama / L-Kapama & Tavan Kirişi Kademeli Kertme Parçaları (2B İzometrik Montaj Şeması + 2B Video)
+  const rawStructNotches = (
+    mod.carcass as unknown as {
+      structuralNotches?: Array<{
+        id: string;
+        obstacleType: "column" | "beam" | "protrusion";
+        obstacleName: string;
+        localMinX: number;
+        localMaxX: number;
+        localMinY: number;
+        localMaxY: number;
+        localMinZ: number;
+        localMaxZ: number;
+      }>;
+    }
+  )?.structuralNotches;
+
+  if (Array.isArray(rawStructNotches) && rawStructNotches.length > 0) {
+    const innerBotY = plinthH + T;
+    const innerTopY2 = H - T;
+
+    rawStructNotches.forEach((n, nIdx) => {
+      const lx1 = Math.max(0, Math.min(W, n.localMinX));
+      const lx2 = Math.max(0, Math.min(W, n.localMaxX));
+      const ly1 = Math.max(0, Math.min(H, n.localMinY));
+      const ly2 = Math.max(0, Math.min(H, n.localMaxY));
+      const lz1 = Math.max(0, Math.min(D, n.localMinZ));
+      const lz2 = Math.max(0, Math.min(D, n.localMaxZ));
+      if (lx2 - lx1 < 8 || ly2 - ly1 < 8 || lz2 - lz1 < 8) return;
+
+      const isBeam =
+        n.obstacleType === "beam" ||
+        (ly2 >= H - 25 && ly1 > Math.max(400, H * 0.45));
+
+      if (isBeam) {
+        const beamBotY = Math.max(450, Math.min(H - 20, Math.floor(ly1)));
+        const isRearBeam = lz1 <= 25 && lz2 < D - 70;
+        const stepX0 = Math.max(T, lx1);
+        const stepX1 = Math.min(W - T, lx2);
+
+        for (const b of boxes) {
+          if (b.id === "top-panel" && isRearBeam) {
+            b.z0 = Math.max(b.z0, lz2);
+          } else if (b.id === "back-panel") {
+            b.y1 = Math.min(b.y1, beamBotY - T);
+          } else if (b.kind === "rail" && b.y0 > beamBotY - T - 70) {
+            const drop = b.y0 - Math.max(450, beamBotY - T - 70);
+            b.y0 -= drop;
+            b.y1 -= drop;
+          }
+        }
+
+        if (isRearBeam && stepX1 - stepX0 >= 30) {
+          // Kiriş altı kademeli üst tabla + düşey alın kapatma (exploded slightly upward with top panel)
+          const stepEy = explodeY * 0.65;
+          boxes.push(
+            {
+              id: `beam-step-top-${nIdx}`,
+              code: "④K",
+              x0: stepX0,
+              y0: Math.max(T, beamBotY - T) + stepEy,
+              z0: 0,
+              x1: stepX1,
+              y1: beamBotY + stepEy,
+              z1: lz2,
+              frontFill: "#CFE5F5",
+              sideFill: "#93C5FD",
+              topFill: "#E0F2FE",
+              stroke: "#0284C7",
+              strokeWidth: 1.6,
+              kind: "carcass",
+              bomRoleHint: "carcass_top",
+            },
+            {
+              id: `beam-step-riser-${nIdx}`,
+              code: "④A",
+              x0: stepX0,
+              y0: beamBotY + stepEy,
+              z0: lz2,
+              x1: stepX1,
+              y1: Math.max(beamBotY + 20, H - T) + stepEy,
+              z1: lz2 + T,
+              frontFill: "#BAE6FD",
+              sideFill: "#7DD3FC",
+              topFill: "#E0F2FE",
+              stroke: "#0284C7",
+              strokeWidth: 1.5,
+              kind: "carcass",
+              bomRoleHint: "carcass_back",
+            }
+          );
+        }
+      } else {
+        // Vertical wall column: step intersecting side/drawers + add 18mm U-Kapama / L-Kapama boxing panels
+        const notchDepth = Math.min(D - 120, Math.max(20, Math.round(lz2)));
+        const isLeftCorner = lx1 <= 25 && lx2 < W - 40;
+        const isRightCorner = lx2 >= W - 25 && lx1 > 40;
+        const isMidColumn = !isLeftCorner && !isRightCorner && lx1 > 20 && lx2 < W - 20;
+        const ezCol = -explodeZ * 0.42;
+
+        for (const b of boxes) {
+          if (b.id === "left-side" && isLeftCorner) {
+            b.z0 = Math.max(b.z0, notchDepth);
+          } else if (b.id === "right-side" && isRightCorner) {
+            b.z0 = Math.max(b.z0, notchDepth);
+          } else if (b.id === "back-panel") {
+            if (isLeftCorner) b.x0 = Math.max(b.x0, lx2);
+            else if (isRightCorner) b.x1 = Math.min(b.x1, lx1);
+          } else if (b.kind === "drawer" && b.x0 < lx2 && b.x1 > lx1 && b.z0 < notchDepth + 15) {
+            b.z0 = Math.min(b.z1 - 120, notchDepth + 15);
+          }
+        }
+
+        const uStyle = {
+          frontFill: "#DBEAFE",
+          sideFill: "#93C5FD",
+          topFill: "#EFF6FF",
+          stroke: "#0284C7",
+          strokeWidth: 1.55,
+          kind: "carcass" as const,
+          bomRoleHint: "carcass_divider",
+        };
+
+        if (isMidColumn) {
+          // 3-sided 18mm U-Kapama (Sol Yan + Ön Yüz + Sağ Yan)
+          boxes.push(
+            {
+              id: `col-u-left-${nIdx}`,
+              code: "U1",
+              x0: lx1,
+              y0: innerBotY,
+              z0: ezCol,
+              x1: lx1 + T,
+              y1: innerTopY2,
+              z1: Math.max(T, notchDepth - T) + ezCol,
+              ...uStyle,
+            },
+            {
+              id: `col-u-front-${nIdx}`,
+              code: "U2",
+              x0: lx1,
+              y0: innerBotY,
+              z0: Math.max(0, notchDepth - T) + ezCol,
+              x1: lx2,
+              y1: innerTopY2,
+              z1: notchDepth + ezCol,
+              ...uStyle,
+            },
+            {
+              id: `col-u-right-${nIdx}`,
+              code: "U3",
+              x0: Math.max(lx1, lx2 - T),
+              y0: innerBotY,
+              z0: ezCol,
+              x1: lx2,
+              y1: innerTopY2,
+              z1: Math.max(T, notchDepth - T) + ezCol,
+              ...uStyle,
+            }
+          );
+        } else if (isLeftCorner) {
+          // 2-sided 18mm L-Kapama (Ön + Sağ Yan)
+          boxes.push(
+            {
+              id: `col-l-front-${nIdx}`,
+              code: "L1",
+              x0: T,
+              y0: innerBotY,
+              z0: Math.max(0, notchDepth - T) + ezCol,
+              x1: Math.max(T + 20, lx2),
+              y1: innerTopY2,
+              z1: notchDepth + ezCol,
+              ...uStyle,
+            },
+            {
+              id: `col-l-side-${nIdx}`,
+              code: "L2",
+              x0: Math.max(T, lx2 - T),
+              y0: innerBotY,
+              z0: ezCol,
+              x1: Math.max(T + 20, lx2),
+              y1: innerTopY2,
+              z1: Math.max(T, notchDepth - T) + ezCol,
+              ...uStyle,
+            }
+          );
+        } else if (isRightCorner) {
+          // 2-sided 18mm L-Kapama (Ön + Sol Yan)
+          boxes.push(
+            {
+              id: `col-l-front-${nIdx}`,
+              code: "L1",
+              x0: lx1,
+              y0: innerBotY,
+              z0: Math.max(0, notchDepth - T) + ezCol,
+              x1: Math.max(lx1 + 20, W - T),
+              y1: innerTopY2,
+              z1: notchDepth + ezCol,
+              ...uStyle,
+            },
+            {
+              id: `col-l-side-${nIdx}`,
+              code: "L2",
+              x0: lx1,
+              y0: innerBotY,
+              z0: ezCol,
+              x1: lx1 + T,
+              y1: innerTopY2,
+              z1: Math.max(T, notchDepth - T) + ezCol,
+              ...uStyle,
+            }
+          );
+        }
+      }
+    });
+  }
+
+  boxes.sort((a, b) => {
       const da = ((a.z0 + a.z1) / 2) * 1.0 + ((a.y0 + a.y1) / 2) * 0.35 + ((a.x0 + a.x1) / 2) * 0.12;
       const db = ((b.z0 + b.z1) / 2) * 1.0 + ((b.y0 + b.y1) / 2) * 0.35 + ((b.x0 + b.x1) / 2) * 0.12;
       return da - db;

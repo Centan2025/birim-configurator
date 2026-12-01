@@ -637,6 +637,17 @@ export function appendCarcassShellGeometry(params: CarcassShellParams): CarcassS
   // 5. Top Construction: Tip D Kitchen Base Stretchers (Checklist #10!) vs Full Top Panel
   const isSinkMod = isSinkModule(module);
   const isCooktopMod = isCooktopModule(module);
+  const tplIdLowerBack = (module.templateId || "").toLowerCase();
+  const nameLowerBack = (module.name || "").toLowerCase();
+  const isOpenBackApplianceMod =
+    tplIdLowerBack.includes("oven") ||
+    tplIdLowerBack.includes("fridge") ||
+    tplIdLowerBack.includes("microwave_wall") ||
+    nameLowerBack.includes("ankastre fırın") ||
+    nameLowerBack.includes("fırın + mikrodalga") ||
+    nameLowerBack.includes("ankastre buzdolabı") ||
+    nameLowerBack.includes("mikrodalga nişli");
+  const isNoBackRequiredMod = isSinkMod || isOpenBackApplianceMod;
   if (joineryTopology === "kitchen_stretchers") {
     const stretcherW = 90; // Standard 90mm rail width (80-100mm per MD Spec Section 3.1 Tip D)
     const stretcherMode =
@@ -645,6 +656,8 @@ export function appendCarcassShellGeometry(params: CarcassShellParams): CarcassS
         ? "vertical_sink"
         : isCooktopMod && width >= 900
         ? "aluminum_reinforced"
+        : width >= 800 || isOpenBackApplianceMod
+        ? "rear_vertical"
         : "horizontal");
 
     const golaBaseDoor = doesModuleEmitTopHorizontalGola(module)
@@ -668,7 +681,7 @@ export function appendCarcassShellGeometry(params: CarcassShellParams): CarcassS
       (b.drawers || []).some((d) => !d.isInternal && !d.isHidden)
     );
     const effectiveOpenFrontForTop = Boolean(module.isOpenFront) && !hasAnyExtDrawerForTop;
-    const effBackTypeForStretcher = isSinkMod ? "none" : module.carcass.backPanelType || "grooved";
+    const effBackTypeForStretcher = isNoBackRequiredMod ? "none" : module.carcass.backPanelType || "grooved";
     const rearStretcherD =
       effBackTypeForStretcher === "grooved" && !effectiveOpenFrontForTop
         ? Math.max(stretcherW, (module.carcass.backOffsetMm ?? (isWardrobe ? 12 : 18)) + T_back + 74)
@@ -718,6 +731,30 @@ export function appendCarcassShellGeometry(params: CarcassShellParams): CarcassS
           materialId: bodyMaterialId,
           isManufacturablePanel: true,
           thicknessAxis: "y",
+        }
+      );
+    } else if (stretcherMode === "rear_vertical") {
+      // Wide (>=800mm) or wall-anchored base cabinet: horizontal front stretcher for countertop fixing + vertical 90mm rear rail for wall anchoring & 25x bending stiffness
+      components.push(
+        {
+          id: `${module.id}_top_stretcher_front`,
+          role: "carcass_top",
+          label: topGolaRecessMm > 0 ? `Üst Ön Kayıt (Gola ${topGolaRecessMm}mm Geri Çekili)` : "Üst Ön Kayıt (90mm Yatay)",
+          dimensions: { width: innerSpanW, height: T, depth: stretcherW },
+          position: { x: T, y: height - T + explodeY, z: Math.max(T + 30, depth - topGolaRecessMm - stretcherW) },
+          materialId: bodyMaterialId,
+          isManufacturablePanel: true,
+          thicknessAxis: "y",
+        },
+        {
+          id: `${module.id}_top_stretcher_rear_vert`,
+          role: "carcass_top",
+          label: "Üst Arka Dik Bağlantı Kaydı (90mm, Duvar Montaj & Mukavemet)",
+          dimensions: { width: innerSpanW, height: stretcherW, depth: T },
+          position: { x: T, y: height - stretcherW + explodeY, z: 0 },
+          materialId: bodyMaterialId,
+          isManufacturablePanel: true,
+          thicknessAxis: "z",
         }
       );
     } else {
@@ -854,7 +891,7 @@ export function appendCarcassShellGeometry(params: CarcassShellParams): CarcassS
     (b.drawers || []).some((d) => !d.isInternal && !d.isHidden)
   );
   const effectiveOpenFrontForBack = Boolean(module.isOpenFront) && !hasAnyExternalDrawerForBack;
-  const effBackType = isSinkMod && !module.carcass.backPanelType ? "none" : isSinkMod ? "none" : (module.carcass.backPanelType || "grooved");
+  const effBackType = isNoBackRequiredMod ? "none" : (module.carcass.backPanelType || "grooved");
   if (effBackType !== "none" && !effectiveOpenFrontForBack) {
     if (effBackType === "nailed") {
       components.push({
@@ -1053,7 +1090,7 @@ export function appendCarcassShellGeometry(params: CarcassShellParams): CarcassS
   const isCooktopBase = isCooktopModule(module);
 
   // Automatic 38mm Calacatta Quartz Countertop Slab (WITH TRUE 3D CSG/POLYGON APERTURE OVER SINK & COOKTOP!) + Waterfall Options
-  const ctopThickness = isKitchenBaseOrCorner || module.category === "kitchen_island" ? 38 : 0;
+  const ctopThickness = (isKitchenBaseOrCorner || module.category === "kitchen_island") && module.carcass.hasCountertopTray !== false ? 38 : 0;
   if (ctopThickness > 0) {
     const rearOverhang = module.carcass.islandOverhangRearMm ?? (module.category === "kitchen_island" ? 280 : 0);
     const ctopDepth = depth + 40 + rearOverhang; // +40mm front drip overhang (20mm door + 20mm drip)

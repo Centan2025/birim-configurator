@@ -298,27 +298,37 @@ export function useAdapterBayAndInteriorActions(ctx: Pick<ReturnType<typeof useA
         ) {
           const isInternal = itemKind.includes("internal") || !!options?.isInternal;
           const h = options?.drawerHeight || (isInternal ? 140 : 180);
-          const targetBoxSys: import("@birim/core").DrawerBoxSystemType | undefined =
+          const existingSampleDrw =
+            bay.drawers?.[0] || mod.bays.flatMap((b) => b.drawers || [])[0];
+          const existingSampleHw = (existingSampleDrw?.hardwareProductId || "").toLowerCase();
+          const inheritedBoxSys: import("@birim/core").DrawerBoxSystemType =
+            mod.carcass.drawerBoxSystem ||
+            existingSampleDrw?.boxSystemType ||
+            (existingSampleHw.includes("avantech")
+              ? "metal_box_avantech"
+              : existingSampleHw.includes("legrabox")
+              ? "metal_box_legrabox"
+              : existingSampleHw.includes("tandembox")
+              ? "metal_box_tandembox"
+              : "wooden_undermount");
+          const targetBoxSys: import("@birim/core").DrawerBoxSystemType =
             itemKind === "lib_hw_legrabox"
               ? "metal_box_legrabox"
               : itemKind === "lib_hw_tandembox"
               ? "metal_box_tandembox"
               : itemKind === "lib_hw_movento"
               ? "wooden_undermount"
-              : mod.carcass.drawerBoxSystem;
-          if (targetBoxSys) {
-            mod.carcass.drawerBoxSystem = targetBoxSys;
-          }
+              : inheritedBoxSys;
           const targetHwId =
             targetBoxSys === "metal_box_tandembox"
               ? "hw_blum_tandembox_m30"
               : targetBoxSys === "metal_box_avantech"
               ? "hw_hettich_avantech_m"
-              : targetBoxSys === "wooden_undermount"
-              ? "hw_blum_movento_760h"
-              : isInternal
-              ? "hw_blum_legrabox_m40"
-              : "hw_blum_legrabox_c70";
+              : targetBoxSys === "metal_box_legrabox"
+              ? isInternal || h < 220
+                ? "hw_blum_legrabox_m40"
+                : "hw_blum_legrabox_c70"
+              : "hw_blum_movento_760h";
 
           bay.drawers = bay.drawers || [];
           // Smart stacking: if dropped near the bottom or overlapping an existing drawer, stack neatly on top of the highest drawer or at snappedY
@@ -983,7 +993,7 @@ export function useAdapterBayAndInteriorActions(ctx: Pick<ReturnType<typeof useA
               elevationY: i * drwH,
               height: drwH,
               slideType: "soft_close",
-              hardwareProductId: "hw_blum_legrabox_m40",
+              boxSystemType: mod.carcass.drawerBoxSystem || "wooden_undermount", hardwareProductId: mod.carcass.drawerBoxSystem === "metal_box_legrabox" ? "hw_blum_legrabox_m40" : mod.carcass.drawerBoxSystem === "metal_box_tandembox" ? "hw_blum_tandembox_m30" : mod.carcass.drawerBoxSystem === "metal_box_avantech" ? "hw_hettich_avantech_m" : "hw_blum_movento_40",
             });
           }
           const coverShelfY = 3 * drwH + 18;
@@ -1106,7 +1116,7 @@ export function useAdapterBayAndInteriorActions(ctx: Pick<ReturnType<typeof useA
               elevationY: i * drwH,
               height: drwH,
               slideType: "soft_close",
-              hardwareProductId: "hw_blum_legrabox_m40",
+              boxSystemType: mod.carcass.drawerBoxSystem || "wooden_undermount", hardwareProductId: mod.carcass.drawerBoxSystem === "metal_box_legrabox" ? "hw_blum_legrabox_m40" : mod.carcass.drawerBoxSystem === "metal_box_tandembox" ? "hw_blum_tandembox_m30" : mod.carcass.drawerBoxSystem === "metal_box_avantech" ? "hw_hettich_avantech_m" : "hw_blum_movento_40",
             });
           }
           const coverShelfY = 2 * drwH + 18;
@@ -1139,7 +1149,7 @@ export function useAdapterBayAndInteriorActions(ctx: Pick<ReturnType<typeof useA
             elevationY: 0,
             height: drwH,
             slideType: "soft_close",
-            hardwareProductId: "hw_blum_legrabox_m40",
+            boxSystemType: mod.carcass.drawerBoxSystem || "wooden_undermount", hardwareProductId: mod.carcass.drawerBoxSystem === "metal_box_legrabox" ? "hw_blum_legrabox_m40" : mod.carcass.drawerBoxSystem === "metal_box_tandembox" ? "hw_blum_tandembox_m30" : mod.carcass.drawerBoxSystem === "metal_box_avantech" ? "hw_hettich_avantech_m" : "hw_blum_movento_40",
           });
           const coverShelfY = drwH + 18;
           const midShelfY = Math.round(netH * 0.46);
@@ -1321,7 +1331,7 @@ export function useAdapterBayAndInteriorActions(ctx: Pick<ReturnType<typeof useA
           height: clampedH,
           slideType: "soft_close",
           isInternal: true,
-          hardwareProductId: "hw_blum_legrabox_m40",
+          boxSystemType: mod.carcass.drawerBoxSystem || "wooden_undermount", hardwareProductId: mod.carcass.drawerBoxSystem === "metal_box_legrabox" ? "hw_blum_legrabox_m40" : mod.carcass.drawerBoxSystem === "metal_box_tandembox" ? "hw_blum_tandembox_m30" : mod.carcass.drawerBoxSystem === "metal_box_avantech" ? "hw_hettich_avantech_m" : "hw_blum_movento_40",
         });
         const newCoverY = maxTop + clampedH + 4;
         const hasCoverShelf = bay.shelves.some(

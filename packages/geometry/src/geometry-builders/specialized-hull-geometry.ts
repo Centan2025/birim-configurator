@@ -117,8 +117,8 @@ export function tryGenerateSpecializedHullGeometry(
       }
     }
 
-    // 4. Continuous Upper Countertop Slab above Dishwasher Niche
-    dshComponents.push({
+    // 4. Continuous Upper Countertop Slab above Dishwasher Niche (respects hasCountertopTray toggle)
+    if (module.carcass.hasCountertopTray !== false) dshComponents.push({
       id: `${module.id}_auto_countertop`,
       role: "countertop",
       label: "Bulaşık Makinesi Üstü Kesintisiz Kuvars Tezgâh (38mm)",

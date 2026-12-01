@@ -1038,10 +1038,14 @@ export function resolveCanonicalHandlePlacement(
     !idStr.includes("_sliding_rear");
 
   const isDrawer = input.partRole === "drawer_front";
+  const isDropDownOrPulloutTop =
+    idStr.includes("_dsh_door") ||
+    lblStr.includes("Bulaşık") ||
+    idStr.includes("drop_down") ||
+    idStr.includes("_waste_pullout");
   const isLiftLeaf =
-    idStr.includes("lift_") ||
-    lblStr.includes("Kalkar") ||
-    idStr.includes("_dsh_door");
+    !isDropDownOrPulloutTop &&
+    (idStr.includes("lift_") || lblStr.includes("Kalkar"));
 
   const frontElevY = input.frontElevationYMm ?? 0;
   const isWallOrHighFront =
@@ -1062,7 +1066,7 @@ export function resolveCanonicalHandlePlacement(
   const isTopBottomEdgeProfile =
     cat === "edge_profile" || cat === "j_pull" || cat === "gola_profile";
   const autoHorizontal =
-    isDrawer || isLiftLeaf || (isTopBottomEdgeProfile && !isTallOrWardrobeFront);
+    isDrawer || isLiftLeaf || isDropDownOrPulloutTop || (isTopBottomEdgeProfile && !isTallOrWardrobeFront);
 
   const horizontal =
     !isDrawer && input.handleOrientation === "horizontal"
@@ -1101,6 +1105,8 @@ export function resolveCanonicalHandlePlacement(
     ? input.frontHeightMm <= 260
       ? input.frontHeightMm / 2
       : Math.max(input.frontHeightMm / 2, input.frontHeightMm - 38)
+    : isDropDownOrPulloutTop
+    ? Math.max(input.frontHeightMm / 2, input.frontHeightMm - 42)
     : isLiftLeaf || (isWallOrHighFront && horizontal)
     ? Math.min(input.frontHeightMm / 2, 40)
     : isWallOrHighFront

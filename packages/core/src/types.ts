@@ -359,7 +359,7 @@ export interface ParametricPart {
   /** Optional tenant/module carcass connector system */
   connectorSystem?: "minifix_dowel" | "lamello_cabineo" | "confirmat";
   /** Kitchen top stretcher mode so side-panel top bolts hit actual stretcher positions */
-  kitchenStretcherMode?: "horizontal" | "vertical_sink" | "aluminum_reinforced";
+  kitchenStretcherMode?: "horizontal" | "rear_vertical" | "vertical_sink" | "aluminum_reinforced";
   /** Back panel construction mode */
   backPanelMode?: "grooved" | "rebated" | "nailed" | "flush" | "none";
   /** Wooden drawer 8.5x6mm bottom groove (13mm up from bottom edge) */

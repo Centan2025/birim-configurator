@@ -976,6 +976,56 @@ function validateProjectUncached(project: DesignProject): ValidationIssue[] {
               targetId: mod.id,
               blockingProduction: false,
             });
+            // Check if a column leaves < 280mm clear depth in front of any intersecting drawer (min standard runner NL 270mm won't fit)
+            const matchedNotch = (
+              mod.carcass as unknown as {
+                structuralNotches?: Array<{
+                  obstacleId: string;
+                  obstacleType: string;
+                  localMinX: number;
+                  localMaxX: number;
+                  localMinY: number;
+                  localMaxY: number;
+                  localMaxZ: number;
+                }>;
+              }
+            ).structuralNotches?.find((n) => n.obstacleId === obs.id && n.obstacleType !== "beam");
+            if (matchedNotch) {
+              const T_r = mod.carcass.panelThickness || 18;
+              const pl_r = mod.carcass.plinthHeight ?? 80;
+              const bCnt = Math.max(1, mod.bays.length);
+              const defBw = (mod.dimensions.width - (bCnt + 1) * T_r) / bCnt;
+              let bxCursor = T_r;
+              for (const b of mod.bays) {
+                const bw = b.customWidth || defBw;
+                const bx1 = bxCursor;
+                const bx2 = bxCursor + bw;
+                bxCursor = bx2 + T_r;
+                const hitDrw = (b.drawers || []).find((d) => {
+                  const dy1 = pl_r + T_r + d.elevationY;
+                  const dy2 = dy1 + d.height;
+                  return (
+                    matchedNotch.localMinX < bx2 - 2 &&
+                    matchedNotch.localMaxX > bx1 + 2 &&
+                    matchedNotch.localMinY < dy2 - 2 &&
+                    matchedNotch.localMaxY > dy1 + 2
+                  );
+                });
+                if (hitDrw) {
+                  const clearD = Math.max(0, Math.round(mod.dimensions.depth - matchedNotch.localMaxZ - 15 - (hitDrw.isInternal ? 24 : 20)));
+                  if (clearD < 280) {
+                    issues.push({
+                      severity: "warning",
+                      code: "WARN_DRAWER_COLUMN_DEPTH_TOO_SHALLOW",
+                      message: `Kolon derinliği nedeniyle "${mod.name}" çekmecesinin önünde yalnızca ${clearD} mm net derinlik kaldı (en kısa standart ray NL 270 mm sığmıyor). Bu bölmede çekmece yerine sığ raf kullanılması önerilir.`,
+                      targetId: mod.id,
+                      blockingProduction: false,
+                    });
+                    break;
+                  }
+                }
+              }
+            }
           } else {
             issues.push({
               severity: "error",

@@ -927,15 +927,30 @@ export function createModuleAndInteriorSlice(set: StoreSet, get: StoreGet): Part
     const T_r = mod.carcass.panelThickness || 18;
     const plinth_r = mod.carcass.plinthHeight ?? 100;
     const netH_r = Math.max(240, mod.dimensions.height - plinth_r - 2 * T_r);
-    const existingRails = mod.bays[bayIdx].hangingRails.length;
-    const targetRailY =
+    const bayForRail = mod.bays[bayIdx];
+    const existingRails = bayForRail.hangingRails.length;
+    const inheritedRailProfile =
+      bayForRail.hangingRails[0]?.profileType ||
+      mod.bays.flatMap((b) => b.hangingRails || [])[0]?.profileType;
+    const shelfYs = (bayForRail.shelves || []).map((s) => s.elevationY).sort((a, b) => a - b);
+    const upperHatShelf = shelfYs.find((sy) => sy >= netH_r - 460 && sy <= netH_r - 120);
+    const midShelf = shelfYs.find((sy) => sy >= netH_r * 0.38 && sy <= netH_r * 0.62);
+    let targetRailY =
       existingRails === 0
-        ? Math.max(120, netH_r - 88)
+        ? upperHatShelf !== undefined
+          ? Math.max(120, upperHatShelf - 70)
+          : Math.max(120, netH_r - 88)
+        : midShelf !== undefined
+        ? Math.max(96, midShelf - 70)
         : Math.max(96, Math.round((netH_r * 0.48) / 32) * 32);
-    mod.bays[bayIdx].hangingRails.push({
+    if (shelfYs.some((sy) => Math.abs(sy - targetRailY) < 50)) {
+      targetRailY = Math.max(120, targetRailY - 70);
+    }
+    bayForRail.hangingRails.push({
       id: `rail_${bayIdx}_${Date.now()}`,
       bayIndex: bayIdx,
       elevationY: Math.min(netH_r - 48, targetRailY),
+      ...(inheritedRailProfile ? { profileType: inheritedRailProfile } : {}),
     });
 
     if (batchStartProject) {
@@ -1015,12 +1030,34 @@ export function createModuleAndInteriorSlice(set: StoreSet, get: StoreGet): Part
 
     if (isFullDrawerBay && extCountBefore >= 1 && prevTop >= netH_d * 0.65) {
       // Redistribute all N external drawers (2, 3, 4, 5, 6...) proportionally from bottom (0) to top (netH_d) with zero overlap!
+      const sampleDrw0 = bay.drawers[0] || mod.bays.flatMap((b) => b.drawers || [])[0];
+      const sampleHw0 = (sampleDrw0?.hardwareProductId || "").toLowerCase();
+      const resolvedBoxSys =
+        mod.carcass.drawerBoxSystem ||
+        sampleDrw0?.boxSystemType ||
+        (sampleHw0.includes("avantech")
+          ? "metal_box_avantech"
+          : sampleHw0.includes("legrabox")
+          ? "metal_box_legrabox"
+          : sampleHw0.includes("tandembox")
+          ? "metal_box_tandembox"
+          : "wooden_undermount");
+      const resolvedHwId =
+        resolvedBoxSys === "metal_box_avantech"
+          ? "hw_hettich_avantech_m"
+          : resolvedBoxSys === "metal_box_legrabox"
+          ? "hw_blum_legrabox_m40"
+          : resolvedBoxSys === "metal_box_tandembox"
+          ? "hw_blum_tandembox_m30"
+          : "hw_blum_movento_40";
       bay.drawers.push({
         id: `drw_${bayIdx}_${Date.now()}`,
         bayIndex: bayIdx,
         elevationY: prevTop,
         height: 140,
         slideType: "soft_close",
+        boxSystemType: resolvedBoxSys,
+        hardwareProductId: resolvedHwId,
       });
       const extList = bay.drawers
         .filter((d) => !d.isInternal)
@@ -1052,6 +1089,26 @@ export function createModuleAndInteriorSlice(set: StoreSet, get: StoreGet): Part
         Math.max(110, Math.floor(netH_d / Math.max(2, bay.drawers.length + 1)))
       );
       const clampedElev = Math.max(0, Math.min(netH_d - drwH, prevTop));
+      const sampleDrw1 = bay.drawers[0] || mod.bays.flatMap((b) => b.drawers || [])[0];
+      const sampleHw1 = (sampleDrw1?.hardwareProductId || "").toLowerCase();
+      const resolvedBoxSys2 =
+        mod.carcass.drawerBoxSystem ||
+        sampleDrw1?.boxSystemType ||
+        (sampleHw1.includes("avantech")
+          ? "metal_box_avantech"
+          : sampleHw1.includes("legrabox")
+          ? "metal_box_legrabox"
+          : sampleHw1.includes("tandembox")
+          ? "metal_box_tandembox"
+          : "wooden_undermount");
+      const resolvedHwId2 =
+        resolvedBoxSys2 === "metal_box_avantech"
+          ? "hw_hettich_avantech_m"
+          : resolvedBoxSys2 === "metal_box_legrabox"
+          ? drwH >= 220 ? "hw_blum_legrabox_c70" : "hw_blum_legrabox_m40"
+          : resolvedBoxSys2 === "metal_box_tandembox"
+          ? "hw_blum_tandembox_m30"
+          : "hw_blum_movento_40";
       bay.drawers.push({
         id: `drw_${bayIdx}_${Date.now()}`,
         bayIndex: bayIdx,
@@ -1059,6 +1116,8 @@ export function createModuleAndInteriorSlice(set: StoreSet, get: StoreGet): Part
         height: drwH,
         slideType: "soft_close",
         isInternal: isSlidingBay ? true : undefined,
+        boxSystemType: resolvedBoxSys2,
+        hardwareProductId: resolvedHwId2,
       });
     }
 
@@ -1168,16 +1227,20 @@ export function createModuleAndInteriorSlice(set: StoreSet, get: StoreGet): Part
       tie_rack: 75,
       led_profile: 20,
     };
+    const T_fit = mod.carcass.panelThickness || 18;
+    const plinth_fit = mod.carcass.plinthHeight ?? 80;
+    const netH_fit = Math.max(400, mod.dimensions.height - plinth_fit - 2 * T_fit);
+    const drawerTopY_f = (bay.drawers || []).reduce((m, d) => Math.max(m, d.elevationY + d.height), 0);
     const defaultElevs: Record<string, number> = {
-      wardrobe_lift: 1100,
+      wardrobe_lift: Math.max(1150, netH_fit - 220),
       pantry_pullout: 100,
       corner_lemans: 120,
       waste_bin: 80,
       spice_pullout: 80,
-      shoe_rack: 180,
-      trouser_rack: 680,
-      wire_basket: 420,
-      jewelry_tray: 820,
+      shoe_rack: Math.max(180, drawerTopY_f + 40),
+      trouser_rack: Math.max(680, drawerTopY_f + 40),
+      wire_basket: Math.max(420, drawerTopY_f + 40),
+      jewelry_tray: Math.max(820, drawerTopY_f + 24),
       cutlery_tray: 480,
     };
     const existingCount = bay.specialFittings.length;
