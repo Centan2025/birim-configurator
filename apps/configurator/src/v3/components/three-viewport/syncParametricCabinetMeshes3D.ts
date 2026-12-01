@@ -245,12 +245,12 @@ export function syncParametricCabinetMeshes3D(ctx: SyncParametricCabinetMeshes3D
             });
           }
           if (modContainer instanceof THREE.Group) {
-            if (idx === activeModuleIndex || isXrayActive) {
+            if (modIdx === activeModuleIndex || isXrayActive) {
               if (unbatchStaticModuleMeshes(modContainer) > 0) {
                 solidMeshesCacheRef.current.dirty = true;
               }
             } else if (mod.carcass.carcassJoineryTopology !== "miter_45" && mod.carcass.jointType !== "miter_45") {
-              batchStaticModuleCarcassMeshes(modContainer, idx, {
+              batchStaticModuleCarcassMeshes(modContainer, modIdx, {
                 includeInteriorAndClosedFronts:
                   doorOpenAngleDeg === 0 && drawerOpenMm === 0 && explodedFactor === 0,
               });

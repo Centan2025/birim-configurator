@@ -523,6 +523,7 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
           __birimStaged3DAssembly?: {
             begin: () => boolean;
             renderFrame: (tNorm: number) => void;
+            renderMacroInsetFrame?: (tNorm: number) => { anchorScreenNorm?: [number, number] } | null;
             applyStepFreeOrbit: (tNorm: number) => void;
             end: () => void;
           };
@@ -539,7 +540,9 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
           // 1. Unbatch merged static carcass meshes so every single panel moves independently
           curMeshGrp.children.forEach((modGrp) => {
             try {
-              unbatchStaticModuleMeshes(modGrp);
+              if (modGrp instanceof THREE.Group) {
+                unbatchStaticModuleMeshes(modGrp);
+              }
             } catch {
               // ignore non-module children
             }
@@ -1005,7 +1008,7 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
               const defaultBayW = (mod.dimensions.width - (bayCount + 1) * pT) / bayCount;
               let cursorX = pT;
               for (const b of mod.bays) {
-                const bw = b.customWidthMm && b.customWidthMm > 120 ? b.customWidthMm : defaultBayW;
+                const bw = b.customWidth && b.customWidth > 120 ? b.customWidth : defaultBayW;
                 for (const sh of b.shelves || []) {
                   if (sh.isFixed || sh.isAdjustable === false) continue;
                   const sy = baseY + sh.elevationY;

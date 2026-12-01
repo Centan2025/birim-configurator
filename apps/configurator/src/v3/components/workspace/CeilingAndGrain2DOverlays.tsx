@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { NumericInput } from "../../../components/ui/NumericInput";
 import {
   CEILING_TYPE_CATALOG,
   GRAIN_CONTINUITY_CATALOG,

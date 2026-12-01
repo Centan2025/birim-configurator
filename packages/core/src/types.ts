@@ -85,6 +85,7 @@ export type CarcassJoineryTopology =
 export type KitchenTopStretcherMode =
   | "horizontal"          // Yatay ön/arka kayıt (standart kapaklı/çekmeceli alt modül)
   | "vertical_sink"       // Dikey ön alın kaydı + iptal arka kayıt (eviye altı)
+  | "rear_vertical"       // Yatay ön kayıt + dikey arka alın kaydı
   | "aluminum_reinforced";// Alüminyum/çelik mukavemet kaydı (900-1200mm geniş ocak altı)
 
 export type AppliedEndPanelMode = "none" | "carcass_height" | "floor_to_top";
