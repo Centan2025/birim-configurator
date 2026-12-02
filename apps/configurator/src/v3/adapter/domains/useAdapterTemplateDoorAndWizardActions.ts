@@ -80,6 +80,10 @@ export function useAdapterTemplateDoorAndWizardActions(deps: AdapterTemplateDoor
         hingeBottomOffsetMm?: number;
         hingeTopOffsetMm?: number;
         crossSectionProfile?: import("@birim/core").DoorCrossSectionProfile;
+        customCadPolygon?: Array<{ x: number; y: number }>;
+        customCadProfileName?: string;
+        surfaceMillingZones?: import("@birim/core").DoorSurfaceMillingZone[];
+        activeRouterBitId?: import("@birim/core").CncRouterBitProfileId;
         doorMaterialId?: string;
         doorThicknessMm?: number;
         doorEdgeBandThicknessMm?: number;

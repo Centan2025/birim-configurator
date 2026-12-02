@@ -159,10 +159,51 @@ export function getVerifiedQuoteByCodeForTenant(
   return rec;
 }
 
+export function computeStatelessShareHmac(params: {
+  code: string;
+  tenantId: string;
+  verifiedTotalEur: number;
+  projectJson: string;
+}): string {
+  const projDigest = crypto.createHash("sha256").update(params.projectJson, "utf8").digest("hex");
+  const canonical = `${params.code.toUpperCase()}|${params.tenantId}|${Number(params.verifiedTotalEur).toFixed(2)}|${projDigest}`;
+  return crypto.createHmac("sha256", getSigningSecret()).update(canonical, "utf8").digest("hex");
+}
+
+export function verifyStatelessShareHmac(params: {
+  code: string;
+  tenantId: string;
+  verifiedTotalEur: number;
+  projectJson: string;
+  sig: string;
+}): boolean {
+  if (!params.sig || params.sig.length !== 64) return false;
+  const expected = computeStatelessShareHmac(params);
+  try {
+    return crypto.timingSafeEqual(Buffer.from(params.sig, "hex"), Buffer.from(expected, "hex"));
+  } catch {
+    return false;
+  }
+}
+
 export async function getVerifiedQuoteByCodeForTenantAsync(
   code: string,
   tenantId: string
 ): Promise<VerifiedQuoteRecord | null> {
+  const local = getVerifiedQuoteByCodeForTenant(code, tenantId);
+  if (local) return local;
+  const normalizedCode = String(code || "").trim().toUpperCase();
+  if (!normalizedCode) return null;
+  const rows = await queryRowsFromSaasPostgrest<{ record_payload?: VerifiedQuoteRecord }>(
+    "modul_verified_quotes",
+    `code=eq.${encodeURIComponent(normalizedCode)}&select=record_payload&limit=1`,
+    tenantId
+  );
+  const scopedFromDb = rows?.[0]?.record_payload;
+  if (scopedFromDb && verifyQuoteHmac(scopedFromDb) && scopedFromDb.tenantId === tenantId) {
+    MEMORY_QUOTES.set(normalizedCode, scopedFromDb);
+    return scopedFromDb;
+  }
   const rec = await getVerifiedQuoteByCodeAsync(code);
   if (!rec) return null;
   const recTenant = rec.tenantId || "00000000-0000-0000-0000-000000000001";

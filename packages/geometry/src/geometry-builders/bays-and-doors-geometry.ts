@@ -450,13 +450,77 @@ export function appendBaysAndDoorsGeometry(params: BaysAndDoorsParams) {
     const rearChimneyMm = isApplianceChimneyMod ? 50 : 0;
     const shelfRearZ = (effBackType === "grooved" ? (module.carcass.backOffsetMm ?? (isWardrobe ? 12 : 18)) + T_back : effBackType === "none" || effBackType === "nailed" ? 0 : T_back) + rearChimneyMm;
 
+    // Vertical Gola 1020 structural mounting strip & shelf front-recess clearance
+    const bayLeafSpecEarly = fourSpace.doorLeaves[bayIdx];
+    const isBayVertGola = bay.door?.handleProfileId === "hnd_gola_vertical";
+    const bayDoorTypeEarly = bay.door?.type || "open";
+    const bayDoorSysEarly = bay.door?.doorSystemId || inferDoorSystemIdFromType(bayDoorTypeEarly);
+    const isBayHingedDoubleVertGola =
+      isBayVertGola &&
+      (bayDoorSysEarly === "hinged_double" ||
+        bayDoorTypeEarly === "double" ||
+        bayDoorTypeEarly === "inset_double" ||
+        (!bayDoorSysEarly.startsWith("sliding") &&
+          !bayDoorSysEarly.startsWith("lift_") &&
+          bayDoorSysEarly !== "folding_side" &&
+          bayDoorTypeEarly !== "folding" &&
+          bayDoorSysEarly !== "pocket_retractable" &&
+          bayDoorTypeEarly !== "pocket" &&
+          bayDoorSysEarly !== "tambour_roller" &&
+          bayDoorTypeEarly !== "tambour" &&
+          (bayLeafSpecEarly?.leafCount ?? 1) === 2));
+    const hasAdjacentVertGola =
+      (bayIdx > 0 && module.bays[bayIdx - 1]?.door?.handleProfileId === "hnd_gola_vertical") ||
+      (bayIdx < module.bays.length - 1 && module.bays[bayIdx + 1]?.door?.handleProfileId === "hnd_gola_vertical");
+    // Double-door center vertical Gola requires a full-height 18×40mm vertical mounting strip behind the 26mm Gola channel
+    // so the Gola profile & fixing clips bolt onto solid carcass material (never floating in mid-air!).
+    if (isBayHingedDoubleVertGola && bayLeafSpecEarly) {
+      const stripCenterX = bayLeafSpecEarly.doorX0Mm + bayLeafSpecEarly.leafWidthMm + 15;
+      const stripDepthMm = 40;
+      const stripTopY = height - T;
+      const topExtDrwEarly =
+        allExtDrawersInBay.length > 0
+          ? allExtDrawersInBay.reduce((acc, d) =>
+              d.elevationY + d.height > acc.elevationY + acc.height ? d : acc
+            )
+          : undefined;
+      const stripBottomY = topExtDrwEarly
+        ? Math.max(plinthHeight + T, plinthHeight + T + topExtDrwEarly.elevationY + topExtDrwEarly.height + 3 + 22)
+        : plinthHeight + T;
+      const stripH = Math.max(120, stripTopY - stripBottomY);
+      components.push({
+        id: `${module.id}_bay${bayIdx}_vert_gola_mounting_strip`,
+        role: "carcass_sub_divider",
+        label: `Dikey Gola 1020 Montaj Kayıt Şeridi (${T}×${stripDepthMm}mm) B${bayIdx + 1}`,
+        bayIndex: bayIdx,
+        dimensions: { width: T, height: stripH, depth: stripDepthMm },
+        position: {
+          x: stripCenterX - T / 2,
+          y: stripBottomY,
+          z: depth - 26 - stripDepthMm,
+        },
+        materialId: bodyMaterialId,
+        isManufacturablePanel: true,
+        thicknessAxis: "x",
+      });
+    }
+    // Recess shelves cleanly behind Vertical Gola 1020 + mounting strip (68mm) or edge Gola + clips (52mm) so shelves NEVER collide!
+    const vertGolaShelfMaxFrontZ = isBayHingedDoubleVertGola
+      ? depth - 68
+      : isBayVertGola || hasAdjacentVertGola
+      ? depth - 52
+      : depth;
+
     bay.shelves.forEach((shelf, sIdx) => {
       if (shelf.isHidden) return;
       const shelfT = shelf.thickness || T;
       const isFixedSh = shelf.isAdjustable === false || shelf.isFixed === true;
       const fixedConnLabel = shelf.fixedConnectorType === "rafix_20" ? "Rafix 20" : "Minifix";
       const frontSetback = shelf.frontSetbackMm ?? (moduleHasVertLed ? 26 : isFixedSh ? 4 : 15);
-      const effShelfD = Math.max(100, netInnerD - rearChimneyMm - frontSetback);
+      const rawShelfD = netInnerD - rearChimneyMm - frontSetback;
+      const vertGolaClearD = vertGolaShelfMaxFrontZ - shelfRearZ;
+      const isVertGolaRecessedShelf = vertGolaClearD < rawShelfD - 0.5;
+      const effShelfD = Math.max(100, Math.min(rawShelfD, vertGolaClearD));
       const effShelfW = Math.max(80, bayW - pocketClearOffset - (isFixedSh ? 0 : 4));
       const shelfIdResolved = shelf.id || `${module.id}_bay_${bayIdx}_shelf_${sIdx}`;
       const shelfY =
@@ -465,7 +529,7 @@ export function appendBaysAndDoorsGeometry(params: BaysAndDoorsParams) {
       components.push({
         id: shelfIdResolved,
         role: "shelf",
-        label: `Raf B${bayIdx + 1}-${sIdx + 1} (${isFixedSh ? `Sabit · ${fixedConnLabel}` : "Hareketli"}${rearChimneyMm > 0 ? ", 50mm Baca Boşluklu" : ""})`,
+        label: `Raf B${bayIdx + 1}-${sIdx + 1} (${isFixedSh ? `Sabit · ${fixedConnLabel}` : "Hareketli"}${rearChimneyMm > 0 ? ", 50mm Baca Boşluklu" : ""}${isVertGolaRecessedShelf ? ", Gola Geri Çekili" : ""})`,
         bayIndex: bayIdx,
         dimensions: { width: effShelfW, height: shelfT, depth: effShelfD },
         position: {
@@ -1008,6 +1072,12 @@ export function appendBaysAndDoorsGeometry(params: BaysAndDoorsParams) {
       }
     }
 
+    // Stepped showroom cascade: when multiple drawers are stacked in a bay, bottom opens 100%, upper drawers open progressively less down to 36%
+    const sortedDrawerIdsByElev = [...bay.drawers]
+      .filter((d) => !d.isHidden)
+      .sort((a, b) => a.elevationY - b.elevationY)
+      .map((d) => d.id);
+
     bay.drawers.forEach((drawer, dIdx) => {
       const isExtDrawer = !drawer.isInternal && !isFullHeightTrackDoor;
       const isExtOverlay = isExtDrawer && bayLeafSpec?.overlayType !== "inset";
@@ -1028,7 +1098,6 @@ export function appendBaysAndDoorsGeometry(params: BaysAndDoorsParams) {
       const frontY = isLowestExtDrawer ? plinthHeight + doorPerimeterGap : drawerY0 + 1.5;
       const isHorizGolaBay =
         bay.door?.handleCategory === "gola_profile" &&
-        bay.door?.handleProfileId !== "hnd_gola_vertical" &&
         bay.door?.handleProfileId !== "hnd_overhang_recessed_lip";
       const cabinetTopAlignY =
         height -
@@ -1063,6 +1132,11 @@ export function appendBaysAndDoorsGeometry(params: BaysAndDoorsParams) {
               ? 0
               : Math.round(drawerOpenMm * Math.min(1, (doorOpenAngleDeg - 60) / 15));
         }
+      }
+      if (pulledZ > 0 && sortedDrawerIdsByElev.length > 1) {
+        const rankFromBottom = Math.max(0, sortedDrawerIdsByElev.indexOf(drawer.id));
+        const cascadeFactor = 1 - (rankFromBottom / (sortedDrawerIdsByElev.length - 1)) * 0.64;
+        pulledZ = Math.round(pulledZ * cascadeFactor);
       }
       const drawerDoorLeafT = bayLeafSpec?.leafThicknessMm || bay.door?.doorThicknessMm || module.carcass.doorThickness || 18;
       const trackRecessMm =
@@ -1131,7 +1205,6 @@ export function appendBaysAndDoorsGeometry(params: BaysAndDoorsParams) {
       const isGolaDrawer =
         isExtDrawer &&
         bay.door?.handleCategory === "gola_profile" &&
-        bay.door?.handleProfileId !== "hnd_gola_vertical" &&
         bay.door?.handleProfileId !== "hnd_overhang_recessed_lip";
       const isBevel30BackingDrawer =
         isExtDrawer && bay.door?.handleProfileId === "hnd_bevel_30_backing";
@@ -1167,8 +1240,14 @@ export function appendBaysAndDoorsGeometry(params: BaysAndDoorsParams) {
         extSortIdx >= 0 && extSortIdx < sortedExtDrawersInBay.length - 1
           ? sortedExtDrawersInBay[extSortIdx + 1]
           : undefined;
+      const upperHingedDoorBottomY =
+        !isTopAtCabinetCeiling && !hasNoUpperDoor && topExtDrawerInBay
+          ? plinthHeight + T + topExtDrawerInBay.elevationY + topExtDrawerInBay.height + 3
+          : undefined;
       const nextUpperFrontBottomY = nextUpperExtDrawer
         ? plinthHeight + T + nextUpperExtDrawer.elevationY + 1.5
+        : upperHingedDoorBottomY !== undefined
+        ? upperHingedDoorBottomY
         : !isTopAtCabinetCeiling && bayLeafSpec && bayLeafSpec.baseDoorHeightMm > 0
         ? bayLeafSpec.doorY0Mm
         : undefined;

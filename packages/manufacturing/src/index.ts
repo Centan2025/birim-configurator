@@ -13,3 +13,6 @@ export * from "./shared-worker-nesting-kernel";
 export * from "./cnc-simulation";
 
 export * from "./batch-project-nesting";
+
+export { resolveCanonicalCncGrooveAndPocketOps, type CanonicalCncLinearGrooveOp } from "./cnc-postprocessors";
+export { validateBlumBxfXmlStructure } from "./technical-outputs";

@@ -24,3 +24,5 @@ export * from "./sloped-ceiling-engine";
 export * from "./binary-utils";
 
 export * from "./smart-bay-and-load-advisor";
+
+export * from "./door-cnc-router-engine";

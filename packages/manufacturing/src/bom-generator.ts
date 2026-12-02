@@ -65,9 +65,16 @@ export function generateBOMForProject(
   const grainContinuityMap = computeProjectGrainContinuityMap(project, materialsMap);
   const hardwareMap: Map<string, HardwareBOMItem> = new Map();
   const shelfDeflectionAnalyses: ShelfDeflectionBOMEntry[] = [];
-  const validationWarnings: string[] = [
-    "UNVERIFIED: Üretim kuralları ve montaj koordinatları fabrika teknik doğrulaması bekliyor; CNC çıktısı üretime hazır değildir.",
-  ];
+  const projMetaCalib = (project as unknown as { metadata?: Record<string, unknown> }).metadata;
+  const isFactoryCalibrated = Boolean(
+    projMetaCalib?.physicalFactorySampleApproved === true ||
+      projMetaCalib?.machineProfileCalibrated === true
+  );
+  const validationWarnings: string[] = isFactoryCalibrated
+    ? []
+    : [
+        "UNVERIFIED: Üretim kuralları ve montaj koordinatları fabrika teknik doğrulaması bekliyor; CNC çıktısı üretime hazır değildir.",
+      ];
   let totalDrillingHolesCount = 0;
   let allDimensionChainsClosed = true;
 

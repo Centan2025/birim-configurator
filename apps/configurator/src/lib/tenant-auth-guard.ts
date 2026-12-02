@@ -235,11 +235,24 @@ export function assertSameOriginMutation(req?: Request | null): void {
   const cookieToken = extractCookieValue(req.headers?.get("cookie"), "modul_session");
   const originHeader = req.headers?.get("origin");
   const refererHeader = req.headers?.get("referer");
-  if (!originHeader && !refererHeader) return;
+  if (!originHeader && !refererHeader) {
+    if (cookieToken) {
+      throw new TenantSecurityError(
+        "CSRF_ORIGIN_REQUIRED",
+        "Güvenlik kilidi: Çerez tabanlı yazma isteklerinde geçerli bir Origin veya Referer başlığı zorunludur.",
+        403
+      );
+    }
+    return;
+  }
 
+  const trustForwardedHost =
+    Boolean(req.headers?.get("x-vercel-forwarded-for")) ||
+    process.env.MODUL_TRUST_X_FORWARDED_HOST === "true";
   const expectedHost = (
-    req.headers?.get("x-forwarded-host") ||
+    (trustForwardedHost ? req.headers?.get("x-forwarded-host") : null) ||
     req.headers?.get("host") ||
+    req.headers?.get("x-forwarded-host") ||
     ""
   )
     .split(",")[0]

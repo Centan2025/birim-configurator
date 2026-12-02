@@ -48,11 +48,95 @@ export function getAutoSaveStorageKey(tenantId: string): string {
   return buildTenantScopedStorageKey(tenantId, AUTOSAVE_STORAGE_SUFFIX);
 }
 
+const IDB_DRAFT_DB_NAME = "birim_configurator_drafts_v1";
+const IDB_DRAFT_STORE_NAME = "tenant_project_drafts";
+
+function openDraftIndexedDb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB_DRAFT_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_DRAFT_STORE_NAME)) {
+          db.createObjectStore(IDB_DRAFT_STORE_NAME, { keyPath: "key" });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export async function saveAutoSaveDraftIndexedDbAsync(
+  tenantId: string,
+  project: DesignProject
+): Promise<boolean> {
+  const db = await openDraftIndexedDb();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_DRAFT_STORE_NAME, "readwrite");
+      tx.objectStore(IDB_DRAFT_STORE_NAME).put({
+        key: getAutoSaveStorageKey(tenantId),
+        savedAt: new Date().toISOString(),
+        project,
+      });
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+export async function loadAutoSavedDraftAsync(
+  tenantId: string
+): Promise<{ project: DesignProject; savedAt: string } | null> {
+  const db = await openDraftIndexedDb();
+  if (db) {
+    const fromIdb = await new Promise<{ project: DesignProject; savedAt: string } | null>((resolve) => {
+      try {
+        const tx = db.transaction(IDB_DRAFT_STORE_NAME, "readonly");
+        const req = tx.objectStore(IDB_DRAFT_STORE_NAME).get(getAutoSaveStorageKey(tenantId));
+        req.onsuccess = () => {
+          const res = req.result as { project?: unknown; savedAt?: string } | undefined;
+          if (!res?.project) {
+            resolve(null);
+            return;
+          }
+          const migrated = parseAndMigrateProject(res.project);
+          if (!migrated.success || !migrated.data) {
+            resolve(null);
+            return;
+          }
+          resolve({
+            project: migrated.data,
+            savedAt: typeof res.savedAt === "string" ? res.savedAt : new Date().toISOString(),
+          });
+        };
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+    if (fromIdb) return fromIdb;
+  }
+  return loadAutoSavedDraft(tenantId);
+}
+
 export function saveAutoSaveDraftNow(
   tenantId: string,
   project: DesignProject,
   onUnderlayStripped?: () => void
 ): boolean {
+  const hasIdbSupport = typeof indexedDB !== "undefined";
+  if (hasIdbSupport) {
+    // Store full unstripped project (including >150KB floor-plan underlays) asynchronously in IndexedDB!
+    void saveAutoSaveDraftIndexedDbAsync(tenantId, project);
+  }
   const hadOversizedUnderlay =
     typeof project.space?.floorPlanUnderlay?.dataUrl === "string" &&
     project.space.floorPlanUnderlay.dataUrl.length > MAX_UNDERLAY_DATA_URL_BYTES;
@@ -64,12 +148,12 @@ export function saveAutoSaveDraftNow(
   try {
     const serialized = JSON.stringify(envelope);
     const saved = safeLocalStorageSet(getAutoSaveStorageKey(tenantId), serialized);
-    if (saved && hadOversizedUnderlay) {
+    if (saved && hadOversizedUnderlay && !hasIdbSupport) {
       onUnderlayStripped?.();
     }
-    return saved;
+    return saved || hasIdbSupport;
   } catch {
-    return false;
+    return hasIdbSupport;
   }
 }
 
@@ -94,6 +178,15 @@ export function loadAutoSavedDraft(
 
 export function clearAutoSavedDraft(tenantId: string): void {
   safeLocalStorageRemove(getAutoSaveStorageKey(tenantId));
+  void openDraftIndexedDb().then((db) => {
+    if (!db) return;
+    try {
+      const tx = db.transaction(IDB_DRAFT_STORE_NAME, "readwrite");
+      tx.objectStore(IDB_DRAFT_STORE_NAME).delete(getAutoSaveStorageKey(tenantId));
+    } catch {
+      // ignore
+    }
+  });
 }
 
 export interface DebouncedDraftAutoSaver {

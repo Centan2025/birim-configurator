@@ -21,10 +21,10 @@ const nextConfig = {
     pagesBufferLength: 16,
   },
   eslint: {
-    ignoreDuringBuilds: true,
+    ignoreDuringBuilds: process.env.MODUL_SKIP_LINT_DURING_BUILD === "true",
   },
   typescript: {
-    ignoreBuildErrors: process.env.MODUL_ALLOW_TS_BUILD_ERRORS === "true",
+    ignoreBuildErrors: false,
   },
   experimental: {
     externalDir: true,

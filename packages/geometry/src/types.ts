@@ -64,6 +64,7 @@ export interface ComponentGeometry {
   crossSectionProfile?: import("@birim/core").DoorCrossSectionProfile;
   jPullEdge?: "top" | "bottom" | "left" | "right";
   customCadPolygon?: { x: number; y: number }[];
+  surfaceMillingZones?: import("@birim/core").DoorSurfaceMillingZone[];
   /** Optional explicit grain orientation for 3D UV projection */
   grainDirection?: "lengthwise" | "crosswise" | "none";
   /** Analytical rectangular 3D aperture cut through a countertop (sink / cooktop hole) */

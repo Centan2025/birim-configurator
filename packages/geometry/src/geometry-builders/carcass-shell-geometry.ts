@@ -1021,7 +1021,7 @@ export function appendCarcassShellGeometry(params: CarcassShellParams): CarcassS
       isManufacturablePanel: true,
       thicknessAxis: "y",
     });
-    components.push({
+    if (height >= 1900) components.push({
       id: `${module.id}_appliance_vent_strip`,
       role: "plinth",
       label: "Ankastre Havalandırma Ön Kayıtı",
@@ -1032,36 +1032,8 @@ export function appendCarcassShellGeometry(params: CarcassShellParams): CarcassS
       thicknessAxis: "z",
     });
 
-    if (module.templateId?.includes("oven") || lowerName.includes("ankastre fırın")) {
-      const ovenY = module.templateId?.includes("kb_09")
-        ? plinthHeight + T + 125
-        : plinthHeight + T + 380;
-      const ovenH = Math.min(595, Math.max(200, height - ovenY - T));
-      components.push({
-        id: `${module.id}_builtin_oven_unit`,
-        role: "special_fitting",
-        label: "Ankastre Fırın Ünitesi (EN 1116 600mm)",
-        dimensions: { width: Math.max(100, width - 8), height: ovenH, depth: 24 },
-        position: { x: 4, y: ovenY, z: depth - 2 },
-        materialId: "mat_smoked_glass",
-        isManufacturablePanel: false,
-      });
-    }
-    if (module.templateId?.includes("microwave")) {
-      const mwY = module.templateId?.includes("oven_microwave")
-        ? plinthHeight + T + 985
-        : plinthHeight + T + 4;
-      const mwH = Math.min(380, Math.max(150, height - mwY - T));
-      components.push({
-        id: `${module.id}_builtin_microwave_unit`,
-        role: "special_fitting",
-        label: "Ankastre Mikrodalga Ünitesi (380mm)",
-        dimensions: { width: Math.max(100, width - 8), height: mwH, depth: 22 },
-        position: { x: 4, y: mwY, z: depth - 2 },
-        materialId: "mat_smoked_glass",
-        isManufacturablePanel: false,
-      });
-    }
+    // Real 3D built-in oven & microwave GLB scene objects (obj_oven_builtin_600 / obj_microwave_builtin_600)
+    // occupy these cavities directly; skip flat gray placeholder slabs so appliances stay 100% unobstructed.
   }
 
   const tplLower = (module.templateId || "").toLowerCase();

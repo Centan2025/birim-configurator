@@ -1347,6 +1347,21 @@ export function runPerModuleEngineeringAudits(params: ModuleEngineeringAuditPara
                     },
                   ] as RemediationProposal[])
                 : []),
+              ...(bayW > 950 && !mod.isCorner && mod.bays.length < 8
+                ? ([
+                    {
+                      id: `fix_shelf_add_bay_${mod.id}`,
+                      label: `+1 Bölme Ekle (${mod.bays.length} → ${mod.bays.length + 1} Bölme · ~${Math.round(
+                        mod.dimensions.width / (mod.bays.length + 1) / 10
+                      )} cm)`,
+                      description: `Genişliği 100 cm'yi aşan bölmeleri otomatik eşitleyerek 18mm rafları EN 16122 güvenliğine çeker.`,
+                      requiresExplicitUserApproval: true,
+                      targetModuleId: mod.id,
+                      targetBayIndex: bayIdx,
+                      patchKind: "add_bay_to_module" as const,
+                    },
+                  ] as RemediationProposal[])
+                : []),
             ],
           });
         }
@@ -1374,7 +1389,7 @@ export function runPerModuleEngineeringAudits(params: ModuleEngineeringAuditPara
     });
 
     // 2f. Ankastre Soğutucu / Fırın Boy Kulesi 200 cm² Baza Hava Girişi Denetimi (P1-06)
-    if (isBuiltInOvenOrFridgeTower(mod)) {
+    if (isBuiltInOvenOrFridgeTower(mod) && mod.templateId !== "tpl_kt_07_fridge_surround" && !mod.name.toLowerCase().includes("solo buzdolabı")) {
       // 200 cm² = 20.000 mm² serbest hava kesiti için tipik 450mm menfezde en az 60mm baza yüksekliği gerekir
       const freePlinthVentAreaCm2 = Math.round(((mod.dimensions.width - 120) * plinthH * 0.65) / 100);
       if (plinthH < 60 || freePlinthVentAreaCm2 < 200 || netInnerD < 530) {

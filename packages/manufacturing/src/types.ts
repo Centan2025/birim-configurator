@@ -113,6 +113,8 @@ export interface CutPiece {
     depthMm: number;
     cornerRadiusMm: number;
   };
+  /** Parametric 2D/2.5D CNC door/drawer front surface milling zones & router bit profiles */
+  surfaceMillingZones?: import("@birim/core").DoorSurfaceMillingZone[];
 }
 
 export interface HardwareBOMItem {

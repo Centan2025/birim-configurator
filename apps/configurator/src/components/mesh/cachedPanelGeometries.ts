@@ -897,7 +897,12 @@ export function getCachedPolygonContourGeometry(
   const ptsKey = contour.map(([a, b]) => `${Math.round(a)},${Math.round(b)}`).join(";");
   const key = `${thicknessAxis}_${Math.round(w)}_${Math.round(h)}_${Math.round(d)}_${ptsKey}`;
   const cached = POLYGON_CONTOUR_GEO_CACHE.get(key);
-  if (cached) return cached;
+  if (cached) {
+    // True MRU refresh so active scene contours are never evicted ahead of stale contours
+    POLYGON_CONTOUR_GEO_CACHE.delete(key);
+    POLYGON_CONTOUR_GEO_CACHE.set(key, cached);
+    return cached;
+  }
 
   const shape = new THREE.Shape();
   const halfU = thicknessAxis === "x" ? d / 2 : w / 2;
@@ -961,11 +966,13 @@ export function getCachedPolygonContourGeometry(
   markSharedGeometry(geo);
   markSharedGeometry(edges);
 
-  if (POLYGON_CONTOUR_GEO_CACHE.size >= 120) {
+  if (POLYGON_CONTOUR_GEO_CACHE.size >= 384) {
     const oldestKey = POLYGON_CONTOUR_GEO_CACHE.keys().next().value;
     if (oldestKey) {
       const ev = POLYGON_CONTOUR_GEO_CACHE.get(oldestKey);
       if (ev) {
+        if (ev.geo.userData) delete ev.geo.userData.__isSharedGeometry;
+        if (ev.edges.userData) delete ev.edges.userData.__isSharedGeometry;
         ev.geo.dispose();
         ev.edges.dispose();
       }

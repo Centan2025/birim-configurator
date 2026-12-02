@@ -1,3 +1,4 @@
+import { WORLD_STANDARD_MODULE_TEMPLATES } from "./world-standard-modules";
 import { V5_SPECIALIZED_MODULE_TEMPLATES, loadSavedCustomModuleTemplates } from "./v5-scene-object-catalog";
 import {
   alignModuleShelvesToSystem32,
@@ -79,6 +80,27 @@ export const V4_MODULE_FAMILIES: V4ModuleFamilyDefinition[] = [
     name: "E. Özel ve Köşe Modülleri",
     description: "İç/dış köşe, diyagonal, eğimli tavan, merdiven altı ve kademeli geçiş modülleri",
     targetTemplateCount: 10,
+  },
+  {
+    id: "fam_bathroom_laundry",
+    code: "G",
+    name: "Banyo & Çamaşır Odası Modülleri",
+    description: "EN 14688 / DIN 18040 ıslak hacim lavabo altı, aynalı dolap ve çamaşır/kurutma kulesi sistemleri",
+    targetTemplateCount: 7,
+  },
+  {
+    id: "fam_living_entryway",
+    code: "H",
+    name: "Yaşam Alanı, TV & Antre Modülleri",
+    description: "EN 14749 salon medya konsolu, kütüphane, akustik çıtalı pano ve vestiyer/portmanto sistemleri",
+    targetTemplateCount: 7,
+  },
+  {
+    id: "fam_workspace_contract",
+    code: "I",
+    name: "Ofis, Otel & Ticari Proje (FF&E) Modülleri",
+    description: "EN 527 / 5★ Otel FF&E / DIN 13080 kurumsal ofis klasör, otel minibar/valizlik, mağaza ve klinik modülleri",
+    targetTemplateCount: 7,
   },
   {
     id: "fam_complementary",
@@ -423,7 +445,7 @@ function buildTemplateFromSeed(seed: TemplateSeed): V4ModuleTemplateDefinition {
         category: seed.category,
         moduleFamilyId: seed.familyId,
         templateId: seed.templateId,
-        position: { x: seed.isInternalDrawers && baysCount === 1 ? 50 : 0, y: seed.familyId === "fam_kitchen_wall" ? 1450 : 0, z: 0 },
+        position: { x: seed.isInternalDrawers && baysCount === 1 ? 50 : 0, y: seed.familyId === "fam_kitchen_wall" ? 2150 - seed.h : 0, z: 0 },
         dimensions: { width: seed.w, height: seed.h, depth: seed.d },
         carcass: {
           panelThickness: 18,
@@ -476,10 +498,10 @@ const TEMPLATE_SEEDS: TemplateSeed[] = [
   { templateId: "tpl_kb_01_single_door", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Tek Kapaklı Alt Dolap", description: "450mm tek kapaklı, 1 orta raflı alt modül", w: 450, h: 820, d: 580, minW: 300, maxW: 600, doorSystemId: "hinged_single", shelvesPerBay: 1 },
   { templateId: "tpl_kb_02_double_door", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Çift Kapaklı Alt Dolap", description: "800mm çift kapaklı alt modül", w: 800, h: 820, d: 580, minW: 600, maxW: 1200, doorSystemId: "hinged_double", shelvesPerBay: 1 },
   { templateId: "tpl_kb_03_single_drawer", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Tek Derin Çekmeceli Alt Dolap", description: "600mm 70kg ağır hizmet tek çekmeceli alt dolap", w: 600, h: 820, d: 580, minW: 400, maxW: 1000, doorSystemId: "open", drawersHeights: [440] },
-  { templateId: "tpl_kb_04_two_drawers", familyId: "fam_kitchen_base", category: "kitchen_base", name: "İki Çekmeceli Alt Dolap (2 Derin)", description: "800mm 2 eşit derin tencere çekmeceli modül", w: 800, h: 820, d: 580, minW: 450, maxW: 1200, doorSystemId: "open", drawersHeights: [285, 285] },
-  { templateId: "tpl_kb_05_three_drawers", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Üç Çekmeceli Alt Dolap (1+2)", description: "1 çatal-kaşık + 2 derin tencere çekmeceli modül", w: 800, h: 820, d: 580, minW: 450, maxW: 1200, doorSystemId: "open", drawersHeights: [260, 260, 150] },
-  { templateId: "tpl_kb_06_four_drawers", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Dört Çekmeceli Alt Dolap", description: "600mm 4 eşit çekmeceli bıçak/baharat/servis modülü", w: 600, h: 820, d: 580, minW: 400, maxW: 900, doorSystemId: "open", drawersHeights: [140, 140, 140, 140] },
-  { templateId: "tpl_kb_07_door_internal_drawer", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Kapak + İç Çekmeceli Alt Dolap", description: "155° sıfır çıkıntılı menteşeli kapak + 2 iç çekmece", w: 600, h: 820, d: 580, minW: 450, maxW: 900, doorSystemId: "hinged_single", hardwareProductId: "hw_blum_71b7550", drawersHeights: [160, 160], isInternalDrawers: true, shelvesPerBay: 1 },
+  { templateId: "tpl_kb_04_two_drawers", familyId: "fam_kitchen_base", category: "kitchen_base", name: "İki Çekmeceli Alt Dolap (2 Derin)", description: "800mm 2 eşit derin tencere çekmeceli modül", w: 800, h: 820, d: 580, minW: 450, maxW: 1200, doorSystemId: "open", drawersHeights: [336, 336] },
+  { templateId: "tpl_kb_05_three_drawers", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Üç Çekmeceli Alt Dolap (1+2)", description: "1 çatal-kaşık + 2 derin tencere çekmeceli modül", w: 800, h: 820, d: 580, minW: 450, maxW: 1200, doorSystemId: "open", drawersHeights: [264, 264, 140] },
+  { templateId: "tpl_kb_06_four_drawers", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Dört Çekmeceli Alt Dolap", description: "600mm 4 eşit çekmeceli bıçak/baharat/servis modülü", w: 600, h: 820, d: 580, minW: 400, maxW: 900, doorSystemId: "open", drawersHeights: [164, 164, 164, 164] },
+  { templateId: "tpl_kb_07_door_internal_drawer", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Kapak + İç Çekmeceli Alt Dolap", description: "155° sıfır çıkıntılı menteşeli kapak + 2 iç çekmece", w: 600, h: 820, d: 580, minW: 450, maxW: 900, doorSystemId: "hinged_single", hardwareProductId: "hw_blum_71b7550", drawersHeights: [180, 180], isInternalDrawers: true, shelvesPerBay: 1 },
   { templateId: "tpl_kb_08_sink_base", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Evye Alt Dolabı", description: "800mm tesisat geçişli çift kapaklı evye dolabı", w: 800, h: 820, d: 580, minW: 600, maxW: 1200, doorSystemId: "hinged_double", shelvesPerBay: 0 },
   { templateId: "tpl_kb_09_oven_housing", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Ankastre Fırın Alt Dolabı", description: "EN 1116 600mm ankastre fırın yuvası + alt tepsi çekmecesi", w: 600, h: 820, d: 580, minW: 600, maxW: 600, doorSystemId: "open", drawersHeights: [115], shelvesPerBay: 1, isFixedWidth: true },
   { templateId: "tpl_kb_10_dishwasher_front", familyId: "fam_kitchen_base", category: "kitchen_base", name: "Bulaşık Makinesi Entegrasyon Cephesi", description: "600mm tam ankastre bulaşık makinesi mobilya kapağı", w: 600, h: 820, d: 580, minW: 450, maxW: 600, doorSystemId: "hinged_single", shelvesPerBay: 0, isFixedWidth: true },
@@ -501,12 +523,12 @@ const TEMPLATE_SEEDS: TemplateSeed[] = [
   { templateId: "tpl_kw_02_double_door", familyId: "fam_kitchen_wall", category: "kitchen_wall", name: "Çift Kapaklı Üst Dolap", description: "800mm çift kapaklı 2 raflı üst dolap", w: 800, h: 720, d: 350, minW: 600, maxW: 1200, doorSystemId: "hinged_double", shelvesPerBay: 2 },
   { templateId: "tpl_kw_03_open_shelf", familyId: "fam_kitchen_wall", category: "kitchen_wall", name: "Açık Raflı Üst Modül", description: "600mm kapaksız açık üst raf ünitesi", w: 600, h: 720, d: 350, minW: 200, maxW: 1000, doorSystemId: "open", isOpenFront: true, shelvesPerBay: 2 },
   { templateId: "tpl_kw_04_glass_door", familyId: "fam_kitchen_wall", category: "kitchen_wall", name: "Cam Kapaklı Vitrin Üst Dolap", description: "800mm füme cam çerçeve kapaklı üst vitrin dolabı", w: 800, h: 720, d: 350, minW: 400, maxW: 1000, doorSystemId: "hinged_double", doorMaterialId: "mat_smoked_glass", shelvesPerBay: 2 },
-  { templateId: "tpl_kw_05_lift_stay_single", familyId: "fam_kitchen_wall", category: "kitchen_wall", name: "Yukarı Kalkar Tek Kapak (HK top)", description: "800x450mm Blum AVENTOS HK top tek parça kalkar üst dolap", w: 800, h: 450, d: 350, minW: 400, maxW: 1200, maxH: 600, doorSystemId: "lift_up_stay", hardwareProductId: "hw_blum_aventos_hk_27", shelvesPerBay: 1 },
-  { templateId: "tpl_kw_06_lift_bifold", familyId: "fam_kitchen_wall", category: "kitchen_wall", name: "İki Parçalı Katlanır Kalkar (HF top)", description: "900x780mm Blum AVENTOS HF top katlanır kalkar üst dolap", w: 900, h: 780, d: 350, minW: 450, maxW: 1800, minH: 480, maxH: 1040, doorSystemId: "lift_bi_fold", hardwareProductId: "hw_blum_aventos_hf_25", shelvesPerBay: 2 },
-  { templateId: "tpl_kw_07_lift_parallel", familyId: "fam_kitchen_wall", category: "kitchen_wall", name: "Paralel Yukarı Kalkar (HL top)", description: "900x500mm Blum AVENTOS HL top paralel kalkar üst dolap", w: 900, h: 500, d: 350, minW: 450, maxW: 1800, minH: 300, maxH: 580, doorSystemId: "lift_parallel", hardwareProductId: "hw_blum_aventos_hl_25", shelvesPerBay: 1 },
+  { templateId: "tpl_kw_05_lift_stay_single", familyId: "fam_kitchen_wall", category: "kitchen_wall", name: "Yukarı Kalkar Tek Kapak (HK top)", description: "800x450mm Blum AVENTOS HK top tek parça kalkar üst dolap", w: 800, h: 360, d: 350, minW: 400, maxW: 1200, maxH: 600, doorSystemId: "lift_up_stay", hardwareProductId: "hw_blum_aventos_hk_27", shelvesPerBay: 1 },
+  { templateId: "tpl_kw_06_lift_bifold", familyId: "fam_kitchen_wall", category: "kitchen_wall", name: "İki Parçalı Katlanır Kalkar (HF top)", description: "900x780mm Blum AVENTOS HF top katlanır kalkar üst dolap", w: 900, h: 720, d: 350, minW: 450, maxW: 1800, minH: 480, maxH: 1040, doorSystemId: "lift_bi_fold", hardwareProductId: "hw_blum_aventos_hf_25", shelvesPerBay: 2 },
+  { templateId: "tpl_kw_07_lift_parallel", familyId: "fam_kitchen_wall", category: "kitchen_wall", name: "Paralel Yukarı Kalkar (HL top)", description: "900x500mm Blum AVENTOS HL top paralel kalkar üst dolap", w: 900, h: 720, d: 350, minW: 450, maxW: 1800, minH: 300, maxH: 580, doorSystemId: "lift_parallel", hardwareProductId: "hw_blum_aventos_hl_25", shelvesPerBay: 1 },
   { templateId: "tpl_kw_08_lift_up_over", familyId: "fam_kitchen_wall", category: "kitchen_wall", name: "Üstten Döner Kalkar (HS top)", description: "900x720mm üstten aşarak döner kalkar üst dolap", w: 900, h: 720, d: 350, minW: 450, maxW: 1800, doorSystemId: "lift_bi_fold", hardwareProductId: "hw_blum_aventos_hf_25", shelvesPerBay: 2 },
   { templateId: "tpl_kw_09_hood_cabinet", familyId: "fam_kitchen_wall", category: "kitchen_wall", name: "Davlumbaz Üst Dolabı", description: "600mm ankastre davlumbaz ve baca geçişli üst dolap", w: 600, h: 600, d: 350, minW: 600, maxW: 900, doorSystemId: "lift_up_stay", hardwareProductId: "hw_blum_aventos_hk_27", shelvesPerBay: 1 },
-  { templateId: "tpl_kw_10_microwave_wall", familyId: "fam_kitchen_wall", category: "kitchen_wall", name: "Mikrodalga Nişli Üst Dolap", description: "600x720x380mm mikrodalga yuvalı üst dolap", w: 600, h: 720, d: 380, minW: 600, maxW: 600, minD: 380, doorSystemId: "hinged_single", shelvesPerBay: 1, isFixedWidth: true },
+  { templateId: "tpl_kw_10_microwave_wall", familyId: "fam_kitchen_wall", category: "kitchen_wall", name: "Mikrodalga Nişli Üst Dolap", description: "600x720x350mm mikrodalga yuvalı üst dolap", w: 600, h: 720, d: 350, minW: 600, maxW: 600, minD: 380, doorSystemId: "hinged_single", shelvesPerBay: 1, isFixedWidth: true },
   { templateId: "tpl_kw_11_corner_wall", familyId: "fam_kitchen_wall", category: "kitchen_wall", name: "Köşe Üst Dolabı", description: "650x650mm L köşe üst dolabı", w: 650, h: 720, d: 650, minW: 600, maxW: 750, doorSystemId: "folding_side", isCorner: true, shelvesPerBay: 2 },
   { templateId: "tpl_kw_12_horizontal_wide", familyId: "fam_kitchen_wall", category: "kitchen_wall", name: "Yatay Geniş Üst Dolap", description: "1200x360mm geniş yatay kalkar kapaklı modül", w: 1200, h: 360, d: 350, minW: 800, maxW: 1800, baysCount: 2, doorSystemId: "lift_up_stay", shelvesPerBay: 0 },
   { templateId: "tpl_kw_13_narrow_wall", familyId: "fam_kitchen_wall", category: "kitchen_wall", name: "Dar Üst Dolap", description: "300mm dar tamamlayıcı üst dolap", w: 300, h: 720, d: 350, minW: 150, maxW: 350, doorSystemId: "hinged_single", shelvesPerBay: 2 },
@@ -522,11 +544,11 @@ const TEMPLATE_SEEDS: TemplateSeed[] = [
   { templateId: "tpl_kt_04_oven_tower", familyId: "fam_kitchen_tall", category: "kitchen_tall", name: "Ankastre Fırın Kulesi", description: "600x2150mm EN 1116 fırın kulesi + alt 2 çekmece + üst dolap", w: 600, h: 2150, d: 580, minW: 600, maxW: 600, doorSystemId: "hinged_single", drawersHeights: [180, 180], shelvesPerBay: 2, isFixedWidth: true },
   { templateId: "tpl_kt_05_oven_microwave_tower", familyId: "fam_kitchen_tall", category: "kitchen_tall", name: "Fırın + Mikrodalga Kulesi", description: "600x2150mm çift ankastre cihaz kulesi", w: 600, h: 2150, d: 580, minW: 600, maxW: 600, doorSystemId: "hinged_single", drawersHeights: [180, 180], shelvesPerBay: 3, isFixedWidth: true },
   { templateId: "tpl_kt_06_builtin_fridge", familyId: "fam_kitchen_tall", category: "kitchen_tall", name: "Ankastre Buzdolabı Boy Dolabı", description: "600x2150mm 200cm² havalandırma menfezli ankastre soğutucu kulesi", w: 600, h: 2150, d: 580, minW: 600, maxW: 600, doorSystemId: "hinged_single", shelvesPerBay: 1, isFixedWidth: true },
-  { templateId: "tpl_kt_07_fridge_surround", familyId: "fam_kitchen_tall", category: "kitchen_tall", name: "Solo Buzdolabı Çevresi Ünitesi", description: "950x2150x650mm bazasız/arkalıksız solo buzdolabı üstü ve yan kapama modülü", w: 950, h: 2150, d: 650, minW: 850, maxW: 1200, plinth: 0, doorSystemId: "hinged_double", shelvesPerBay: 1 },
-  { templateId: "tpl_kt_08_utility_cleaning", familyId: "fam_kitchen_tall", category: "kitchen_tall", name: "Temizlik Dolabı", description: "600x2150mm ütü masası ve temizlik malzemesi boy dolabı", w: 600, h: 2150, d: 600, minW: 450, maxW: 800, doorSystemId: "hinged_single", shelvesPerBay: 3 },
+  { templateId: "tpl_kt_07_fridge_surround", familyId: "fam_kitchen_tall", category: "kitchen_tall", name: "Solo Buzdolabı Çevresi Ünitesi", description: "950x2150x580mm bazasız/arkalıksız solo buzdolabı üstü ve yan kapama modülü", w: 950, h: 2150, d: 580, minW: 850, maxW: 1200, plinth: 0, doorSystemId: "hinged_double", shelvesPerBay: 1 },
+  { templateId: "tpl_kt_08_utility_cleaning", familyId: "fam_kitchen_tall", category: "kitchen_tall", name: "Temizlik Dolabı", description: "600x2150mm ütü masası ve temizlik malzemesi boy dolabı", w: 600, h: 2150, d: 580, minW: 450, maxW: 800, doorSystemId: "hinged_single", shelvesPerBay: 3 },
   { templateId: "tpl_kt_09_broom_vacuum", familyId: "fam_kitchen_tall", category: "kitchen_tall", name: "Süpürge & Şarj İstasyonu Dolabı", description: "500x2150mm dikey şarjlı süpürge dolabı", w: 500, h: 2150, d: 580, minW: 400, maxW: 600, doorSystemId: "hinged_single", shelvesPerBay: 2 },
-  { templateId: "tpl_kt_10_open_niche_tall", familyId: "fam_kitchen_tall", category: "kitchen_tall", name: "Açık Kahve Nişli Boy Dolap", description: "800x2150mm LED aydınlatmalı kahve nişli boy modül", w: 800, h: 2150, d: 580, minW: 600, maxW: 1200, doorSystemId: "hinged_double", drawersHeights: [200, 200], shelvesPerBay: 2, specialFitting: "led_profile" },
-  { templateId: "tpl_kt_11_pocket_appliance", familyId: "fam_kitchen_tall", category: "kitchen_tall", name: "Pocket Kapaklı Cihaz Dolabı (REVEGO)", description: "1300x2200x650mm Blum REVEGO / Hawa Concepta III gizlenen kapaklı kahvaltı/cihaz dolabı", w: 1300, h: 2200, d: 650, minW: 750, maxW: 1500, minD: 573, baysCount: 2, doorSystemId: "pocket_retractable", hardwareProductId: "hw_blum_revego_uno", drawersHeights: [180, 180], isInternalDrawers: true, shelvesPerBay: 2 },
+  { templateId: "tpl_kt_10_open_niche_tall", familyId: "fam_kitchen_tall", category: "kitchen_tall", name: "Açık Kahve Nişli Boy Dolap", description: "800x2150mm LED aydınlatmalı kahve nişli boy modül", w: 800, h: 2150, d: 580, minW: 600, maxW: 1200, doorSystemId: "hinged_double", drawersHeights: [180, 180], shelvesPerBay: 2, specialFitting: "led_profile" },
+  { templateId: "tpl_kt_11_pocket_appliance", familyId: "fam_kitchen_tall", category: "kitchen_tall", name: "Pocket Kapaklı Cihaz Dolabı (REVEGO)", description: "1200x2150x580mm Blum REVEGO / Hawa Concepta III gizlenen kapaklı kahvaltı/cihaz dolabı", w: 1200, h: 2150, d: 580, minW: 750, maxW: 1500, minD: 573, baysCount: 2, doorSystemId: "pocket_retractable", hardwareProductId: "hw_blum_revego_uno", drawersHeights: [180, 180], isInternalDrawers: true, shelvesPerBay: 2 },
   { templateId: "tpl_kt_12_custom_tall", familyId: "fam_kitchen_tall", category: "kitchen_tall", name: "Özel Ölçü Boy Dolap", description: "Serbest parametrik boy dolap", w: 600, h: 2150, d: 580, minW: 300, maxW: 1200, doorSystemId: "hinged_single", shelvesPerBay: 4 },
 
   // ============================================================================
@@ -547,7 +569,7 @@ const TEMPLATE_SEEDS: TemplateSeed[] = [
   { templateId: "tpl_wd_13_corner_wardrobe", familyId: "fam_wardrobe", category: "wardrobe_corner", name: "Köşe Gardırop Modülü", description: "1050x2200x1050mm katlanır kapaklı L köşe gardırop", w: 1050, h: 2200, d: 1050, minW: 950, maxW: 1200, doorSystemId: "folding_side", isCorner: true, shelvesPerBay: 2, hangingRailsPerBay: 1 },
   { templateId: "tpl_wd_14_walkin_l_unit", familyId: "fam_wardrobe", category: "wardrobe_walkin", name: "L Giyinme Odası Modülü", description: "1000x2200x1000mm L dönüşlü açık giyinme odası ünitesi", w: 1000, h: 2200, d: 1000, minW: 800, maxW: 1200, minD: 800, maxD: 1200, doorSystemId: "open", isOpenFront: true, isCorner: true, shelvesPerBay: 3, hangingRailsPerBay: 1 },
   { templateId: "tpl_wd_15_walkin_u_unit", familyId: "fam_wardrobe", category: "wardrobe_walkin", name: "U Giyinme Odası Merkez Modülü", description: "1200x2200x600mm 2 bölmeli LED aydınlatmalı ve takı çekmeceli U giyinme modülü", w: 1200, h: 2200, d: 600, minW: 800, maxW: 1600, baysCount: 2, doorSystemId: "open", isOpenFront: true, shelvesPerBay: 2, hangingRailsPerBay: 1, drawersHeights: [180, 180], specialFitting: "jewelry_tray" },
-  { templateId: "tpl_wd_16_island_dresser", familyId: "fam_wardrobe", category: "wardrobe_walkin", name: "Ada Çekmece & Takı Ünitesi", description: "1200x900x800mm giyinme odası orta ada şifonyer ünitesi", w: 1200, h: 900, d: 800, minW: 800, maxW: 1800, maxH: 1050, baysCount: 2, doorSystemId: "open", drawersHeights: [200, 200, 140], specialFitting: "jewelry_tray" },
+  { templateId: "tpl_wd_16_island_dresser", familyId: "fam_wardrobe", category: "wardrobe_walkin", name: "Ada Çekmece & Takı Ünitesi", description: "1200x900x800mm giyinme odası orta ada şifonyer ünitesi", w: 1200, h: 900, d: 800, minW: 800, maxW: 1800, maxH: 1050, baysCount: 2, doorSystemId: "open", drawersHeights: [240, 240, 140], specialFitting: "jewelry_tray" },
   { templateId: "tpl_wd_17_trouser_unit", familyId: "fam_wardrobe", category: "wardrobe", name: "Pantolonluk Ünitesi", description: "900x2200x600mm teleskopik pantolonluk ve gömlek askılı modül", w: 900, h: 2200, d: 600, minW: 600, maxW: 1000, doorSystemId: "hinged_double", shelvesPerBay: 1, hangingRailsPerBay: 1, specialFitting: "trouser_rack" },
   { templateId: "tpl_wd_18_shoe_tower", familyId: "fam_wardrobe", category: "wardrobe", name: "Ayakkabılık Ünitesi", description: "800x2200x600mm raylı eğimli ayakkabılık kulesi", w: 800, h: 2200, d: 600, minW: 600, maxW: 1000, doorSystemId: "hinged_double", shelvesPerBay: 4, specialFitting: "shoe_rack" },
   { templateId: "tpl_wd_19_glass_showcase", familyId: "fam_wardrobe", category: "wardrobe", name: "Cam Kapaklı Vitrin Gardırop", description: "1000x2200x600mm füme cam kapaklı ve boydan LED aydınlatmalı vitrin", w: 1000, h: 2200, d: 600, minW: 800, maxW: 1200, doorSystemId: "hinged_double", doorMaterialId: "mat_smoked_glass", shelvesPerBay: 3, specialFitting: "led_profile" },
@@ -590,6 +612,7 @@ const TEMPLATE_SEEDS: TemplateSeed[] = [
 export const V4_MODULE_TEMPLATES: V4ModuleTemplateDefinition[] = [
   ...TEMPLATE_SEEDS.map(buildTemplateFromSeed),
   ...V5_SPECIALIZED_MODULE_TEMPLATES,
+  ...WORLD_STANDARD_MODULE_TEMPLATES,
 ];
 
 export function getV4TemplateById(templateId: string): V4ModuleTemplateDefinition | undefined {

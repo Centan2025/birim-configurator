@@ -4,15 +4,21 @@ import { Plus, ArrowLeft, ArrowRight, ArrowUp, Shuffle, UtensilsCrossed, Box } f
 import { V3StudioModuleThumbnail, type CatalogPreviewStyle } from "../../v3/components/V3StudioModuleThumbnail";
 import { SceneObjectThumbnail } from "../../v3/components/SceneObjectThumbnail";
 import type { V4ModuleTemplateDefinition, SceneObjectCatalogItem } from "@birim/catalog";
-import { V11_CATALOG_GROUPS, type V11CatalogGroup, type V11LeftDrawerTab } from "../v11Constants";
+import { V11_CATALOG_GROUPS, resolveCatalogStandardBadge, resolveTemplateMicroSubCategory, getCatalogDatumGuideLabel, type V11CatalogGroup, type V11LeftDrawerTab } from "../v11Constants";
 import { startModuleSilhouetteDrag, setActiveDraggedTemplateId } from "../../v3/engine/kitchenSpatialEngine";
 import { startSceneObjectSilhouetteDrag, setActiveDraggedSceneCatalogId } from "../../v3/engine/multiWallSnapAndBvhEngine";
-import { renderPrimaryGroupVisualSvg, renderKitchenSubFilterSvg, renderWardrobeSubFilterSvg, type KitchenSubFilterId, type WardrobeSubFilterId } from "./catalogFilterSvgs";
+import { renderPrimaryGroupVisualSvg, renderKitchenSubFilterSvg, renderWardrobeSubFilterSvg, type KitchenSubFilterId, type WardrobeSubFilterId, type BathroomSubFilterId, type LivingSubFilterId, type ContractSubFilterId } from "./catalogFilterSvgs";
 
 export interface LeftCatalogDrawerTabProps {
   activeGroup: V11CatalogGroup["id"];
+  bathroomSubFilter: BathroomSubFilterId;
+  classifyBathroomSub: (tpl: V4ModuleTemplateDefinition) => Exclude<BathroomSubFilterId, "all">;
+  classifyContractSub: (tpl: V4ModuleTemplateDefinition) => Exclude<ContractSubFilterId, "all">;
   classifyKitchenSub: (tpl: V4ModuleTemplateDefinition) => KitchenSubFilterId;
+  classifyLivingSub: (tpl: V4ModuleTemplateDefinition) => Exclude<LivingSubFilterId, "all">;
   classifyWardrobeSub: (tpl: V4ModuleTemplateDefinition) => WardrobeSubFilterId;
+  contractSubFilter: ContractSubFilterId;
+  livingSubFilter: LivingSubFilterId;
   displayUnit: "cm" | "mm";
   filteredSceneObjects: SceneObjectCatalogItem[];
   filteredTemplates: V4ModuleTemplateDefinition[];
@@ -35,12 +41,16 @@ export interface LeftCatalogDrawerTabProps {
   setKitchenSubFilter: React.Dispatch<React.SetStateAction<KitchenSubFilterId>>;
   setObjectFilter: React.Dispatch<React.SetStateAction<"all" | "appliance" | "furniture" | "plants" | "decor">>;
   setSearchQuery: React.Dispatch<React.SetStateAction<string>>;
+  setBathroomSubFilter: React.Dispatch<React.SetStateAction<BathroomSubFilterId>>;
+  setContractSubFilter: React.Dispatch<React.SetStateAction<ContractSubFilterId>>;
+  setLivingSubFilter: React.Dispatch<React.SetStateAction<LivingSubFilterId>>;
   setWardrobeSubFilter: React.Dispatch<React.SetStateAction<WardrobeSubFilterId>>;
   wardrobeSubFilter: WardrobeSubFilterId;
 }
 
 export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.memo((props) => {
   const [previewStyle, setPreviewStyle] = React.useState<CatalogPreviewStyle>("studio_3d");
+  const [microSubCat, setMicroSubCat] = React.useState<string>("all");
     const closeIfMobile = () => {
       if (typeof window !== "undefined" && window.innerWidth < 1024) {
         onChangeDrawer(null);
@@ -48,8 +58,14 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
     };
   const {
     activeGroup,
+    bathroomSubFilter,
+    classifyBathroomSub,
+    classifyContractSub,
     classifyKitchenSub,
+    classifyLivingSub,
     classifyWardrobeSub,
+    contractSubFilter,
+    livingSubFilter,
     displayUnit,
     filteredSceneObjects,
     filteredTemplates,
@@ -72,28 +88,33 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
     setKitchenSubFilter,
     setObjectFilter,
     setSearchQuery,
+    setBathroomSubFilter,
+    setContractSubFilter,
+    setLivingSubFilter,
     setWardrobeSubFilter,
     wardrobeSubFilter,
   } = props;
+  React.useEffect(() => { setMicroSubCat("all"); }, [activeGroup, kitchenSubFilter, wardrobeSubFilter, bathroomSubFilter, livingSubFilter, contractSubFilter, searchQuery]);
+
   return (
     <>
             {/* SEKME 1: ÜRÜN & EŞYA KATALOĞU */}
             {renderedDrawer === "catalog" && (
               <>
                 <div className="px-3 pt-2 pb-1.5 space-y-1.5 lg:px-4 lg:pt-3 lg:pb-2 lg:space-y-2.5 shrink-0">
-                  {/* 4 Görsel Ağırlıklı Ana Kategori Kartı (Kayarak Giden Gölgeli Seçici) */}
-                  <div className="relative grid grid-cols-4 gap-1.5 p-1.5 rounded-2xl bg-[#111622]/90 border border-white/[0.10] shadow-inner">
+                  {/* 6 Dünya Standartlarında Ana Kategori Kartı (Gardırop · Mutfak · Banyo · Yaşam · Ticari · Eşya) */}
+                  <div className="relative grid grid-cols-6 gap-1 p-1 rounded-2xl bg-[#111622]/90 border border-white/[0.10] shadow-inner">
                     {!searchQuery && (
                       <span
                         aria-hidden="true"
                         style={{
-                          width: "calc((100% - 12px - 18px) / 4)",
+                          width: "calc((100% - 8px - 20px) / 6)",
                           transform: `translate3d(calc(${Math.max(
                             0,
                             V11_CATALOG_GROUPS.findIndex((g) => g.id === activeGroup)
-                          )} * (100% + 6px)), 0, 0)`,
+                          )} * (100% + 4px)), 0, 0)`,
                         }}
-                        className="pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 rounded-xl bg-gradient-to-br from-[#2B231A] via-[#221C16] to-[#171411] border border-[#D4A76A]/65 shadow-[0_6px_18px_rgba(212,167,106,0.20),inset_0_1px_0_rgba(245,213,165,0.20)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                        className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-xl bg-gradient-to-br from-[#2B231A] via-[#221C16] to-[#171411] border border-[#D4A76A]/65 shadow-[0_6px_18px_rgba(212,167,106,0.20),inset_0_1px_0_rgba(245,213,165,0.20)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                       />
                     )}
                     {V11_CATALOG_GROUPS.map((grp) => {
@@ -180,16 +201,17 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                       { id: "all", label: "Tümü" },
                       { id: "hinged", label: "Menteşeli" },
                       { id: "sliding", label: "Sürgülü" },
+                      { id: "walkin", label: "Giyinme" },
                       { id: "corner_open", label: "Köşe" },
                     ] as const;
                     const wIdx = Math.max(0, wTabs.findIndex((x) => x.id === wardrobeSubFilter));
                     return (
-                      <div className="relative grid grid-cols-4 gap-1.5 p-1 rounded-2xl bg-[#111622]/85 border border-white/[0.09]">
+                      <div className="relative grid grid-cols-5 gap-1 p-1 rounded-2xl bg-[#111622]/85 border border-white/[0.09]">
                         <span
                           aria-hidden="true"
                           style={{
-                            width: "calc((100% - 8px - 18px) / 4)",
-                            transform: `translate3d(calc(${wIdx} * (100% + 6px)), 0, 0)`,
+                            width: "calc((100% - 8px - 16px) / 5)",
+                            transform: `translate3d(calc(${wIdx} * (100% + 4px)), 0, 0)`,
                           }}
                           className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-xl bg-gradient-to-br from-[#2B231A] via-[#221C16] to-[#171411] border border-[#D4A76A]/60 shadow-[0_4px_14px_rgba(212,167,106,0.18),inset_0_1px_0_rgba(245,213,165,0.18)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                         />
@@ -220,6 +242,115 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                               >
                                 {cnt}
                               </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+
+                  {!searchQuery && activeGroup === "bathroom" && (() => {
+                    const bTabs = [
+                      { id: "all", label: "Tümü" },
+                      { id: "vanity", label: "Lavabo Altı" },
+                      { id: "tall_mirror", label: "Boy & Ayna" },
+                      { id: "laundry", label: "Çamaşır" },
+                      { id: "accessible", label: "Engelsiz" },
+                    ] as const;
+                    return (
+                      <div className="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-[#111622]/85 border border-white/[0.09]">
+                        {bTabs.map((bf) => {
+                          const active = bathroomSubFilter === bf.id;
+                          const cnt =
+                            bf.id === "all"
+                              ? groupBaseTemplates.length
+                              : groupBaseTemplates.filter((t) => classifyBathroomSub(t) === bf.id).length;
+                          return (
+                            <button
+                              key={bf.id}
+                              type="button"
+                              data-testid={`v11-bathroom-subfilter-${bf.id}`}
+                              onClick={() => setBathroomSubFilter(bf.id)}
+                              className={`py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition cursor-pointer ${
+                                active
+                                  ? "bg-gradient-to-br from-[#2B231A] via-[#221C16] to-[#171411] border border-[#D4A76A]/60 text-[#F5DFC0]"
+                                  : "bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white border border-transparent"
+                              }`}
+                            >
+                              <span className="text-[9px] font-bold leading-none whitespace-nowrap truncate">{bf.label}</span>
+                              <span className={`text-[8.5px] font-mono ${active ? "text-[#D4A76A]" : "text-slate-400"}`}>{cnt}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+
+                  {!searchQuery && activeGroup === "living" && (() => {
+                    const lvTabs = [
+                      { id: "all", label: "Tümü" },
+                      { id: "tv_media", label: "TV & Medya" },
+                      { id: "library_bar", label: "Kitaplık & Bar" },
+                      { id: "entryway", label: "Antre & Vestiyer" },
+                    ] as const;
+                    return (
+                      <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-[#111622]/85 border border-white/[0.09]">
+                        {lvTabs.map((lf) => {
+                          const active = livingSubFilter === lf.id;
+                          const cnt =
+                            lf.id === "all"
+                              ? groupBaseTemplates.length
+                              : groupBaseTemplates.filter((t) => classifyLivingSub(t) === lf.id).length;
+                          return (
+                            <button
+                              key={lf.id}
+                              type="button"
+                              data-testid={`v11-living-subfilter-${lf.id}`}
+                              onClick={() => setLivingSubFilter(lf.id)}
+                              className={`py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition cursor-pointer ${
+                                active
+                                  ? "bg-gradient-to-br from-[#2B231A] via-[#221C16] to-[#171411] border border-[#D4A76A]/60 text-[#F5DFC0]"
+                                  : "bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white border border-transparent"
+                              }`}
+                            >
+                              <span className="text-[9px] font-bold leading-none whitespace-nowrap truncate">{lf.label}</span>
+                              <span className={`text-[8.5px] font-mono ${active ? "text-[#D4A76A]" : "text-slate-400"}`}>{cnt}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+
+                  {!searchQuery && activeGroup === "contract" && (() => {
+                    const ctTabs = [
+                      { id: "all", label: "Tümü" },
+                      { id: "hotel", label: "5★ Otel FF&E" },
+                      { id: "office", label: "Kurumsal Ofis" },
+                      { id: "retail_clinic", label: "Mağaza & Klinik" },
+                    ] as const;
+                    return (
+                      <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-[#111622]/85 border border-white/[0.09]">
+                        {ctTabs.map((cf) => {
+                          const active = contractSubFilter === cf.id;
+                          const cnt =
+                            cf.id === "all"
+                              ? groupBaseTemplates.length
+                              : groupBaseTemplates.filter((t) => classifyContractSub(t) === cf.id).length;
+                          return (
+                            <button
+                              key={cf.id}
+                              type="button"
+                              data-testid={`v11-contract-subfilter-${cf.id}`}
+                              onClick={() => setContractSubFilter(cf.id)}
+                              className={`py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition cursor-pointer ${
+                                active
+                                  ? "bg-gradient-to-br from-[#2B231A] via-[#221C16] to-[#171411] border border-[#D4A76A]/60 text-[#F5DFC0]"
+                                  : "bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white border border-transparent"
+                              }`}
+                            >
+                              <span className="text-[9px] font-bold leading-none whitespace-nowrap truncate">{cf.label}</span>
+                              <span className={`text-[8.5px] font-mono ${active ? "text-[#D4A76A]" : "text-slate-400"}`}>{cnt}</span>
                             </button>
                           );
                         })}
@@ -647,14 +778,65 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                   {(activeGroup !== "objects" || Boolean(searchQuery)) &&
                     filteredTemplates.length > 0 && (
                       <div className="space-y-2">
-                        <div className="flex items-center justify-between px-1 text-[10px] text-[#78716C]">
-                          <span></span>
-                          <span className="font-mono font-semibold text-[#57534E]">
-                            {filteredTemplates.length} model
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-1 gap-2.5 content-start">
-                          {filteredTemplates.map((tpl) => {
+                        {(() => {
+                          const subCatMap = new Map<string, number>();
+                          for (const t of filteredTemplates) {
+                            const sc = resolveTemplateMicroSubCategory(t);
+                            subCatMap.set(sc, (subCatMap.get(sc) || 0) + 1);
+                          }
+                          const subCatEntries = Array.from(subCatMap.entries());
+                          const visibleList =
+                            microSubCat === "all"
+                              ? filteredTemplates
+                              : filteredTemplates.filter((t) => resolveTemplateMicroSubCategory(t) === microSubCat);
+                          let lastRenderedSubCat = "";
+
+                          return (
+                            <>
+                              <div className="px-2.5 py-1.5 rounded-xl bg-[#111723]/90 border border-[#D4A76A]/25 flex items-center justify-between gap-2 text-[9.5px]">
+                                <span className="text-[#F5DFC0]/90 font-medium truncate">
+                                  {getCatalogDatumGuideLabel(activeGroup)}
+                                </span>
+                                <span className="font-mono font-bold text-[#D4A76A] shrink-0">
+                                  {visibleList.length} model
+                                </span>
+                              </div>
+
+                              {subCatEntries.length > 1 && (
+                                <div className="flex items-center gap-1 overflow-x-auto pb-1 no-scrollbar">
+                                  <button
+                                    type="button"
+                                    onClick={() => setMicroSubCat("all")}
+                                    className={`px-2 py-1 rounded-lg text-[9.5px] font-semibold border whitespace-nowrap transition cursor-pointer ${
+                                      microSubCat === "all"
+                                        ? "bg-[#D4A76A]/22 border-[#D4A76A]/65 text-[#F5DFC0]"
+                                        : "bg-white/[0.04] border-white/[0.10] text-slate-300 hover:text-white"
+                                    }`}
+                                  >
+                                    Tüm Alt Gruplar ({filteredTemplates.length})
+                                  </button>
+                                  {subCatEntries.map(([scName, scCount]) => (
+                                    <button
+                                      key={scName}
+                                      type="button"
+                                      onClick={() => setMicroSubCat(scName)}
+                                      className={`px-2 py-1 rounded-lg text-[9.5px] font-semibold border whitespace-nowrap transition cursor-pointer ${
+                                        microSubCat === scName
+                                          ? "bg-[#D4A76A]/22 border-[#D4A76A]/65 text-[#F5DFC0]"
+                                          : "bg-white/[0.04] border-white/[0.10] text-slate-300 hover:text-white"
+                                      }`}
+                                    >
+                                      {scName.split("(")[0].trim()} ({scCount})
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+
+                              <div className="grid grid-cols-1 gap-2.5 content-start">
+                                {visibleList.map((tpl) => {
+                                  const tplSubCat = resolveTemplateMicroSubCategory(tpl);
+                                  const showSubHeader = microSubCat === "all" && subCatEntries.length > 1 && tplSubCat !== lastRenderedSubCat;
+                                  if (showSubHeader) lastRenderedSubCat = tplSubCat;
                             const minVal = fmtLen(tpl.dimensionLimits.minW, false);
                             const maxVal = fmtLen(tpl.dimensionLimits.maxW, false);
                             const nameLower = tpl.name.toLowerCase();
@@ -676,8 +858,16 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                               kSub === "wall" || tpl.familyId === "fam_kitchen_wall";
 
                             return (
+                              <React.Fragment key={tpl.templateId}>
+                                {showSubHeader && (
+                                  <div className="pt-2 pb-0.5 px-1 flex items-center gap-2">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#E5B87B]">
+                                      {tplSubCat}
+                                    </span>
+                                    <span className="flex-1 h-px bg-gradient-to-r from-[#D4A76A]/35 to-transparent" />
+                                  </div>
+                                )}
                               <div
-                                key={tpl.templateId}
                                 data-testid={`v11-tpl-${tpl.templateId}`}
                                 draggable={true}
                                 onDragStart={(e) => {
@@ -760,6 +950,9 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                         ? `${minVal} ${displayUnit}`
                                         : `${minVal}–${maxVal} ${displayUnit}`}
                                     </div>
+                                    <div className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-[#D4A76A]/14 border border-[#D4A76A]/35 text-[8.5px] font-mono font-semibold text-[#F5DFC0] tracking-tight max-w-full truncate">
+                                      {resolveCatalogStandardBadge(tpl)}
+                                    </div>
                                     {/* Signature Warm Bronze Accent Line */}
                                     <div className="w-8 h-[2px] rounded-full bg-gradient-to-r from-[#D4A76A] to-[#D4A76A]/15 mt-1" />
                                   </button>
@@ -817,9 +1010,13 @@ export const LeftCatalogDrawerTab: React.FC<LeftCatalogDrawerTabProps> = React.m
                                   <Plus className="w-3.5 h-3.5 stroke-[2.4]" />
                                 </button>
                               </div>
+                              </React.Fragment>
                             );
                           })}
-                        </div>
+                              </div>
+                            </>
+                          );
+                        })()}
                       </div>
                     )}
                 </div>

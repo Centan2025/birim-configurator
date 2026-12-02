@@ -6,3 +6,7 @@ export * from "./v4-module-taxonomy";
 export * from "./v4-smart-builder";
 export * from "./v4-library-admin";
 export * from "./v5-scene-object-catalog";
+
+export * from "./world-standard-modules";
+
+export * from "./ai-project-architect";

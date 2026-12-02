@@ -90,10 +90,12 @@ export const LeftLauncherSubmenuPopover: React.FC<LeftLauncherSubmenuPopoverProp
               <div className="space-y-1 text-[11.5px]">
                 {(
                   [
-                    { id: "wardrobe", label: "Gardırop & Dolap" },
+                    { id: "wardrobe", label: "Gardırop & Giyinme" },
                     { id: "kitchen", label: "Mutfak Modülleri" },
-                    { id: "living", label: "TV Ünitesi & Salon" },
-                    { id: "objects", label: "3B Eşya & Aksesuar" },
+                    { id: "bathroom", label: "Banyo & Çamaşır" },
+                    { id: "living", label: "TV, Salon & Antre" },
+                    { id: "contract", label: "Ofis, Otel & Ticari" },
+                    { id: "objects", label: "3B Eşya & Cihazlar" },
                   ] as const
                 ).map((grp) => (
                   <button

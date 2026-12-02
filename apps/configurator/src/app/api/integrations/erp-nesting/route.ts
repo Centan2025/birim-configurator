@@ -14,8 +14,10 @@ import {
 
 import { sanitizeProjectForServerPricing } from "../../../../lib/authoritative-pricing";
 import { resolveSharedBirimPortalEnv } from "../../../../lib/birim-portal-env";
+import { consumeTenantUsageQuota } from "../../../../lib/saas-billing-and-metering";
 import {
   TenantSecurityError,
+  assertSameOriginMutation,
   assertTenantPermissionAndEntitlement,
   checkTenantRateLimit,
   recordTenantAuditEvent,
@@ -53,7 +55,8 @@ export async function POST(req: Request): Promise<Response> {
       );
     }
 
-    // 1. ÖNCE Zero-Trust Kiracı Doğrulama, Rate-Limit ve RBAC/Entitlement Kontrolü
+    // 1. ÖNCE Zero-Trust CSRF, Kiracı Doğrulama, Rate-Limit, RBAC/Entitlement ve Kota Kontrolü
+    assertSameOriginMutation(req);
     const tenantCtx = resolveTenantRequestContext(req, {
       organizationId: body.organizationId,
       branchIdOrCode: body.branchIdOrCode,
@@ -62,6 +65,8 @@ export async function POST(req: Request): Promise<Response> {
     });
     checkTenantRateLimit(tenantCtx.tenantId, "erp_nesting_post", 45);
     assertTenantPermissionAndEntitlement(tenantCtx, "erp:publish_production", "allowErpIntegration");
+    const earlyIdempKey = (req.headers.get("Idempotency-Key") || req.headers.get("idempotency-key") || body.idempotencyKey || "").trim() || undefined;
+    consumeTenantUsageQuota(tenantCtx.tenantId, tenantCtx.profile, "erp_publish", 1, earlyIdempKey);
     resolveSharedBirimPortalEnv({ hydrateProcessEnv: true, tenantId: tenantCtx.tenantId });
 
     // 2. Sunucu Tarafı Yetkili Geometri, Mühendislik Kapısı ve İzole Malzeme/BOM Hesabı

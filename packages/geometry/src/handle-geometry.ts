@@ -8,6 +8,9 @@ export interface HandlePlacementContext {
   moduleWidth?: number;
   moduleDepth?: number;
   panelThickness?: number;
+  plinthHeight?: number;
+  /** True when external drawers sit directly below this upper hinged door (Vertical Gola starts above horizontal C-Gola) */
+  hasExternalDrawersBelow?: boolean;
   /** Stationary bay clear span [bayStartX .. bayStartX + bayWidth] on carcass (unaffected by door/drawer motion) */
   carcassBayStartX?: number;
   carcassBayWidth?: number;
@@ -101,9 +104,11 @@ export function generateHandleGeometry(
 
   const autoHorizontal =
     drawer || isLiftDoor || isDropDownDishwasher || (isTopBottomEdgeProfile && !isTallOrWardrobeFront);
-  const isExplicitVerticalGola = context?.handleProfileId === "hnd_gola_vertical";
+  const isExplicitVerticalGola = context?.handleProfileId === "hnd_gola_vertical" && !drawer;
   const horizontal = isExplicitVerticalGola
     ? false
+    : drawer && category === "gola_profile"
+    ? true
     : !drawer && context?.handleOrientation === "horizontal"
     ? true
     : !drawer && context?.handleOrientation === "vertical"
@@ -374,22 +379,30 @@ export function generateHandleGeometry(
           : !isRightDoor
           ? front.position.x + front.dimensions.width + 15
           : front.position.x - 15;
-        const vSpan = Math.max(120, closedH);
+        // Clamp vertical Gola strictly inside inner carcass bounds [carcassInnerBottomY .. modH - panelT]
+        // so it NEVER cuts through the top panel (tavan) or bottom panel, and clears any horizontal C-Gola above lower external drawers!
+        const carcassInnerBottomY = (context?.plinthHeight ?? 0) + panelT;
+        const carcassInnerTopY = modH - panelT;
+        const golaMinY = context?.hasExternalDrawersBelow
+          ? Math.max(carcassInnerBottomY, closedY0 + 22)
+          : Math.max(carcassInnerBottomY, closedY0);
+        const golaMaxY = Math.min(closedY0 + closedH, carcassInnerTopY);
+        const vSpan = Math.max(120, golaMaxY - golaMinY);
         addCarcassGola(
           "gola_vertical_channel",
           centerWorldX - golaW / 2,
-          closedY0,
+          golaMinY,
           stationaryZ0 - 26,
           golaW,
           vSpan,
           26,
-          `Dikey Alüminyum Gola 1020 (${golaW}×26mm — Gövde Dikmesine Sabit)`
+          `Dikey Alüminyum Gola 1020 (${golaW}×26mm — Gövde Montaj Şeridine Sabit)`
         );
-        // 3 Vertical Gola Fixing / Spacer Brackets locking channel to recessed carcass divider
+        // 3 Vertical Gola Fixing / Spacer Brackets locking channel to recessed carcass divider or vertical mounting strip
         const clipYs = [
-          closedY0 + 120,
-          closedY0 + vSpan / 2 - 17.5,
-          closedY0 + Math.max(180, vSpan - 155),
+          golaMinY + Math.min(120, Math.round(vSpan * 0.14)),
+          golaMinY + vSpan / 2 - 17.5,
+          golaMinY + Math.max(Math.min(180, vSpan - 45), vSpan - 155),
         ];
         clipYs.forEach((clipY, cIdx) => {
           addCarcassFixingBracket(

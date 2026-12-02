@@ -274,6 +274,44 @@ export function applyApprovedRemediationProposal(
       next.modules = updatedModules;
       break;
     }
+    case "add_bay_to_module": {
+      if (mod && !mod.isCorner && mod.bays.length < 8) {
+        const srcIdx =
+          typeof proposal.targetBayIndex === "number" && mod.bays[proposal.targetBayIndex]
+            ? proposal.targetBayIndex
+            : mod.bays.length - 1;
+        const srcBay = mod.bays[srcIdx] || mod.bays[0];
+        const newIdx = mod.bays.length;
+        const stamp = Date.now().toString(36).slice(-4);
+        const clonedBay = JSON.parse(JSON.stringify(srcBay));
+        clonedBay.id = `${mod.id}_bay_${newIdx}_${stamp}`;
+        delete clonedBay.customWidth;
+        if (Array.isArray(clonedBay.shelves)) {
+          clonedBay.shelves = clonedBay.shelves.map((sh: Record<string, unknown>, si: number) => ({
+            ...sh,
+            id: `${clonedBay.id}_sh_${si}`,
+          }));
+        }
+        if (Array.isArray(clonedBay.drawers)) {
+          clonedBay.drawers = clonedBay.drawers.map((dr: Record<string, unknown>, di: number) => ({
+            ...dr,
+            id: `${clonedBay.id}_drw_${di}`,
+          }));
+        }
+        if (Array.isArray(clonedBay.hangingRails)) {
+          clonedBay.hangingRails = clonedBay.hangingRails.map((hr: Record<string, unknown>, hi: number) => ({
+            ...hr,
+            id: `${clonedBay.id}_hr_${hi}`,
+          }));
+        }
+        // Reset customWidths across module bays so all bays equalize cleanly below 100 cm
+        mod.bays.forEach((b) => {
+          delete b.customWidth;
+        });
+        mod.bays.push(clonedBay);
+      }
+      break;
+    }
     case "resize_before_obstacle": {
       const reqW = Number(proposal.patchPayload?.width);
       if (Number.isFinite(reqW) && reqW >= 250) {

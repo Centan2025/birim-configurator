@@ -3,16 +3,21 @@ import { FloorPlanPolyline, FloorPlanUnderlay, WallDefinition } from "./types";
 /**
  * Parses ASCII DXF or text-based DWG content to extract 2D architectural LINE and LWPOLYLINE segments.
  */
+export const MAX_FLOORPLAN_DXF_CHARS = 12 * 1024 * 1024; // 12 MB safety ceiling
+export const MAX_FLOORPLAN_ENTITIES = 50_000;
+
 export function parseCadDxfText(
   content: string,
   fileName = "plan.dxf",
   scaleMmPerUnit = 1
 ): FloorPlanUnderlay {
-  const lines = content.replace(/\r\n/g, "\n").split("\n").map((l) => l.trim());
+  const boundedContent =
+    content.length > MAX_FLOORPLAN_DXF_CHARS ? content.slice(0, MAX_FLOORPLAN_DXF_CHARS) : content;
+  const lines = boundedContent.replace(/\r\n/g, "\n").split("\n").map((l) => l.trim());
   const polylines: FloorPlanPolyline[] = [];
 
   let i = 0;
-  while (i < lines.length) {
+  while (i < lines.length && polylines.length < MAX_FLOORPLAN_ENTITIES) {
     const token = lines[i];
     if (token === "LINE") {
       let x1 = 0,

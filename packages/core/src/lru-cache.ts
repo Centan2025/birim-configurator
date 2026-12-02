@@ -138,7 +138,7 @@ function computeModuleStructuralSignatureInternal(mod: ModuleInstance, includePl
       subSig += `${sd.id}:${sd.offsetX}:${sd.elevationY}:${sd.height}:${sd.thickness || 0}:${sd.isHidden ? 1 : 0};`;
     }
     const doorSig = dr
-      ? `${dr.id}:${dr.type}:${dr.doorSystemId || ""}:${dr.slidingMountingType || ""}:${dr.overlayType || ""}:${dr.openingTechnology || ""}:${dr.handleCategory || ""}:${dr.handleProfileId || ""}:${dr.hardwareProductId || ""}:${dr.doorThicknessMm || 0}:${dr.doorMaterialId || ""}:${dr.grainGroupId || ""}:${dr.bottomOverhangMm || 0}:${dr.doorBottomGapMm || 0}:${dr.doorTopGapMm || 0}:${dr.handleType || ""}:${dr.softClose ? 1 : 0}:${dr.hingeCount || 0}:${dr.hingeBottomOffsetMm || 0}:${dr.hingeTopOffsetMm || 0}:${dr.isGlassFramed ? 1 : 0}:${dr.crossSectionProfile || ""}:${dr.customCadProfileName || ""}:${dr.handleOrientation || ""}:${dr.handleOffsetY || 0}:${dr.handleEdgeInsetX || 0}:${dr.handleLengthMm || 0}:${dr.handleMaterialId || ""}:${dr.doorEdgeBandThicknessMm || 0}:${dr.doorFrameConstruction || ""}:${dr.frontFillerLeftMm || 0}:${dr.frontFillerRightMm || 0}:${dr.frontFillerPosition || ""}:${dr.upperZoneDoorState || ""}:${dr.lowerZoneDoorState || ""}:${dr.zoneDoorStates ? JSON.stringify(dr.zoneDoorStates) : ""}:${dr.customCadPolygon?.length ? JSON.stringify(dr.customCadPolygon) : ""}`
+      ? `${dr.id}:${dr.type}:${dr.doorSystemId || ""}:${dr.slidingMountingType || ""}:${dr.overlayType || ""}:${dr.openingTechnology || ""}:${dr.handleCategory || ""}:${dr.handleProfileId || ""}:${dr.hardwareProductId || ""}:${dr.doorThicknessMm || 0}:${dr.doorMaterialId || ""}:${dr.grainGroupId || ""}:${dr.bottomOverhangMm || 0}:${dr.doorBottomGapMm || 0}:${dr.doorTopGapMm || 0}:${dr.handleType || ""}:${dr.softClose ? 1 : 0}:${dr.hingeCount || 0}:${dr.hingeBottomOffsetMm || 0}:${dr.hingeTopOffsetMm || 0}:${dr.isGlassFramed ? 1 : 0}:${dr.crossSectionProfile || ""}:${dr.customCadProfileName || ""}:${dr.handleOrientation || ""}:${dr.handleOffsetY || 0}:${dr.handleEdgeInsetX || 0}:${dr.handleLengthMm || 0}:${dr.handleMaterialId || ""}:${dr.doorEdgeBandThicknessMm || 0}:${dr.doorFrameConstruction || ""}:${dr.frontFillerLeftMm || 0}:${dr.frontFillerRightMm || 0}:${dr.frontFillerPosition || ""}:${dr.upperZoneDoorState || ""}:${dr.lowerZoneDoorState || ""}:${dr.zoneDoorStates ? JSON.stringify(dr.zoneDoorStates) : ""}:${dr.customCadPolygon?.length ? JSON.stringify(dr.customCadPolygon) : ""}:${dr.activeRouterBitId || ""}:${dr.surfaceMillingZones?.length ? JSON.stringify(dr.surfaceMillingZones) : ""}`
       : "nodoor";
 
     baysSig += `[${b.index}:${b.widthRatio ?? ""}:${b.customWidth ?? ""}|D(${doorSig})|S(${shelvesSig})|DR(${drawersSig})|HR(${railsSig})|SF(${fitSig})|SD(${subSig})]`;
@@ -166,6 +166,7 @@ function computeModuleStructuralSignatureInternal(mod: ModuleInstance, includePl
   const cadPolySig = c.customCadPolygon?.length ? JSON.stringify(c.customCadPolygon) : "";
   const modCeilSig = c.ceilingConfig ? JSON.stringify(c.ceilingConfig) : "";
   const structNotchSig = (c as unknown as { structuralNotches?: unknown[] }).structuralNotches?.length ? JSON.stringify((c as unknown as { structuralNotches?: unknown[] }).structuralNotches) : "";
+  const surfMillSig = `${c.activeRouterBitId || ""}:${c.surfaceMillingZones?.length ? JSON.stringify(c.surfaceMillingZones) : ""}`;
 
   return (
     `${mod.id}|${mod.name}|${mod.category}|${mod.moduleFamilyId || ""}|${mod.templateId || ""}|` +
@@ -187,7 +188,7 @@ function computeModuleStructuralSignatureInternal(mod: ModuleInstance, includePl
     `${c.hasCountertopUpstand ? 1 : 0}:${c.hasUnderSinkAluminumTray ? 1 : 0}:${c.islandBackCladding ? 1 : 0}:${c.islandOverhangRearMm || 0}:` +
     `${c.internalDrawerHingeSolution || ""}:${c.internalDrawerBlindWidthMm || 0}:${c.internalDrawerBlindSetbackFromFrontMm || 0}:${c.internalDrawerBlindSymmetric ? 1 : 0}:${c.wallSuspensionType || ""}:${c.wallAnchored ? 1 : 0}:${c.floorAnchored ? 1 : 0}:${c.useDepthBasedConnectors ? 1 : 0}:` +
     `${c.ledLightingEnabled ? 1 : 0}:${c.ledColorTempK || 0}:${c.ledSensorType || ""}:${c.ledPlacementMode || ""}:${c.ledFrontSetbackMm ?? ""}:${c.ledChannelWidthMm ?? ""}:${c.ledChannelDepthMm ?? ""}|` +
-    `SLP:${slopeSig}|BN:${baseNotchSig}|CR:${crownSig}|CP:${cadPolySig}|MC:${modCeilSig}|SN:${structNotchSig}|ISL:${mod.islandCountertopConfig ? JSON.stringify(mod.islandCountertopConfig) : ""}|` +
+    `SLP:${slopeSig}|BN:${baseNotchSig}|CR:${crownSig}|CP:${cadPolySig}|MC:${modCeilSig}|SN:${structNotchSig}|SM:${surfMillSig}|ISL:${mod.islandCountertopConfig ? JSON.stringify(mod.islandCountertopConfig) : ""}|` +
     `TBL:${mod.attachedTableConfig ? JSON.stringify(mod.attachedTableConfig) : ""}|` +
     `OVR:${overridesSig}|GRN:${grainOverridesSig}|CUT:${cutoutsSig}|CELL:${cellSig}|BAYS:${baysSig}`
   );

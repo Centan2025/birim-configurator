@@ -541,6 +541,7 @@ export function syncInteriorWardrobeProps3D(ctx: SyncInteriorWardrobeProps3DCtx)
 
 export const Viewport3DBottomAlertsAndContextMenu: React.FC<Viewport3DBottomAlertsAndContextMenuProps & { hideEngineeringAlert?: boolean }> = (props) => {
   const { addAdjacentModule, addInteriorItemAtElevation, applyApprovedEngineeringFix, applyBayInteriorPreset, applyMaterialToSimilarComponents, applyV4Template, canRedo3D, canUndo3D, contextMenuTarget, controlsRef, cutawayActiveBay = false, doorOpenAngleDeg, doorsHiddenIn3D, drawerOpenMm, duplicateActiveModule, effectiveShowDimensions, engineeringAlertCollapsed, hideEngineeringAlert, equalizeBaysAndShelves, flipActiveDoorDirection, handleToggleDimensions, live3DEngineeringReport, minimalChrome, moveInteriorItemToBay, paintTool3D, perspCamRef, project, redo, removeActiveModule, removeBayAt, removeSelectedInteriorComponent, removeSpaceObstacle, requestRender, restoreHoverPreviewMaterials, rotateActiveModule90, setBayDoorType, setContextMenuTarget, setCutawayActiveBay, setDoorsHiddenIn3D, setDrawerPlacement, setEngineeringAlertCollapsed, setHangingRailElevation, setPaintTool3D, setPlinthHeight, setShelfElevation, setShelfThickness, setShowInteriorProps3D, showInCanvasHud, showInteriorProps3D, splitBayIntoTwo, stageSafeInsets, swapModuleWithNeighbor, toggleDoorOpen, toggleModuleLedLighting, undo } = props;
+  const [selectedAlertCode, setSelectedAlertCode] = React.useState<string | null>(null);
   return (
     <>
         {(() => {
@@ -551,10 +552,37 @@ export const Viewport3DBottomAlertsAndContextMenu: React.FC<Viewport3DBottomAler
               e.code === "ERR_WINDOW_COLLISION" ||
               e.code === "ERR_WALL_BOUNDARY_OVERFLOW"
           );
+          const deflectionBlocking = allBlocking.find(
+            (e) => e.code === "ERR_SHELF_STRUCTURAL_DEFLECTION"
+          );
           const shouldShowAlertHud =
-            allBlocking.length > 0 && (!minimalChrome || (showInCanvasHud && Boolean(spatialBlocking)));
-          const activeAlertFinding = spatialBlocking || allBlocking[0];
+            allBlocking.length > 0 &&
+            (!minimalChrome || (showInCanvasHud && Boolean(spatialBlocking || deflectionBlocking)));
+
+          // Group all blocking issues by code so every active category is visible upfront
+          const groupedIssues: Array<{ code: string; label: string; count: number; isError: boolean; sample: (typeof allBlocking)[number] }> = [];
+          const groupMap = new Map<string, (typeof groupedIssues)[number]>();
+          for (const err of allBlocking) {
+            const existing = groupMap.get(err.code);
+            if (existing) {
+              existing.count += 1;
+            } else {
+              const entry = {
+                code: err.code,
+                label: formatEngineeringErrorCode(err.code),
+                count: 1,
+                isError: err.severity === "error",
+                sample: err,
+              };
+              groupMap.set(err.code, entry);
+              groupedIssues.push(entry);
+            }
+          }
+
+          const selectedGroup = selectedAlertCode ? groupMap.get(selectedAlertCode) : undefined;
+          const activeAlertFinding = selectedGroup?.sample || spatialBlocking || allBlocking[0];
           if (hideEngineeringAlert || !shouldShowAlertHud || !activeAlertFinding) return null;
+          const activeGroup = groupMap.get(activeAlertFinding.code);
           return (
           <div
             data-testid="viewport-3d-engineering-alert-hud"
@@ -562,7 +590,7 @@ export const Viewport3DBottomAlertsAndContextMenu: React.FC<Viewport3DBottomAler
               bottom: `${(stageSafeInsets?.bottomPx ?? 14) + 72}px`,
               left: `${stageSafeInsets?.leftPx ?? 16}px`,
             }}
-            className="absolute z-40 max-w-sm rounded-2xl bg-slate-950/92 backdrop-blur-md border border-red-500/80 text-xs text-slate-100 shadow-xl pointer-events-auto transition-[left,bottom] duration-200"
+            className="absolute z-40 max-w-sm rounded-2xl bg-slate-950/94 backdrop-blur-md border border-red-500/80 text-xs text-slate-100 shadow-xl pointer-events-auto transition-[left,bottom] duration-200"
           >
             {engineeringAlertCollapsed ? (
               <button
@@ -571,50 +599,85 @@ export const Viewport3DBottomAlertsAndContextMenu: React.FC<Viewport3DBottomAler
                 className="px-3 py-1.5 flex items-center gap-2 text-[11px] font-bold text-red-300 hover:text-white cursor-pointer"
                 title="Mühendislik engel detayını aç"
               >
-                <span>● Engel ({allBlocking.length})</span>
+                <span>✕ Engel ({allBlocking.length})</span>
                 <span className="text-[10px] text-slate-400">▴ Aç</span>
               </button>
             ) : (
               <div className="p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-red-400">
-                    ● 3B Sahne Mühendislik Engeli ({allBlocking.length})
+                  <span className="font-bold text-red-400 flex items-center gap-1.5">
+                    <span className="inline-flex items-center justify-center w-4 h-4 rounded-sm bg-red-600 text-white text-[10px] font-black">✕</span>
+                    <span>3B Sahne Mühendislik Engeli ({allBlocking.length})</span>
                   </span>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span
-                      title={`Teknik Kural: ${activeAlertFinding.code}`}
-                      className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-950/80 border border-red-500/40 text-red-200 whitespace-nowrap"
-                    >
-                      {formatEngineeringErrorCode(activeAlertFinding.code)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setEngineeringAlertCollapsed(true)}
-                      title="Uyarı panelini küçült"
-                      className="w-5 h-5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] flex items-center justify-center cursor-pointer"
-                    >
-                      —
-                    </button>
+                  <button
+                    type="button"
+                    onClick={() => setEngineeringAlertCollapsed(true)}
+                    title="Uyarı panelini küçült"
+                    className="w-5 h-5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    —
+                  </button>
+                </div>
+
+                {/* Tüm aktif engel kategorileri — seçili kategori net vurgu ve aktif işaretiyle belli olur */}
+                <div className="flex flex-wrap gap-1.5">
+                  {groupedIssues.map((grp) => {
+                    const isActiveGrp = grp.code === activeAlertFinding.code;
+                    return (
+                      <button
+                        key={grp.code}
+                        type="button"
+                        aria-pressed={isActiveGrp}
+                        onClick={() => setSelectedAlertCode(grp.code)}
+                        className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold border transition cursor-pointer whitespace-nowrap flex items-center gap-1 ${
+                          isActiveGrp
+                            ? grp.isError
+                              ? "bg-red-600 border-red-300 text-white ring-2 ring-red-400/50 shadow-[0_0_12px_rgba(239,68,68,0.45)]"
+                              : "bg-amber-500 border-amber-200 text-slate-950 ring-2 ring-amber-300/50 shadow-[0_0_12px_rgba(245,158,11,0.45)]"
+                            : "bg-white/[0.06] hover:bg-white/[0.14] border-white/[0.16] text-slate-300"
+                        }`}
+                      >
+                        <span className="text-[10px]">{grp.isError ? "✕" : "▲"}</span>
+                        <span>{grp.count} {grp.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Seçili hata detay kutusu */}
+                <div className="rounded-xl bg-white/[0.05] border border-white/[0.12] p-2.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wide text-red-300">
+                    <span>Seçili: {activeGroup?.label || formatEngineeringErrorCode(activeAlertFinding.code)}</span>
+                    {activeGroup && activeGroup.count > 1 && (
+                      <span className="text-slate-400">{activeGroup.count} adet</span>
+                    )}
                   </div>
+                  <div className="text-[11px] text-slate-100 leading-snug">
+                    {activeAlertFinding.message}
+                  </div>
+                  {activeAlertFinding.remediationProposals &&
+                    activeAlertFinding.remediationProposals.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {activeAlertFinding.remediationProposals.map((prop) => (
+                          <button
+                            key={prop.id}
+                            type="button"
+                            onClick={() => {
+                              applyApprovedEngineeringFix(prop);
+                              setSelectedAlertCode(null);
+                            }}
+                            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] cursor-pointer transition ${
+                              prop.patchKind === "add_bay_to_module"
+                                ? "bg-sky-600 hover:bg-sky-500 text-white"
+                                : "bg-emerald-700 hover:bg-emerald-600 text-white"
+                            }`}
+                          >
+                            ✓ {prop.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                 </div>
-                <div className="text-[11px] text-slate-200 leading-snug">
-                  {activeAlertFinding.message}
-                </div>
-                {activeAlertFinding.remediationProposals &&
-                  activeAlertFinding.remediationProposals.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-0.5">
-                      {activeAlertFinding.remediationProposals.map((prop) => (
-                        <button
-                          key={prop.id}
-                          type="button"
-                          onClick={() => applyApprovedEngineeringFix(prop)}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-[11px] cursor-pointer transition"
-                        >
-                          ✓ Onayla: {prop.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
               </div>
             )}
           </div>
@@ -881,6 +944,21 @@ export const Viewport3DBottomCenterHudStack: React.FC<Viewport3DBottomCenterHudS
 
 export const Viewport3DBeaconPopoverBody: React.FC<Viewport3DBeaconPopoverBodyProps> = (props) => {
   const { activeBayIndex, activeModuleIndex, applyApprovedEngineeringFix, project, selectedBeaconFinding, setActiveBayIndex, setActiveModuleIndex, setSelectedBeaconFinding, spatialItems } = props;
+  const [clickedSpatialIdx, setClickedSpatialIdx] = React.useState<number | null>(null);
+  const resolvedActiveIdx = React.useMemo(() => {
+    if (
+      clickedSpatialIdx !== null &&
+      spatialItems[clickedSpatialIdx] &&
+      spatialItems[clickedSpatialIdx].code === selectedBeaconFinding.code &&
+      spatialItems[clickedSpatialIdx].message === selectedBeaconFinding.message
+    ) {
+      return clickedSpatialIdx;
+    }
+    const exact = spatialItems.findIndex(
+      (it) => it.code === selectedBeaconFinding.code && it.message === selectedBeaconFinding.message
+    );
+    return exact >= 0 ? exact : 0;
+  }, [clickedSpatialIdx, spatialItems, selectedBeaconFinding.code, selectedBeaconFinding.message]);
   return (
     <>
                     <div className="flex items-start justify-between gap-2">
@@ -928,7 +1006,7 @@ export const Viewport3DBeaconPopoverBody: React.FC<Viewport3DBeaconPopoverBodyPr
                     )}
 
                     <div className="flex flex-wrap items-center gap-2 pt-1">
-                      {selectedBeaconFinding.remediationProposals.slice(0, 2).map((prop) => (
+                      {selectedBeaconFinding.remediationProposals.slice(0, 3).map((prop) => (
                         <button
                           key={prop.id}
                           type="button"
@@ -965,38 +1043,49 @@ export const Viewport3DBeaconPopoverBody: React.FC<Viewport3DBeaconPopoverBodyPr
                     </div>
 
                     {spatialItems.length > 1 && (
-                      <div className="flex items-center justify-between pt-2 border-t border-[#E6E1D6] text-[10.5px] text-[#78716C]">
-                        <span>Diğer kırmızı/turuncu noktalar ({spatialItems.length}):</span>
-                        <div className="flex items-center gap-1">
-                          {spatialItems.slice(0, 5).map((it, idx) => (
-                            <button
-                              key={`${it.code}_${idx}`}
-                              type="button"
-                              onClick={() => {
-                                const mIdx = project.modules.findIndex(
-                                  (m) => m.id === it.targetModuleId
-                                );
-                                const bMatch = String(it.targetId || "").match(/bay_(\d+)/);
-                                setSelectedBeaconFinding({
-                                  code: it.code,
-                                  severity: it.severity,
-                                  title: formatEngineeringErrorCode(it.code),
-                                  message: it.message,
-                                  suggestions: it.suggestions || [],
-                                  remediationProposals: it.remediationProposals || [],
-                                  moduleIndex: mIdx >= 0 ? mIdx : activeModuleIndex,
-                                  bayIndex: bMatch ? Number(bMatch[1]) : activeBayIndex,
-                                });
-                              }}
-                              className={`w-6 h-6 rounded-full font-mono font-bold text-[10px] cursor-pointer ${
-                                selectedBeaconFinding.code === it.code
-                                  ? "bg-red-600 text-white"
-                                  : "bg-[#EFECE4] text-[#44403C] hover:bg-[#E2DDD0]"
-                              }`}
-                            >
-                              {idx + 1}
-                            </button>
-                          ))}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/15 text-[10.5px] text-slate-300">
+                        <span>
+                          Aktif nokta: <strong className="text-white">{resolvedActiveIdx + 1} / {spatialItems.length}</strong>
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {spatialItems.slice(0, 10).map((it, idx) => {
+                            const isThisSelected = idx === resolvedActiveIdx;
+                            const isErrItem = it.severity === "error";
+                            return (
+                              <button
+                                key={`${it.code}_${it.targetId || idx}_${idx}`}
+                                type="button"
+                                aria-pressed={isThisSelected}
+                                title={`${formatEngineeringErrorCode(it.code)} — ${it.message}`}
+                                onClick={() => {
+                                  setClickedSpatialIdx(idx);
+                                  const mIdx = project.modules.findIndex(
+                                    (m) => m.id === it.targetModuleId
+                                  );
+                                  const bMatch = String(it.targetId || "").match(/bay_(\d+)/);
+                                  setSelectedBeaconFinding({
+                                    code: it.code,
+                                    severity: it.severity,
+                                    title: formatEngineeringErrorCode(it.code),
+                                    message: it.message,
+                                    suggestions: it.suggestions || [],
+                                    remediationProposals: it.remediationProposals || [],
+                                    moduleIndex: mIdx >= 0 ? mIdx : activeModuleIndex,
+                                    bayIndex: bMatch ? Number(bMatch[1]) : activeBayIndex,
+                                  });
+                                }}
+                                className={`w-6 h-6 rounded-full font-mono font-bold text-[10px] border transition cursor-pointer flex items-center justify-center ${
+                                  isThisSelected
+                                    ? "bg-sky-500 border-white text-white ring-2 ring-sky-300/70 scale-110 shadow-[0_0_12px_rgba(56,189,248,0.65)]"
+                                    : isErrItem
+                                    ? "bg-red-500/25 hover:bg-red-500/45 border-red-400/55 text-red-200"
+                                    : "bg-amber-500/25 hover:bg-amber-500/45 border-amber-400/55 text-amber-200"
+                                }`}
+                              >
+                                {idx + 1}
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
                     )}

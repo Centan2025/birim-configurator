@@ -89,6 +89,45 @@ export function validateR2UploadContent(
     if (bodyBuffer.byteLength < 4 || bodyBuffer.subarray(0, 4).toString("ascii") !== "glTF") {
       return { ok: false, code: "INVALID_FILE_SIGNATURE", message: "Geçersiz GLB (glTF) dosya imzası." };
     }
+  } else if (ext === "webp") {
+    if (
+      bodyBuffer.byteLength < 12 ||
+      bodyBuffer.subarray(0, 4).toString("ascii") !== "RIFF" ||
+      bodyBuffer.subarray(8, 12).toString("ascii") !== "WEBP"
+    ) {
+      return { ok: false, code: "INVALID_FILE_SIGNATURE", message: "Geçersiz WebP dosya imzası." };
+    }
+  } else if (ext === "ktx2") {
+    // Khronos KTX2 12-byte identifier: «KTX 20»\r\n\x1A\n
+    const ktx2Magic = [0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a];
+    if (bodyBuffer.byteLength < 12 || !ktx2Magic.every((b, idx) => bodyBuffer[idx] === b)) {
+      return { ok: false, code: "INVALID_FILE_SIGNATURE", message: "Geçersiz KTX2 doku imzası." };
+    }
+  } else if (ext === "json" || ext === "gltf") {
+    try {
+      const parsed = JSON.parse(bodyBuffer.toString("utf8")) as Record<string, unknown>;
+      if (!parsed || typeof parsed !== "object") {
+        return { ok: false, code: "INVALID_JSON_STRUCTURE", message: "Geçersiz JSON nesne yapısı." };
+      }
+      if (ext === "gltf" && (!parsed.asset || typeof parsed.asset !== "object")) {
+        return { ok: false, code: "INVALID_GLTF_SCHEMA", message: "Geçersiz glTF şeması ('asset' alanı eksik)." };
+      }
+    } catch {
+      return { ok: false, code: "INVALID_JSON_PAYLOAD", message: "Bozuk JSON/glTF dosya içeriği." };
+    }
+  } else if (ext === "bxf") {
+    const isZip = bodyBuffer.byteLength >= 4 && bodyBuffer[0] === 0x50 && bodyBuffer[1] === 0x4b;
+    if (!isZip) {
+      const head = bodyBuffer.subarray(0, 512).toString("utf8").trimStart();
+      if (!head.startsWith("<") || /<!ENTITY/i.test(head) || /<script/i.test(head)) {
+        return { ok: false, code: "INVALID_BXF_PAYLOAD", message: "Geçersiz veya güvensiz BXF XML içeriği." };
+      }
+    }
+  } else {
+    const textSample = bodyBuffer.subarray(0, 2048).toString("utf8");
+    if (/<script\b/i.test(textSample) || /<!ENTITY\b/i.test(textSample)) {
+      return { ok: false, code: "UNSAFE_SCRIPT_CONTENT", message: "Yüklenen metin dosyasında yürütülebilir betik/XXE tespit edildi." };
+    }
   }
   return { ok: true, normalizedContentType: mimeBase };
 }

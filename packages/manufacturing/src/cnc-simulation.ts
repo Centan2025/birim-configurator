@@ -1,7 +1,7 @@
 import type { DesignProject, TenantMachineProfile } from "@birim/core";
 import { roundMm } from "@birim/core";
 import type { CutPiece, ManufacturingBOM } from "./types";
-import { mapCutPieceToCncPieceInput, type CncPieceInput } from "./cnc-postprocessors";
+import { mapCutPieceToCncPieceInput, type CncPieceInput, resolveCanonicalCncGrooveAndPocketOps } from "./cnc-postprocessors";
 
 export interface CncSimulationIssue {
   pieceId: string;
@@ -157,27 +157,23 @@ export function simulateCncPostProcessorBundle(
       }
     }
 
-    // 4. Groove depth check
-    let grooveOps = 0;
-    if (cp.hasBackGroove) {
-      grooveOps += 1;
-      usedDiameters.add(cp.backGrooveWidthMm || 8.5);
-    }
-    if (cp.ledGrooveSpec?.enabled) {
-      grooveOps += 1;
-      usedDiameters.add(cp.ledGrooveSpec.widthMm || 12);
-      if ((cp.ledGrooveSpec.depthMm || 8) > T * 0.65) {
+    // 4. Canonical CNC IR Groove & Pocket check (100% parity with .MPR/.CIX/.XCS)
+    const canonicalIr = resolveCanonicalCncGrooveAndPocketOps(mapCutPieceToCncPieceInput(cp), L, W, T);
+    const grooveOps = canonicalIr.grooves.length;
+    for (const gr of canonicalIr.grooves) {
+      usedDiameters.add(gr.widthMm);
+      if (gr.id === "LED_PROFILE_GROOVE" && (cp.ledGrooveSpec?.depthMm || gr.depthMm) > T * 0.65) {
         issues.push({
           pieceId: cp.id,
           partName: partLabel,
           severity: "error",
           code: "GROOVE_COLLISION",
-          messageTr: `LED kanal derinliği (${cp.ledGrooveSpec.depthMm} mm) panel kalınlığının %65'ini aşıyor.`,
+          messageTr: `LED kanal derinliği (${cp.ledGrooveSpec?.depthMm ?? gr.depthMm} mm) panel kalınlığının %65'ini aşıyor.`,
         });
       }
     }
-    const golaCount = cp.golaNotches?.length || 0;
-    const cutoutCount = (cp.utilityCutouts?.length || 0) + (cp.hasSinkOrHobCutout ? 1 : 0);
+    const golaCount = canonicalIr.pockets.filter((p) => p.label.startsWith("NOTCH_GOLA_")).length;
+    const cutoutCount = Math.max(0, canonicalIr.pockets.length - golaCount);
     if (golaCount > 0 || cutoutCount > 0) {
       usedDiameters.add(12);
     }
@@ -278,26 +274,20 @@ export function generateCncToolpathSimulationSvg(piece: CutPiece): string {
     pathPoints.push(`${roundMm(sx, 1)},${roundMm(sy, 1)}`);
   }
 
-  const grooveRects: string[] = [];
-  if (piece.hasBackGroove) {
-    const gOff = piece.backGrooveOffsetMm || 18;
-    const gW = piece.backGrooveWidthMm || 8.5;
-    const gy = pad + W - gOff - gW;
-    grooveRects.push(
-      `<rect x="${pad}" y="${roundMm(gy, 1)}" width="${L}" height="${gW}" fill="rgba(217,119,6,0.24)" stroke="#d97706" stroke-width="1.5" />`
-    );
-  }
-  if (piece.ledGrooveSpec?.enabled) {
-    const ly = pad + (piece.ledGrooveSpec.offsetFromFrontMm || 75);
-    const lw = piece.ledGrooveSpec.widthMm || 12;
-    grooveRects.push(
-      `<rect x="${pad}" y="${roundMm(ly, 1)}" width="${L}" height="${lw}" fill="rgba(14,165,233,0.22)" stroke="#0284c7" stroke-width="1.5" />`
-    );
-  }
+  const simIr = resolveCanonicalCncGrooveAndPocketOps(cnc, L, W, piece.thicknessMm || 18);
+  const grooveRects: string[] = simIr.grooves.map((gr) => {
+    const minX = pad + Math.min(gr.xStartMm, gr.xEndMm);
+    const spanX = Math.max(gr.widthMm, Math.abs(gr.xEndMm - gr.xStartMm));
+    const centerSvgY = pad + W - (gr.yStartMm + gr.yEndMm) / 2;
+    const spanY = Math.max(gr.widthMm, Math.abs(gr.yEndMm - gr.yStartMm));
+    const isLed = gr.id === "LED_PROFILE_GROOVE";
+    return `<rect x="${roundMm(minX, 1)}" y="${roundMm(centerSvgY - spanY / 2, 1)}" width="${roundMm(spanX, 1)}" height="${roundMm(spanY, 1)}" fill="${isLed ? "rgba(14,165,233,0.22)" : "rgba(217,119,6,0.24)"}" stroke="${isLed ? "#0284c7" : "#d97706"}" stroke-width="1.5" />`;
+  });
 
-  const golaRects = (piece.golaNotches || []).map((gn) => {
-    const gx = pad + Math.min(L - gn.heightMm, Math.max(0, gn.yBottomMm));
-    return `<rect x="${roundMm(gx, 1)}" y="${pad}" width="${gn.heightMm}" height="${gn.widthMm}" fill="rgba(220,38,38,0.2)" stroke="#dc2626" stroke-width="2" />`;
+  const golaRects = simIr.pockets.map((pk) => {
+    const px = pad + Math.max(0, pk.centerYMm - pk.heightMm / 2);
+    const py = pad + Math.max(0, W - pk.centerXMm - pk.widthMm / 2);
+    return `<rect x="${roundMm(px, 1)}" y="${roundMm(py, 1)}" width="${roundMm(pk.heightMm, 1)}" height="${roundMm(pk.widthMm, 1)}" fill="rgba(220,38,38,0.2)" stroke="#dc2626" stroke-width="2" />`;
   });
 
   const drillCircles = drills.map((d, idx) => {

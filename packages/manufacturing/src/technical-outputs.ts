@@ -765,6 +765,27 @@ function renderSinglePieceEntities(
     writer.addRect(`GROOVE_W${lw}_Z${ld}`, roundMm(offsetX + lx, 2), offsetY, lw, h);
   }
 
+  // 4c. Parametric Door/Drawer Surface CNC Milling Zones (Girinti / Çukur / Kanal / Çıta Dizisi)
+  if (piece.surfaceMillingZones && piece.surfaceMillingZones.length > 0) {
+    for (const z of piece.surfaceMillingZones) {
+      const reps = Math.max(1, Math.min(80, z.repeatCount || 1));
+      const axis = z.repeatAxis || "x";
+      const pitch = z.pitchMm || (axis === "x" ? z.widthMm * 2 : z.heightMm * 2);
+      const bitTag = z.routerBitId.replace(/^bit_/, "").toUpperCase();
+      const zCode = Math.round((z.depthMm || 4) * 10) / 10;
+      const layerName =
+        z.clearPocketInterior || z.kind === "recess_pocket" || z.kind === "cove_depression"
+          ? `DOOR_POCKET_${bitTag}_Z${zCode}`
+          : `DOOR_GROOVE_${bitTag}_Z${zCode}`;
+
+      for (let rIdx = 0; rIdx < reps; rIdx++) {
+        const zx = roundMm(offsetX + (axis === "x" ? z.xMm + rIdx * pitch : z.xMm), 2);
+        const zy = roundMm(offsetY + (axis === "y" ? z.yMm + rIdx * pitch : z.yMm), 2);
+        writer.addRect(layerName, zx, zy, roundMm(z.widthMm, 2), roundMm(z.heightMm, 2));
+      }
+    }
+  }
+
   // 5. Part Name, ID, Net Cut Dimensions & Edge Banding Text Annotation (PART_LABELS)
   const isNarrow = w < 280 && h >= 400;
   const labelX = isNarrow ? offsetX + Math.max(16, w / 2 - 4) : offsetX + 18;
@@ -1313,6 +1334,37 @@ export function generateBlumBxfXml(project: DesignProject, bom: ManufacturingBOM
   xmlLines.push(`</BlumBxfDocument>`);
 
   return xmlLines.join("\r\n");
+}
+
+export function validateBlumBxfXmlStructure(xmlContent: string): {
+  valid: boolean;
+  errors: string[];
+} {
+  const errors: string[] = [];
+  if (!xmlContent || typeof xmlContent !== "string") {
+    return { valid: false, errors: ["Boş BXF XML içeriği."] };
+  }
+  if (/<!DOCTYPE|<!ENTITY/i.test(xmlContent)) {
+    errors.push("Güvenlik hatası: BXF XML içinde harici varlık (XXE/DOCTYPE) yasaktır.");
+  }
+  if (!xmlContent.trimStart().startsWith("<?xml")) {
+    errors.push("XML bildirimi (<?xml ...?>) eksik.");
+  }
+  for (const requiredTag of ["BlumBxfDocument", "Project", "Cabinets", "BlumOrderList"]) {
+    if (!new RegExp(`<${requiredTag}\\b`).test(xmlContent) || !new RegExp(`</${requiredTag}>`).test(xmlContent)) {
+      errors.push(`Zorunlu BXF etiketi eksik veya kapanmamış: <${requiredTag}>.`);
+    }
+  }
+  const outerMatch = xmlContent.match(/<OuterDimensions\s+KB="(\d+(?:\.\d+)?)"\s+KH="(\d+(?:\.\d+)?)"\s+KT="(\d+(?:\.\d+)?)"/);
+  const innerMatch = xmlContent.match(/<InnerDimensions\s+LW="(\d+(?:\.\d+)?)"\s+LH="(\d+(?:\.\d+)?)"\s+LT="(\d+(?:\.\d+)?)"/);
+  if (outerMatch && innerMatch) {
+    const [, kb, kh, kt] = outerMatch.map(Number);
+    const [, lw, lh, lt] = innerMatch.map(Number);
+    if (lw >= kb || lh >= kh || lt > kt) {
+      errors.push(`Blum iç net zarf (${lw}x${lh}x${lt}mm), dış gövde ölçüsünü (${kb}x${kh}x${kt}mm) aşıyor.`);
+    }
+  }
+  return { valid: errors.length === 0, errors };
 }
 
 export function parseBlumBxfXml(xmlContent: string): {

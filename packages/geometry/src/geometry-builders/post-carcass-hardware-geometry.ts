@@ -2,6 +2,7 @@ import {
   ModuleInstance,
   calculateFourSpaceDimensions,
   inferDoorSystemIdFromType,
+  scaleDoorSurfaceZonesToDimensions,
 } from "@birim/core";
 import { ComponentGeometry } from "../types";
 import { generateHandleGeometry } from "../handle-geometry";
@@ -82,6 +83,11 @@ export function finalizeHandlesIslandAndHardwareGeometry(
         moduleWidth: width,
         moduleDepth: depth,
         panelThickness: T,
+        plinthHeight,
+        hasExternalDrawersBelow:
+          front.role !== "drawer_front" &&
+          (bay.drawers || []).some((d) => !d.isInternal && !d.isHidden) &&
+          !bayHasTrackDoor,
         carcassBayStartX: carcassMeta?.bayStartX,
         carcassBayWidth: carcassMeta?.bayW,
         carcassFrontZ0: carcassMeta?.closedZ0 ?? depth,
@@ -253,10 +259,11 @@ export function finalizeHandlesIslandAndHardwareGeometry(
           c.bevelPullEdge = "top";
         }
       }
-      const explicitDrawerProf =
+      const matchedDrwForFront =
         c.role === "drawer_front"
-          ? bayObj?.drawers.find((d) => `${d.id}_front` === c.id)?.frontProfile
+          ? bayObj?.drawers.find((d) => `${d.id}_front` === c.id)
           : undefined;
+      const explicitDrawerProf = matchedDrwForFront?.frontProfile;
       const isJPullBayFront =
         bayObj?.door?.handleCategory === "j_pull" ||
         bayObj?.door?.handleProfileId === "hnd_j_pull" ||
@@ -271,6 +278,21 @@ export function finalizeHandlesIslandAndHardwareGeometry(
           : bayObj?.door?.crossSectionProfile || module.carcass.crossSectionProfile;
       const poly =
         bayObj?.door?.customCadPolygon || module.carcass.customCadPolygon;
+      const rawSurfaceZones =
+        c.role === "drawer_front"
+          ? matchedDrwForFront?.surfaceMillingZones ||
+            bayObj?.door?.surfaceMillingZones ||
+            module.carcass.surfaceMillingZones
+          : bayObj?.door?.surfaceMillingZones || module.carcass.surfaceMillingZones;
+      if (rawSurfaceZones && rawSurfaceZones.length > 0 && c.dimensions.width >= 100 && c.dimensions.height >= 80) {
+        c.surfaceMillingZones = scaleDoorSurfaceZonesToDimensions(
+          rawSurfaceZones,
+          600,
+          720,
+          c.dimensions.width,
+          c.dimensions.height
+        );
+      }
       if (prof) {
         c.crossSectionProfile = prof;
         if (prof === "j_pull_bevel") {

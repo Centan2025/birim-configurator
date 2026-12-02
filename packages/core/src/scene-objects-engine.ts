@@ -564,90 +564,161 @@ export function autoNotchModulesAroundObstacles(
     )
   );
 
+  const CLEARANCE_MM = 5;
   const appliedNotches: string[] = [];
   const updatedModules = project.modules.map((mod) => {
     if (mod.category === "complementary") return mod;
-    const modMinX = mod.position.x;
-    const modMaxX = mod.position.x + mod.dimensions.width;
-    const modMinY = mod.position.y;
-    const modMaxY = mod.position.y + mod.dimensions.height;
-    const modMinZ = mod.position.z;
-    const modMaxZ = mod.position.z + mod.dimensions.depth;
+    const rotYDeg = mod.rotationY || 0;
+    const rotYRad = (rotYDeg * Math.PI) / 180;
+    const cosY = Math.cos(rotYRad);
+    const sinY = Math.sin(rotYRad);
+    const origX = mod.position.x;
+    const origY = mod.position.y;
+    const origZ = mod.position.z;
+    const W = mod.dimensions.width;
+    const H = mod.dimensions.height;
+    const D = mod.dimensions.depth;
 
     let mutated = false;
     const nextCutouts: PanelCutoutConfig[] = [...(mod.utilityCutouts || [])];
+    const existingStructNotches = Array.isArray(
+      (mod.carcass as unknown as { structuralNotches?: Array<Record<string, unknown>> }).structuralNotches
+    )
+      ? [...((mod.carcass as unknown as { structuralNotches?: Array<Record<string, unknown>> }).structuralNotches || [])]
+      : [];
 
     for (const obs of obstacles) {
-      const oMinX = obs.position.x;
-      const oMaxX = obs.position.x + obs.dimensions.width;
-      const oMinY = obs.position.y;
-      const oMaxY = obs.position.y + obs.dimensions.height;
-      const oMinZ = obs.position.z;
-      const oMaxZ = obs.position.z + obs.dimensions.depth;
+      const obsRotNorm = (((obs.rotationY || 0) % 360) + 360) % 360;
+      const isRot90 = obsRotNorm === 90 || obsRotNorm === 270;
+      const effW = isRot90 ? obs.dimensions.depth || obs.dimensions.width : obs.dimensions.width;
+      const effD = isRot90 ? obs.dimensions.width : obs.dimensions.depth || obs.dimensions.width;
+      const effH = obs.dimensions.height || 2600;
 
-      const overlapX = Math.min(modMaxX, oMaxX) - Math.max(modMinX, oMinX);
-      const overlapY = Math.min(modMaxY, oMaxY) - Math.max(modMinY, oMinY);
-      const overlapZ = Math.min(modMaxZ, oMaxZ) - Math.max(modMinZ, oMinZ);
+      const ox1 = obs.position.x;
+      const ox2 = ox1 + effW;
+      const oy1 = obs.position.y;
+      const oy2 = oy1 + effH;
+      const oz1 = obs.position.z;
+      const oz2 = oz1 + effD;
+
+      // Transform obstacle's 4 XZ world corners into module-local (lx, lz)
+      const worldCorners = [
+        [ox1, oz1],
+        [ox2, oz1],
+        [ox2, oz2],
+        [ox1, oz2],
+      ];
+      let lMinX = Infinity;
+      let lMaxX = -Infinity;
+      let lMinZ = Infinity;
+      let lMaxZ = -Infinity;
+      for (const [wx, wz] of worldCorners) {
+        const dx = wx - origX;
+        const dz = wz - origZ;
+        const lx = dx * cosY - dz * sinY;
+        const lz = dx * sinY + dz * cosY;
+        if (lx < lMinX) lMinX = lx;
+        if (lx > lMaxX) lMaxX = lx;
+        if (lz < lMinZ) lMinZ = lz;
+        if (lz > lMaxZ) lMaxZ = lz;
+      }
+      const lMinY = oy1 - origY;
+      const lMaxY = oy2 - origY;
+
+      const overlapX = Math.min(W, lMaxX) - Math.max(0, lMinX);
+      const overlapY = Math.min(H, lMaxY) - Math.max(0, lMinY);
+      const overlapZ = Math.min(D, lMaxZ) - Math.max(0, lMinZ);
 
       if (overlapX <= 2 || overlapY <= 2 || overlapZ <= 2) continue;
 
       const cutoutId = `auto_notch_${mod.id}_${obs.id}`;
-      if (nextCutouts.some((c) => c.id === cutoutId)) continue;
+      const cMinX = Math.max(0, Math.floor(lMinX - CLEARANCE_MM));
+      const cMaxX = Math.min(W, Math.ceil(lMaxX + CLEARANCE_MM));
+      const cMinY = Math.max(0, Math.floor(lMinY - CLEARANCE_MM));
+      const cMaxY = Math.min(H, Math.ceil(lMaxY + CLEARANCE_MM));
+      const cMinZ = Math.max(0, Math.floor(lMinZ - CLEARANCE_MM));
+      const cMaxZ = Math.min(D, Math.ceil(lMaxZ + CLEARANCE_MM));
 
       const relCenterX = Math.max(
         40,
-        Math.min(
-          mod.dimensions.width - 40,
-          Math.round((Math.max(modMinX, oMinX) + Math.min(modMaxX, oMaxX)) / 2 - modMinX)
-        )
+        Math.min(W - 40, Math.round((cMinX + cMaxX) * 0.5))
       );
       const relCenterY = Math.max(
         40,
-        Math.min(
-          mod.dimensions.height - 40,
-          Math.round((Math.max(modMinY, oMinY) + Math.min(modMaxY, oMaxY)) / 2 - modMinY)
-        )
+        Math.min(H - 40, Math.round((cMinY + cMaxY) * 0.5))
       );
 
       if (obs.type === "electrical" || obs.type === "plumbing" || obs.type === "gas_valve") {
-        nextCutouts.push({
-          id: cutoutId,
-          targetPanel: "back",
-          kind: obs.type === "electrical" ? "socket_double" : "plumbing_pass",
-          shape: "rect",
-          centerXMm: relCenterX,
-          centerYMm: relCenterY,
-          widthMm: Math.min(mod.dimensions.width - 60, Math.max(80, Math.round(overlapX + 20))),
-          heightMm: Math.min(mod.dimensions.height - 60, Math.max(80, Math.round(overlapY + 20))),
-          cornerRadiusMm: 8,
-          label: `Otomatik ${obs.name} Geçiş Boşluğu`,
-        });
-        mutated = true;
-        appliedNotches.push(`${mod.name}: "${obs.name}" için arka panel CNC geçiş kesimi açıldı.`);
+        if (!nextCutouts.some((c) => c.id === cutoutId)) {
+          nextCutouts.push({
+            id: cutoutId,
+            targetPanel: "back",
+            kind: obs.type === "electrical" ? "socket_double" : "plumbing_pass",
+            shape: "rect",
+            centerXMm: relCenterX,
+            centerYMm: relCenterY,
+            widthMm: Math.min(W - 60, Math.max(80, Math.round(overlapX + 20))),
+            heightMm: Math.min(H - 60, Math.max(80, Math.round(overlapY + 20))),
+            cornerRadiusMm: 8,
+            label: `Otomatik ${obs.name} Geçiş Boşluğu`,
+          });
+          mutated = true;
+          appliedNotches.push(`${mod.name}: "${obs.name}" için arka panel CNC geçiş kesimi açıldı.`);
+        }
       } else {
-        // Column / beam / protrusion -> corner notch on left/right side + back panel
-        const onLeftHalf = relCenterX <= mod.dimensions.width * 0.5;
-        nextCutouts.push({
+        // Column / beam / protrusion -> populate BOTH true 3D carcass.structuralNotches AND utilityCutouts!
+        const nextNotchObj = {
           id: cutoutId,
-          targetPanel: onLeftHalf ? "left_side" : "right_side",
-          kind: "baseboard_notch",
-          shape: "corner_notch",
-          centerXMm: Math.round(overlapZ / 2),
-          centerYMm: relCenterY,
-          widthMm: Math.min(mod.dimensions.depth - 120, Math.max(30, Math.round(overlapZ + 5))),
-          heightMm: Math.min(mod.dimensions.height, Math.max(60, Math.round(overlapY + 5))),
-          label: `Kolon/Kiriş Kertme (${obs.name})`,
-        });
+          obstacleId: obs.id,
+          obstacleType: obs.type as "column" | "beam" | "protrusion",
+          obstacleName: obs.name || (obs.type === "beam" ? "Tavan Kirişi" : "Kolon"),
+          localMinX: cMinX,
+          localMaxX: cMaxX,
+          localMinY: cMinY,
+          localMaxY: cMaxY,
+          localMinZ: cMinZ,
+          localMaxZ: cMaxZ,
+        };
+        const existingIdx = existingStructNotches.findIndex((n) => n.id === cutoutId);
+        if (existingIdx >= 0) {
+          existingStructNotches[existingIdx] = nextNotchObj;
+        } else {
+          existingStructNotches.push(nextNotchObj);
+        }
         mutated = true;
-        appliedNotches.push(
-          `${mod.name}: "${obs.name}" (${Math.round(overlapX)}×${Math.round(overlapZ)}mm) etrafına otomatik karkas kertme tanımlandı.`
-        );
+
+        if (!nextCutouts.some((c) => c.id === cutoutId)) {
+          const onLeftHalf = relCenterX <= W * 0.5;
+          nextCutouts.push({
+            id: cutoutId,
+            targetPanel: onLeftHalf ? "left_side" : "right_side",
+            kind: "baseboard_notch",
+            shape: "corner_notch",
+            centerXMm: Math.round((cMinZ + cMaxZ) * 0.5),
+            centerYMm: relCenterY,
+            widthMm: Math.min(D - 80, Math.max(30, Math.round(overlapZ + 5))),
+            heightMm: Math.min(H, Math.max(40, Math.round(overlapY + 5))),
+            label:
+              obs.type === "beam"
+                ? `Kiriş Kertmesi (${obs.name || "Tavan Kirişi"})`
+                : `Kolon Kertmesi (${obs.name || "Kolon"})`,
+          });
+          appliedNotches.push(
+            `${mod.name}: "${obs.name}" (${Math.round(overlapX)}×${Math.round(overlapZ)}mm) için 3B ve CNC karkas kertmesi tanımlandı.`
+          );
+        }
       }
     }
 
     if (!mutated) return mod;
     return {
       ...mod,
+      carcass: {
+        ...mod.carcass,
+        ...(existingStructNotches.length > 0
+          ? ({ structuralNotches: existingStructNotches } as Record<string, unknown>)
+          : {}),
+      },
       utilityCutouts: nextCutouts,
     };
   });

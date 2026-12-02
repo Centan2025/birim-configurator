@@ -16,6 +16,7 @@ import { TenantSecurityError, recordTenantAuditEvent } from "./tenant-auth-guard
 import {
   flushSaasPersistentLedger,
   readSaasPersistentLedger,
+  resolvePostgrestRlsAuthHeaders,
   syncRowToSaasPostgrest,
 } from "./saas-persistent-ledger";
 import {
@@ -156,11 +157,17 @@ function hydrateAuthDirectoryFromLedgerOnce(): void {
 function seedInitialAccountsOnce(): void {
   hydrateAuthDirectoryFromLedgerOnce();
   if (USERS_BY_EMAIL.has("info@birim.com")) return;
-  if (process.env.NODE_ENV === "production" && process.env.MODUL_ALLOW_DEMO_ACCOUNTS !== "true") {
+  const allowLocalSeed =
+    process.env.NODE_ENV === "test" ||
+    process.env.MODUL_SEED_LOCAL_DEV_ACCOUNTS === "true" ||
+    (process.env.NODE_ENV !== "production" && process.env.MODUL_DISABLE_DEV_SEED !== "true");
+  if (!allowLocalSeed) {
     return;
   }
 
-  const birimAdminPwd = hashPasswordScrypt("Birim2026!");
+  const seedBirimSecret = process.env.MODUL_SEED_SUPERADMIN_PASSWORD || "Birim2026!";
+  const seedAnkaSecret = process.env.MODUL_SEED_DEMO_TENANT_PASSWORD || "Anka2026!";
+  const birimAdminPwd = hashPasswordScrypt(seedBirimSecret);
   const birimOwner: SaasUserAccount = {
     id: "00000000-0000-4000-8000-000000000001",
     email: "info@birim.com",
@@ -172,7 +179,7 @@ function seedInitialAccountsOnce(): void {
   };
   USERS_BY_EMAIL.set(birimOwner.email, birimOwner);
 
-  const ankaPwd = hashPasswordScrypt("Anka2026!");
+  const ankaPwd = hashPasswordScrypt(seedAnkaSecret);
   const ankaOwner: SaasUserAccount = {
     id: "00000000-0000-4000-8000-000000000002",
     email: "teknik@ankamutfak.com.tr",
@@ -187,12 +194,12 @@ function seedInitialAccountsOnce(): void {
     const owner = t.slug === "anka" ? ankaOwner : birimOwner;
     MEMBERSHIPS_BY_TENANT.set(t.tenantId, [
       {
-        id: `mem_${t.slug}_owner`,
+        id: toDeterministicPostgresUuid(`mem_${t.slug}_owner`, "modul_member"),
         tenantId: t.tenantId,
         userId: owner.id,
         userEmail: owner.email,
         userFullName: owner.fullName,
-        role: t.slug === "birim" ? "org_owner" : "org_owner",
+        role: "org_owner",
         branchCode: "HQ",
         isActive: true,
         createdAt: new Date().toISOString(),
@@ -224,19 +231,18 @@ export class ModulPostgresRepository {
   private async postgrestRequest<T>(
     tablePath: string,
     tenantId: string,
-    init: RequestInit
+    init: RequestInit,
+    authOptions?: { userId?: string; appRole?: string; allowBootstrapServiceRole?: boolean }
   ): Promise<T | null> {
     if (!this.isLivePostgrestConfigured()) return null;
+    const authHeaders = resolvePostgrestRlsAuthHeaders(tenantId, authOptions);
+    if (!authHeaders) return null;
     const res = await fetch(`${this.supabaseUrl}/rest/v1/${tablePath}`, {
       ...init,
       headers: {
-        apikey: this.serviceRoleKey,
-        ...(this.serviceRoleKey.startsWith("sb_")
-          ? {}
-          : { Authorization: `Bearer ${this.serviceRoleKey}` }),
+        ...authHeaders,
         "Content-Type": "application/json",
         Prefer: "return=representation",
-        "x-modul-tenant-id": tenantId,
         ...(init.headers || {}),
       },
     });
@@ -313,8 +319,20 @@ export class ModulPostgresRepository {
     }
 
     const email = params.ownerEmail.trim().toLowerCase();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new TenantSecurityError("INVALID_OWNER_EMAIL", "Geçerli bir kurumsal e-posta adresi girilmelidir.", 400);
+    }
     let user = USERS_BY_EMAIL.get(email);
-    if (!user) {
+    if (user) {
+      // Zero-Trust Account Takeover Guard: Never bind a new org / session to an existing user without password proof!
+      if (!verifyPasswordScrypt(params.password, user.passwordSaltHex, user.passwordHashHex)) {
+        throw new TenantSecurityError(
+          "ACCOUNT_ALREADY_EXISTS",
+          "Bu e-posta adresi sistemde zaten kayıtlı. Yeni organizasyon açmak için mevcut hesap parolanızı doğrulayın veya giriş yapın.",
+          409
+        );
+      }
+    } else {
       const hashed = hashPasswordScrypt(params.password);
       user = {
         id: crypto.randomUUID(),
@@ -325,6 +343,19 @@ export class ModulPostgresRepository {
         createdAt: new Date().toISOString(),
       };
       USERS_BY_EMAIL.set(email, user);
+      void syncRowToSaasPostgrest(
+        "modul_users",
+        TENANT_BIRIM_ENTERPRISE.tenantId,
+        {
+          id: user.id,
+          email: user.email,
+          full_name: user.fullName,
+          password_salt_hex: user.passwordSaltHex,
+          password_hash_hex: user.passwordHashHex,
+          is_platform_super_admin: false,
+        },
+        { userId: user.id, appRole: "org_owner" }
+      );
     }
 
     const tenantId = crypto.randomUUID();
@@ -381,7 +412,7 @@ export class ModulPostgresRepository {
     });
 
     const membership: SaasOrganizationMembership = {
-      id: `mem_${cleanSlug}_${Date.now()}`,
+      id: crypto.randomUUID(),
       tenantId,
       userId: user.id,
       userEmail: user.email,
@@ -393,29 +424,40 @@ export class ModulPostgresRepository {
     };
     MEMBERSHIPS_BY_TENANT.set(tenantId, [membership]);
     persistAuthDirectoryToLedger();
-    void syncRowToSaasPostgrest("modul_organization_members", tenantId, {
-      id: membership.id,
-      tenant_id: tenantId,
-      user_id: user.id,
-      user_email: user.email,
-      user_full_name: user.fullName,
-      role: membership.role,
-      branch_code: membership.branchCode || "HQ",
-      is_active: true,
-    });
 
-    await this.postgrestRequest("modul_organizations", tenantId, {
-      method: "POST",
-      body: JSON.stringify({
-        id: tenantId,
-        slug: cleanSlug,
-        display_name: newTenant.brand.displayName,
-        legal_name: newTenant.brand.legalName,
-        status: "trialing",
-        plan_id: params.planId,
-        quote_code_prefix: quotePrefix,
-      }),
-    });
+    await this.postgrestRequest(
+      "modul_organizations",
+      tenantId,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          id: tenantId,
+          slug: cleanSlug,
+          display_name: newTenant.brand.displayName,
+          legal_name: newTenant.brand.legalName,
+          status: "trialing",
+          plan_id: params.planId,
+          quote_code_prefix: quotePrefix,
+        }),
+      },
+      { userId: user.id, appRole: "org_owner", allowBootstrapServiceRole: true }
+    );
+
+    void syncRowToSaasPostgrest(
+      "modul_organization_members",
+      tenantId,
+      {
+        id: membership.id,
+        tenant_id: tenantId,
+        user_id: user.id,
+        user_email: user.email,
+        user_full_name: user.fullName,
+        role: membership.role,
+        branch_code: membership.branchCode || "HQ",
+        is_active: true,
+      },
+      { userId: user.id, appRole: "org_owner" }
+    );
 
     recordTenantAuditEvent({
       tenantId,
@@ -477,6 +519,7 @@ export class ModulPostgresRepository {
     inviteToken: string;
     fullName: string;
     password: string;
+    authenticatedUserId?: string | null;
   }): SaasOrganizationMembership {
     hydrateAuthDirectoryFromLedgerOnce();
     const inv = INVITES_BY_TOKEN.get(params.inviteToken);
@@ -484,7 +527,17 @@ export class ModulPostgresRepository {
       throw new TenantSecurityError("INVALID_INVITE_TOKEN", "Davet bağlantısı geçersiz veya süresi dolmuş.", 400);
     }
     let user = USERS_BY_EMAIL.get(inv.invitedEmail);
-    if (!user) {
+    if (user) {
+      const isSameAuthedUser = Boolean(params.authenticatedUserId && params.authenticatedUserId === user.id);
+      const isPasswordVerified = verifyPasswordScrypt(params.password, user.passwordSaltHex, user.passwordHashHex);
+      if (!isSameAuthedUser && !isPasswordVerified) {
+        throw new TenantSecurityError(
+          "EXISTING_USER_AUTH_REQUIRED",
+          "Davet edilen e-posta sistemde kayıtlı; daveti kabul etmek için mevcut hesap parolanızı doğrulayın veya oturum açın.",
+          401
+        );
+      }
+    } else {
       const hashed = hashPasswordScrypt(params.password);
       user = {
         id: crypto.randomUUID(),
@@ -499,7 +552,7 @@ export class ModulPostgresRepository {
     inv.acceptedAt = new Date().toISOString();
     const list = MEMBERSHIPS_BY_TENANT.get(inv.tenantId) || [];
     const membership: SaasOrganizationMembership = {
-      id: `mem_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: crypto.randomUUID(),
       tenantId: inv.tenantId,
       userId: user.id,
       userEmail: user.email,

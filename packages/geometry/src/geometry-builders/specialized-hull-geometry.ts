@@ -599,7 +599,11 @@ export function tryGenerateSpecializedHullGeometry(
         });
       });
 
-      // Bay Drawers (TV Unit Media Drawers & Internal Buffet Drawers!)
+      // Bay Drawers (TV Unit Media Drawers & Internal Buffet Drawers!) with stepped cascade when stacked
+      const specSortedDrwIds = (bay.drawers || [])
+        .filter((d) => !d.isHidden)
+        .sort((a, b) => a.elevationY - b.elevationY)
+        .map((d) => d.id);
       (bay.drawers || []).forEach((dr, di) => {
         if (dr.isHidden) return;
         const drFrontH = Math.max(80, Math.min(innerClearH - 8, dr.height));
@@ -607,7 +611,9 @@ export function tryGenerateSpecializedHullGeometry(
         const isBehindTambour = bay.door?.type !== "open" && !module.isOpenFront;
         const frontZ = isBehindTambour ? zInnerFrontLimit - T : depth - trackInsetMm - T;
         const boxDepth = Math.max(180, Math.floor((frontZ - zInnerStart - 16) / 25) * 25);
-        const pullZ = Math.min(boxDepth * 0.75, Math.max(0, drawerOpenMm));
+        const specRank = Math.max(0, specSortedDrwIds.indexOf(dr.id));
+        const specCascade = specSortedDrwIds.length > 1 ? 1 - (specRank / (specSortedDrwIds.length - 1)) * 0.64 : 1;
+        const pullZ = Math.round(Math.min(boxDepth * 0.75, Math.max(0, drawerOpenMm)) * specCascade);
         const boxH = Math.max(60, drFrontH - 36);
         const boxT = 16;
         const boxInnerW = Math.max(80, bClearW - 26 - 2 * boxT);

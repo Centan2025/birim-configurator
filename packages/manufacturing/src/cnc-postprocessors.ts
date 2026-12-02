@@ -38,6 +38,7 @@ export interface CncCutoutInput {
   heightMm: number;
   diameterMm?: number;
   cornerRadiusMm?: number;
+  depthMm?: number;
   label: string;
 }
 
@@ -67,7 +68,34 @@ export interface CncPieceInput {
   polygonContourMm?: [number, number][];
   /** Parametric CNC kerf-bending saw/router slot schedule for curved shells */
   kerfBendingMeta?: CncKerfBendingInput;
+  /** Additional DXF-parity CNC milling features */
+  backGrooveWidthMm?: number;
+  backPanelMode?: CutPiece["backPanelMode"];
+  ledGrooveSpec?: CutPiece["ledGrooveSpec"];
+  golaNotches?: CutPiece["golaNotches"];
+  siphonCutout?: CutPiece["siphonCutout"];
+  hasDrawerBottomGroove?: boolean;
+  drawerBottomGrooveOffsetMm?: number;
+  drawerBottomGrooveWidthMm?: number;
+  drawerBottomGrooveDepthMm?: number;
+  wallHangerCornerNotches?: CutPiece["wallHangerCornerNotches"];
+  carcassJoineryTopology?: CutPiece["carcassJoineryTopology"];
+  miterBevelAngleDeg?: number;
+  tambourTrackGrooveSpec?: CutPiece["tambourTrackGrooveSpec"];
+  surfaceMillingZones?: CutPiece["surfaceMillingZones"];
   drillingOperations: CncDrillOpInput[];
+}
+
+export interface CanonicalCncLinearGrooveOp {
+  id: string;
+  xStartMm: number;
+  yStartMm: number;
+  xEndMm: number;
+  yEndMm: number;
+  widthMm: number;
+  depthMm: number;
+  bevelAngleDeg?: number;
+  comment: string;
 }
 
 /**
@@ -90,6 +118,20 @@ export function mapCutPieceToCncPieceInput(cp: CutPiece): CncPieceInput {
     mirrorInnerFaceX: cp.mirrorInnerFaceX,
     hasBackGroove: Boolean(cp.hasBackGroove),
     backGrooveOffsetMm: cp.backGrooveOffsetMm,
+    backGrooveWidthMm: cp.backGrooveWidthMm,
+    backPanelMode: cp.backPanelMode,
+    ledGrooveSpec: cp.ledGrooveSpec,
+    golaNotches: cp.golaNotches,
+    siphonCutout: cp.siphonCutout,
+    hasDrawerBottomGroove: cp.hasDrawerBottomGroove,
+    drawerBottomGrooveOffsetMm: cp.drawerBottomGrooveOffsetMm,
+    drawerBottomGrooveWidthMm: cp.drawerBottomGrooveWidthMm,
+    drawerBottomGrooveDepthMm: cp.drawerBottomGrooveDepthMm,
+    wallHangerCornerNotches: cp.wallHangerCornerNotches,
+    carcassJoineryTopology: cp.carcassJoineryTopology,
+    miterBevelAngleDeg: cp.miterBevelAngleDeg,
+    tambourTrackGrooveSpec: cp.tambourTrackGrooveSpec,
+    surfaceMillingZones: cp.surfaceMillingZones,
     hasSinkOrHobCutout: cp.hasSinkOrHobCutout,
     cutoutWidthMm: cp.cutoutWidthMm,
     cutoutDepthMm: cp.cutoutDepthMm,
@@ -221,6 +263,353 @@ function computeRawBackGrooveCenterY(piece: CncPieceInput, B: number): number {
   return Math.max(grooveW / 2, Math.min(B - grooveW / 2, finishedCenter - offX));
 }
 
+/**
+ * Single source of truth (IR) for all linear grooves, rebates, bevels, Gola notches,
+ * siphon U-cutouts, wall-hanger notches, and utility pockets across MPR, CIX, XCS, and CNCSim.
+ * Workpiece axes: X in [0..L] (lengthMm / Boy), Y in [0..B] (widthMm / En).
+ */
+export function resolveCanonicalCncGrooveAndPocketOps(
+  piece: CncPieceInput,
+  L: number,
+  B: number,
+  D: number
+): { grooves: CanonicalCncLinearGrooveOp[]; pockets: CncCutoutInput[] } {
+  const grooves: CanonicalCncLinearGrooveOp[] = [];
+  const pockets: CncCutoutInput[] = [...(piece.utilityCutouts || [])];
+  const useRawPreBand =
+    (piece.boreReferenceMode ?? "pre_banding_raw") === "pre_banding_raw" &&
+    (piece.netCutLengthMm !== undefined || piece.netCutWidthMm !== undefined);
+  const offX = useRawPreBand ? (piece.rawOriginOffsetXMm ?? 0) : 0;
+  const offY = useRawPreBand ? (piece.rawOriginOffsetYMm ?? 0) : 0;
+  const finishedW = piece.widthMm > 0 ? piece.widthMm : B;
+
+  const isCarcassShellPanel =
+    piece.partRole === "carcass_side" ||
+    piece.partRole === "carcass_side_left" ||
+    piece.partRole === "carcass_side_right" ||
+    piece.partRole === "side_left" ||
+    piece.partRole === "side_right" ||
+    piece.partRole === "carcass_top" ||
+    piece.partRole === "carcass_bottom";
+
+  // 1. 8.5mm Back Panel Groove
+  if (piece.hasBackGroove === true && isCarcassShellPanel && B >= 100) {
+    const gw = piece.backGrooveWidthMm ?? 8.5;
+    const grooveY = computeRawBackGrooveCenterY(piece, B);
+    grooves.push({
+      id: "BACK_GROOVE_8MM",
+      xStartMm: 0,
+      yStartMm: grooveY,
+      xEndMm: L,
+      yEndMm: grooveY,
+      widthMm: gw,
+      depthMm: 8.5,
+      comment: "BACK_GROOVE_8MM",
+    });
+  }
+
+  // 2. Rebated Back Panel Step Milling (10x8.5mm)
+  if (piece.backPanelMode === "rebated" && isCarcassShellPanel && B >= 100) {
+    const rebateW = 10;
+    const finStart = piece.mirrorInnerFaceX ? 0 : finishedW - rebateW;
+    const centerY = Math.max(rebateW / 2, Math.min(B - rebateW / 2, finStart + rebateW / 2 - offX));
+    grooves.push({
+      id: "REBATE_BACK_8MM",
+      xStartMm: 0,
+      yStartMm: centerY,
+      xEndMm: L,
+      yEndMm: centerY,
+      widthMm: rebateW,
+      depthMm: 8.5,
+      comment: "REBATE_BACK_8MM",
+    });
+  }
+
+  // 3. Wooden Drawer 8.5x6mm Bottom Groove (13mm from bottom edge)
+  if (piece.hasDrawerBottomGroove && B >= 55 && L >= 120) {
+    const dgw = piece.drawerBottomGrooveWidthMm ?? 8.5;
+    const dgd = piece.drawerBottomGrooveDepthMm ?? 6;
+    const dgo = piece.drawerBottomGrooveOffsetMm ?? 13;
+    const finStart = Math.min(finishedW - dgw - 4, dgo);
+    const centerY = Math.max(dgw / 2, Math.min(B - dgw / 2, finStart + dgw / 2 - offX));
+    grooves.push({
+      id: "DRAWER_BOTTOM_GROOVE",
+      xStartMm: 0,
+      yStartMm: centerY,
+      xEndMm: L,
+      yEndMm: centerY,
+      widthMm: dgw,
+      depthMm: dgd,
+      comment: "DRAWER_BOTTOM_GROOVE_8MM",
+    });
+  }
+
+  // 4. Recessed LED Profile Groove (e.g. 12x8mm)
+  if (piece.ledGrooveSpec?.enabled && B >= 80) {
+    const lw = piece.ledGrooveSpec.widthMm || 12;
+    const ld = Math.min(D - 3, piece.ledGrooveSpec.depthMm || 8);
+    const lOff = piece.ledGrooveSpec.offsetFromFrontMm || 75;
+    const finStart = piece.mirrorInnerFaceX
+      ? Math.max(8, finishedW - lOff - lw / 2)
+      : Math.min(finishedW - lw - 8, lOff - lw / 2);
+    const centerY = Math.max(lw / 2, Math.min(B - lw / 2, finStart + lw / 2 - offX));
+    grooves.push({
+      id: "LED_PROFILE_GROOVE",
+      xStartMm: 0,
+      yStartMm: centerY,
+      xEndMm: L,
+      yEndMm: centerY,
+      widthMm: lw,
+      depthMm: ld,
+      comment: `LED_GROOVE_W${lw}_Z${ld}`,
+    });
+  }
+
+  // 5. Tambour Track Perimeter Guide Slots
+  if (piece.tambourTrackGrooveSpec && B >= 120 && L >= 120) {
+    const ts = piece.tambourTrackGrooveSpec;
+    const ins = Math.max(12, ts.insetFromOuterMm || 24);
+    grooves.push(
+      {
+        id: "TAMBOUR_TRACK_FRONT",
+        xStartMm: ins,
+        yStartMm: ins,
+        xEndMm: Math.max(ins + 20, L - ins),
+        yEndMm: ins,
+        widthMm: ts.widthMm || 8,
+        depthMm: ts.depthMm || 8,
+        comment: "TAMBOUR_TRACK_FRONT",
+      },
+      {
+        id: "TAMBOUR_TRACK_REAR",
+        xStartMm: ins,
+        yStartMm: Math.max(ins + 20, B - ins),
+        xEndMm: Math.max(ins + 20, L - ins),
+        yEndMm: Math.max(ins + 20, B - ins),
+        widthMm: ts.widthMm || 8,
+        depthMm: ts.depthMm || 8,
+        comment: "TAMBOUR_TRACK_REAR",
+      }
+    );
+  }
+
+  // 6. 5-Axis 45° Carcass Miter & Angled Table Scarf Bevel
+  if (piece.carcassJoineryTopology === "miter_45" && isCarcassShellPanel) {
+    grooves.push(
+      {
+        id: "MITER_45_EDGE_BOTTOM",
+        xStartMm: 0,
+        yStartMm: 0,
+        xEndMm: 0,
+        yEndMm: B,
+        widthMm: D,
+        depthMm: D,
+        bevelAngleDeg: 45,
+        comment: "MITER_45_BEVEL_START",
+      },
+      {
+        id: "MITER_45_EDGE_TOP",
+        xStartMm: L,
+        yStartMm: 0,
+        xEndMm: L,
+        yEndMm: B,
+        widthMm: D,
+        depthMm: D,
+        bevelAngleDeg: 45,
+        comment: "MITER_45_BEVEL_END",
+      }
+    );
+  } else if (piece.miterBevelAngleDeg && Math.abs(piece.miterBevelAngleDeg) > 0.5) {
+    grooves.push({
+      id: "SCARF_MITER_BEVEL",
+      xStartMm: 0,
+      yStartMm: 0,
+      xEndMm: 0,
+      yEndMm: B,
+      widthMm: D,
+      depthMm: D,
+      bevelAngleDeg: Math.abs(piece.miterBevelAngleDeg),
+      comment: `MITER_BEVEL_${Math.round(Math.abs(piece.miterBevelAngleDeg))}DEG`,
+    });
+  }
+
+  // 7. Countertop Sink/Hob Fallback Cutout
+  const hasExplicitSinkHobUtility = pockets.some((c) => c.id.startsWith("cutout_"));
+  if (piece.partRole === "countertop" && piece.hasSinkOrHobCutout && !hasExplicitSinkHobUtility) {
+    pockets.push({
+      id: `${piece.id}_sink_cutout`,
+      shape: "rect",
+      centerXMm: B / 2,
+      centerYMm: L / 2,
+      widthMm: piece.cutoutDepthMm ?? Math.min(490, B - 110),
+      heightMm: piece.cutoutWidthMm ?? Math.min(560, L - 120),
+      cornerRadiusMm: 10,
+      label: "Eviye / Ocak Kesimi",
+    });
+  }
+
+  // 8. Handleless Gola L/C Side Panel Notches
+  if (piece.golaNotches && piece.golaNotches.length > 0) {
+    piece.golaNotches.forEach((gn, gi) => {
+      const gxStart = piece.mirrorInnerFaceX ? Math.max(0, B - gn.widthMm) : 0;
+      const gyStart = Math.max(0, Math.min(L - gn.heightMm, gn.yBottomMm - offY));
+      pockets.push({
+        id: `${piece.id}_gola_${gn.kind}_${gi + 1}`,
+        shape: "corner_notch",
+        centerXMm: gxStart + gn.widthMm / 2,
+        centerYMm: gyStart + gn.heightMm / 2,
+        widthMm: gn.widthMm,
+        heightMm: gn.heightMm,
+        cornerRadiusMm: 2,
+        label: gn.kind === "L_TOP" ? "NOTCH_GOLA_L" : "NOTCH_GOLA_C",
+      });
+    });
+  }
+
+  // 9. Under-Sink Drawer U-Shaped Siphon Cutout
+  if (piece.siphonCutout) {
+    const sw = Math.min(B - 40, piece.siphonCutout.widthMm);
+    const sd = Math.min(L - 40, piece.siphonCutout.depthMm);
+    if (sw > 40 && sd > 40) {
+      pockets.push({
+        id: `${piece.id}_siphon_u`,
+        shape: "rect",
+        centerXMm: B / 2,
+        centerYMm: L - sd / 2,
+        widthMm: sw,
+        heightMm: sd,
+        cornerRadiusMm: 8,
+        label: "CUTOUT_SIPHON_U",
+      });
+    }
+  }
+
+  // 10. Wall Cabinet Grooved Back Panel Top-Corner Hanger Cutouts (2x 45x65mm)
+  if (piece.wallHangerCornerNotches && B >= 200 && L >= 200) {
+    const nw = piece.wallHangerCornerNotches.widthMm;
+    const nh = piece.wallHangerCornerNotches.heightMm;
+    pockets.push(
+      {
+        id: `${piece.id}_wall_hanger_L`,
+        shape: "corner_notch",
+        centerXMm: nw / 2,
+        centerYMm: L - nh / 2,
+        widthMm: nw,
+        heightMm: nh,
+        cornerRadiusMm: 2,
+        label: "NOTCH_WALL_HANGER_L",
+      },
+      {
+        id: `${piece.id}_wall_hanger_R`,
+        shape: "corner_notch",
+        centerXMm: B - nw / 2,
+        centerYMm: L - nh / 2,
+        widthMm: nw,
+        heightMm: nh,
+        cornerRadiusMm: 2,
+        label: "NOTCH_WALL_HANGER_R",
+      }
+    );
+  }
+
+  // 9. Parametric Door & Drawer Front Surface Milling Zones (Girinti / Çukur / Bıçak Kesit Kanalı)
+  if (piece.surfaceMillingZones && piece.surfaceMillingZones.length > 0 && B >= 80 && L >= 80) {
+    // Workpiece axes on doors: L = lengthMm (height), B = widthMm (width)
+    for (const z of piece.surfaceMillingZones) {
+      const reps = Math.max(1, Math.min(80, z.repeatCount || 1));
+      const axis = z.repeatAxis || "x";
+      const pitch = z.pitchMm || (axis === "x" ? z.widthMm * 2 : z.heightMm * 2);
+      const safeDepth = Math.max(0.5, Math.min(D - 3, z.depthMm || 4));
+      const bitTag = z.routerBitId.toUpperCase();
+      const bevelDeg =
+        z.routerBitId === "bit_v90_d16" || z.routerBitId === "bit_chamfer45_d24"
+          ? 45
+          : z.routerBitId === "bit_v60_d12"
+          ? 30
+          : undefined;
+      const toolDiam =
+        z.routerBitId === "bit_jpull_d28"
+          ? 28
+          : z.routerBitId === "bit_chamfer45_d24"
+          ? 24
+          : z.routerBitId === "bit_ogee_r4_d22"
+          ? 22
+          : z.routerBitId === "bit_cove_r8_d20"
+          ? 20
+          : z.routerBitId === "bit_v90_d16"
+          ? 16
+          : z.routerBitId === "bit_flat_d10"
+          ? 10
+          : 12;
+
+      for (let rIdx = 0; rIdx < reps; rIdx++) {
+        // Door face coordinates: xMm is across width B (`0..B`), yMm is along height L (`0..L`)
+        const faceX = axis === "x" ? z.xMm + rIdx * pitch : z.xMm;
+        const faceY = axis === "y" ? z.yMm + rIdx * pitch : z.yMm;
+        const zw = Math.max(4, Math.min(B, z.widthMm));
+        const zh = Math.max(4, Math.min(L, z.heightMm));
+
+        if (z.clearPocketInterior || z.kind === "recess_pocket" || z.kind === "cove_depression" || z.kind === "arched_panel" || z.kind === "edge_finger_pull") {
+          pockets.push({
+            id: `${z.id}_${rIdx}`,
+            shape: "rect",
+            centerXMm: Math.max(zw / 2, Math.min(B - zw / 2, faceX + zw / 2)),
+            centerYMm: Math.max(zh / 2, Math.min(L - zh / 2, faceY + zh / 2)),
+            widthMm: zw,
+            heightMm: zh,
+            cornerRadiusMm: z.cornerRadiusMm ?? Math.round(toolDiam / 2),
+            depthMm: safeDepth,
+            label: `SURF_${z.kind.toUpperCase()}_${bitTag}_Z${safeDepth}`,
+          });
+        } else if (z.kind === "frame_groove") {
+          const x0 = Math.max(toolDiam / 2, Math.min(L - toolDiam / 2, faceY));
+          const x1 = Math.max(toolDiam / 2, Math.min(L - toolDiam / 2, faceY + zh));
+          const y0 = Math.max(toolDiam / 2, Math.min(B - toolDiam / 2, faceX));
+          const y1 = Math.max(toolDiam / 2, Math.min(B - toolDiam / 2, faceX + zw));
+          grooves.push(
+            { id: `${z.id}_BTM`, xStartMm: x0, yStartMm: y0, xEndMm: x0, yEndMm: y1, widthMm: toolDiam, depthMm: safeDepth, bevelAngleDeg: bevelDeg, comment: `FRAME_BTM_${bitTag}` },
+            { id: `${z.id}_TOP`, xStartMm: x1, yStartMm: y0, xEndMm: x1, yEndMm: y1, widthMm: toolDiam, depthMm: safeDepth, bevelAngleDeg: bevelDeg, comment: `FRAME_TOP_${bitTag}` },
+            { id: `${z.id}_LFT`, xStartMm: x0, yStartMm: y0, xEndMm: x1, yEndMm: y0, widthMm: toolDiam, depthMm: safeDepth, bevelAngleDeg: bevelDeg, comment: `FRAME_LFT_${bitTag}` },
+            { id: `${z.id}_RGT`, xStartMm: x0, yStartMm: y1, xEndMm: x1, yEndMm: y1, widthMm: toolDiam, depthMm: safeDepth, bevelAngleDeg: bevelDeg, comment: `FRAME_RGT_${bitTag}` }
+          );
+        } else {
+          // linear_flute_array single groove stroke
+          const isVerticalFlute = zh >= zw;
+          if (isVerticalFlute) {
+            const cy = Math.max(toolDiam / 2, Math.min(B - toolDiam / 2, faceX + zw / 2));
+            grooves.push({
+              id: `${z.id}_${rIdx}`,
+              xStartMm: Math.max(0, faceY),
+              yStartMm: cy,
+              xEndMm: Math.min(L, faceY + zh),
+              yEndMm: cy,
+              widthMm: Math.max(4, zw),
+              depthMm: safeDepth,
+              bevelAngleDeg: bevelDeg,
+              comment: `FLUTE_V_${bitTag}_Z${safeDepth}`,
+            });
+          } else {
+            const cxLine = Math.max(toolDiam / 2, Math.min(L - toolDiam / 2, faceY + zh / 2));
+            grooves.push({
+              id: `${z.id}_${rIdx}`,
+              xStartMm: cxLine,
+              yStartMm: Math.max(0, faceX),
+              xEndMm: cxLine,
+              yEndMm: Math.min(B, faceX + zw),
+              widthMm: Math.max(4, zh),
+              depthMm: safeDepth,
+              bevelAngleDeg: bevelDeg,
+              comment: `FLUTE_H_${bitTag}_Z${safeDepth}`,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  return { grooves, pockets };
+}
+
 export function generateHomagMprPrograms(piece: CncPieceInput): CncProgramFile[] {
   const L = piece.netCutLengthMm ?? piece.lengthMm;
   const B = piece.netCutWidthMm ?? piece.widthMm;
@@ -232,21 +621,7 @@ export function generateHomagMprPrograms(piece: CncPieceInput): CncProgramFile[]
   );
   const oppositeVertOps = piece.drillingOperations.filter((op) => isOppositeFaceOp(op.face));
   const horizOps = piece.drillingOperations.filter((op) => isHorizontalEdgeOp(op.face));
-  const cutouts = [...(piece.utilityCutouts || [])];
-  const hasExplicitSinkHobUtility = cutouts.some((c) => c.id.startsWith("cutout_"));
-
-  if (piece.partRole === "countertop" && piece.hasSinkOrHobCutout && !hasExplicitSinkHobUtility) {
-    cutouts.push({
-      id: `${piece.id}_sink_cutout`,
-      shape: "rect",
-      centerXMm: B / 2,
-      centerYMm: L / 2,
-      widthMm: piece.cutoutDepthMm ?? Math.min(490, B - 110),
-      heightMm: piece.cutoutWidthMm ?? Math.min(560, L - 120),
-      cornerRadiusMm: 10,
-      label: "Eviye / Ocak Kesimi",
-    });
-  }
+  const { grooves: canonicalGrooves, pockets: cutouts } = resolveCanonicalCncGrooveAndPocketOps(piece, L, B, D);
 
   const requiresFlip = oppositeVertOps.length > 0;
   const safeSlug = `${piece.moduleId}_${piece.partRole}_${piece.id}`.replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -376,28 +751,19 @@ export function generateHomagMprPrograms(piece: CncPieceInput): CncProgramFile[]
         opCount++;
       }
 
-      if (
-        piece.hasBackGroove === true &&
-        (piece.partRole === "carcass_side" ||
-          piece.partRole === "carcass_side_left" ||
-          piece.partRole === "carcass_side_right" ||
-          piece.partRole === "side_left" ||
-          piece.partRole === "side_right" ||
-          piece.partRole === "carcass_top" ||
-          piece.partRole === "carcass_bottom")
-      ) {
-        const grooveCenterY = computeRawBackGrooveCenterY(piece, B);
+      for (const gr of canonicalGrooves) {
         lines.push(
           "<109 \\Nut\\",
-          'XA="0.00"',
-          `YA="${fmtNum(grooveCenterY)}"`,
-          `XE="${fmtNum(L)}"`,
-          `YE="${fmtNum(grooveCenterY)}"`,
-          'NB="8.50"',
+          `XA="${fmtNum(gr.xStartMm)}"`,
+          `YA="${fmtNum(gr.yStartMm)}"`,
+          `XE="${fmtNum(gr.xEndMm)}"`,
+          `YE="${fmtNum(gr.yEndMm)}"`,
+          `NB="${fmtNum(gr.widthMm)}"`,
           'RK="NOWRK"',
-          'TI="8.50"',
+          `TI="${fmtNum(gr.depthMm)}"`,
+          ...(gr.bevelAngleDeg ? [`WI="${fmtNum(gr.bevelAngleDeg)}"`] : []),
           'MN="GL"',
-          'KM="BACK_GROOVE_8MM"',
+          `KM="${sanitizeCncComment(gr.comment)}"`,
           ""
         );
         opCount++;
@@ -414,7 +780,7 @@ export function generateHomagMprPrograms(piece: CncPieceInput): CncProgramFile[]
           `LA="${fmtNum(co.shape === "circle" ? dia : co.heightMm)}"`,
           `BR="${fmtNum(co.shape === "circle" ? dia : co.widthMm)}"`,
           `RD="${fmtNum(co.shape === "circle" ? dia / 2 : co.cornerRadiusMm ?? 5)}"`,
-          `TI="${fmtNum(D + 2)}"`,
+          `TI="${fmtNum(co.depthMm ?? D + 2)}"`,
           'T_="120"',
           `KM="${sanitizeCncComment(co.label)}"`,
           ""
@@ -575,50 +941,30 @@ export function generateBiesseCixProgram(piece: CncPieceInput): CncProgramFile {
     }
   }
 
-  if (
-    piece.hasBackGroove === true &&
-    (piece.partRole === "carcass_side" ||
-      piece.partRole === "carcass_side_left" ||
-      piece.partRole === "carcass_side_right" ||
-      piece.partRole === "side_left" ||
-      piece.partRole === "side_right" ||
-      piece.partRole === "carcass_top" ||
-      piece.partRole === "carcass_bottom")
-  ) {
-    const grooveY = computeRawBackGrooveCenterY(piece, LPY);
+  const { grooves: cixGrooves, pockets: cixCutouts } = resolveCanonicalCncGrooveAndPocketOps(
+    piece,
+    LPX,
+    LPY,
+    LPZ
+  );
+
+  for (const gr of cixGrooves) {
     lines.push(
       "BEGIN MACRO",
       "  NAME=CUT_G",
-      `  PARAM,NAME=ID,VALUE="GROOVE_${opIdx++}"`,
+      `  PARAM,NAME=ID,VALUE="${sanitizeCncComment(gr.id)}_${opIdx++}"`,
       "  PARAM,NAME=SIDE,VALUE=0",
       '  PARAM,NAME=CRN,VALUE="1"',
-      "  PARAM,NAME=X,VALUE=0",
-      `  PARAM,NAME=Y,VALUE=${fmtNum(grooveY)}`,
-      `  PARAM,NAME=XE,VALUE=${fmtNum(LPX)}`,
-      `  PARAM,NAME=YE,VALUE=${fmtNum(grooveY)}`,
-      "  PARAM,NAME=DP,VALUE=8.50",
-      "  PARAM,NAME=TH,VALUE=8.50",
+      `  PARAM,NAME=X,VALUE=${fmtNum(gr.xStartMm)}`,
+      `  PARAM,NAME=Y,VALUE=${fmtNum(gr.yStartMm)}`,
+      `  PARAM,NAME=XE,VALUE=${fmtNum(gr.xEndMm)}`,
+      `  PARAM,NAME=YE,VALUE=${fmtNum(gr.yEndMm)}`,
+      `  PARAM,NAME=DP,VALUE=${fmtNum(gr.depthMm)}`,
+      `  PARAM,NAME=TH,VALUE=${fmtNum(gr.widthMm)}`,
+      ...(gr.bevelAngleDeg ? [`  PARAM,NAME=AZ,VALUE=${fmtNum(gr.bevelAngleDeg)}`] : []),
       "END MACRO",
       ""
     );
-  }
-
-  const cixCutouts = [...(piece.utilityCutouts || [])];
-  if (
-    piece.partRole === "countertop" &&
-    piece.hasSinkOrHobCutout &&
-    !cixCutouts.some((c) => c.id.startsWith("cutout_"))
-  ) {
-    cixCutouts.push({
-      id: `${piece.id}_sink_cutout`,
-      shape: "rect",
-      centerXMm: LPY / 2,
-      centerYMm: LPX / 2,
-      widthMm: piece.cutoutDepthMm ?? Math.min(490, LPY - 110),
-      heightMm: piece.cutoutWidthMm ?? Math.min(560, LPX - 120),
-      cornerRadiusMm: 10,
-      label: "Eviye / Ocak Kesimi",
-    });
   }
 
   for (const co of cixCutouts) {
@@ -628,14 +974,14 @@ export function generateBiesseCixProgram(piece: CncPieceInput): CncProgramFile {
     lines.push(
       "BEGIN MACRO",
       "  NAME=POCKET",
-      `  PARAM,NAME=ID,VALUE="PKT_${opIdx++}"`,
+      `  PARAM,NAME=ID,VALUE="PKT_${sanitizeCncComment(co.label)}_${opIdx++}"`,
       "  PARAM,NAME=SIDE,VALUE=0",
       '  PARAM,NAME=CRN,VALUE="1"',
       `  PARAM,NAME=X,VALUE=${fmtNum(cx)}`,
       `  PARAM,NAME=Y,VALUE=${fmtNum(cy)}`,
       `  PARAM,NAME=LX,VALUE=${fmtNum(co.shape === "circle" ? dia : co.heightMm)}`,
       `  PARAM,NAME=LY,VALUE=${fmtNum(co.shape === "circle" ? dia : co.widthMm)}`,
-      `  PARAM,NAME=DP,VALUE=${fmtNum(LPZ + 2)}`,
+      `  PARAM,NAME=DP,VALUE=${fmtNum(co.depthMm ?? LPZ + 2)}`,
       `  PARAM,NAME=RAD,VALUE=${fmtNum(co.shape === "circle" ? dia / 2 : co.cornerRadiusMm ?? 5)}`,
       "END MACRO",
       ""
@@ -818,22 +1164,35 @@ export function generateScmXcsProgram(piece: CncPieceInput): CncProgramFile {
     opCount++;
   });
 
-  if (
-    piece.hasBackGroove &&
-    (piece.partRole === "carcass_side" ||
-      piece.partRole === "carcass_side_left" ||
-      piece.partRole === "carcass_side_right" ||
-      piece.partRole === "side_left" ||
-      piece.partRole === "side_right" ||
-      piece.partRole === "carcass_top" ||
-      piece.partRole === "carcass_bottom")
-  ) {
-    const grooveY = computeRawBackGrooveCenterY(piece, B);
+  const { grooves: scmGrooves, pockets: scmPockets } = resolveCanonicalCncGrooveAndPocketOps(piece, L, B, D);
+  for (const gr of scmGrooves) {
+    const bladeTilt = gr.bevelAngleDeg ? 90 - gr.bevelAngleDeg : 90;
     lines.push(
-      `CreateBladeCut("BACK_GROOVE_8_5MM", "GROOVE_SAW", TypeOfProcess.Groove, 0.00, ${fmtNum(grooveY)}, ${fmtNum(L)}, ${fmtNum(grooveY)}, 8.5, 8.5, 90, 0, true);`
+      `CreateBladeCut("${sanitizeCncComment(gr.comment)}", "GROOVE_SAW", TypeOfProcess.Groove, ${fmtNum(gr.xStartMm)}, ${fmtNum(gr.yStartMm)}, ${fmtNum(gr.xEndMm)}, ${fmtNum(gr.yEndMm)}, ${fmtNum(gr.widthMm)}, ${fmtNum(gr.depthMm)}, ${fmtNum(bladeTilt)}, 0, true);`
     );
     opCount++;
   }
+
+  scmPockets.forEach((co, pIdx) => {
+    const cx = Math.max(0, Math.min(L, co.centerYMm));
+    const cy = Math.max(0, Math.min(B, co.centerXMm));
+    const lx = co.shape === "circle" ? (co.diameterMm ?? co.widthMm) : co.heightMm;
+    const ly = co.shape === "circle" ? (co.diameterMm ?? co.widthMm) : co.widthMm;
+    const x0 = Math.max(0, cx - lx / 2);
+    const y0 = Math.max(0, cy - ly / 2);
+    const x1 = Math.min(L, cx + lx / 2);
+    const y1 = Math.min(B, cy + ly / 2);
+    const polyId = `PKT_${pIdx + 1}_${sanitizeCncComment(co.label).replace(/\s+/g, "_")}`;
+    lines.push(
+      `CreatePolyline("${polyId}", ${fmtNum(x0)}, ${fmtNum(y0)});`,
+      `AddSegmentToPolyline(${fmtNum(x1)}, ${fmtNum(y0)});`,
+      `AddSegmentToPolyline(${fmtNum(x1)}, ${fmtNum(y1)});`,
+      `AddSegmentToPolyline(${fmtNum(x0)}, ${fmtNum(y1)});`,
+      `AddSegmentToPolyline(${fmtNum(x0)}, ${fmtNum(y0)});`,
+      `CreateRoughFinishCut("${polyId}_CUT", ${fmtNum(co.depthMm ?? D + 1.0)}, "", TypeOfProcess.GeneralRouting, "E010", "-1", 2, -1, -1, -1, 0);`
+    );
+    opCount++;
+  });
 
   if (piece.kerfBendingMeta && piece.kerfBendingMeta.kerfCount > 0) {
     const km = piece.kerfBendingMeta;

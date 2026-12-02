@@ -1,4 +1,4 @@
-name: CI
+name: CI — Zero-Trust Security, CAD-to-CAM & E2E Quality Gates
 
 on:
   push:
@@ -8,9 +8,24 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-and-test:
-    name: Build & Test
+  build-test-and-rls-verify:
+    name: Typecheck, SQL RLS Schema, Vitest & Next.js Build
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+          POSTGRES_DB: modul_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - name: Checkout repository
@@ -22,11 +37,48 @@ jobs:
           node-version: 20
           cache: 'npm'
 
+      - name: Verify Supabase SQL Migrations & FORCE RLS Policies on PostgreSQL 16
+        env:
+          PGPASSWORD: postgres_ci_password
+        run: |
+          psql -h localhost -U postgres -d modul_ci -v ON_ERROR_STOP=1 << 'SQL'
+          CREATE EXTENSION IF NOT EXISTS pgcrypto;
+          CREATE SCHEMA IF NOT EXISTS auth;
+          CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+            SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid;
+          $$;
+          DO $do$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+              CREATE ROLE authenticated NOLOGIN;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+              CREATE ROLE anon NOLOGIN;
+            END IF;
+          END $do$;
+          SQL
+          for mig in supabase/migrations/*.sql; do
+            echo "Applying migration: $mig"
+            psql -h localhost -U postgres -d modul_ci -v ON_ERROR_STOP=1 -f "$mig"
+          done
+          UNFORCED=$(psql -h localhost -U postgres -d modul_ci -tAc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname LIKE 'modul_%' AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity);")
+          if [ "$UNFORCED" != "0" ]; then
+            echo "ERROR: Found $UNFORCED modul_* table(s) without FORCE ROW LEVEL SECURITY!"
+            exit 1
+          fi
+
       - name: Install dependencies
         run: npm install
+
+      - name: Static TypeScript Verification (tsc --noEmit)
+        run: npm run lint
+
+      - name: Run Core, Security, CAD-to-CAM & Integration Tests
+        run: npx vitest run
 
       - name: Build Next.js Application
         run: npm run build
 
-      - name: Run Core & Integration Tests
-        run: npx vitest run
+      - name: Run Playwright Browser Smoke Suite
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test tests/e2e-browser.spec.ts

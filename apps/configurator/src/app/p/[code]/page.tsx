@@ -66,27 +66,45 @@ function SharedProjectQuotePageInner() {
         }
 
         if (fallbackToken) {
-          const decoded = decodeSharePayloadBase64Url<{
-            code: string;
-            tenantId?: string;
-            project: unknown;
-          }>(fallbackToken);
-          if (!cancelled && decoded?.project) {
-            const tenantProfile = getTenantProfileByIdOrSlug(decoded.tenantId);
-            switchActiveTenant(tenantProfile.tenantId);
-            const imported = importProjectJSON(JSON.stringify(decoded.project));
-            if (imported.success) {
-              const cur = tenantProfile.pricing.currency;
-              setVerifiedBadge({
-                code: decoded.code || code,
-                brandName: tenantProfile.brand.displayName,
-                currency: cur,
-                totalFormatted: "Sunucu doğrulaması gerekli",
-                hmacShort: "DOĞRULANMADI",
-                isServerVerified: false,
-              });
-              setStatus("ready");
-              return;
+          const verifyRes = await fetch("/api/quotes/verify-stateless", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: fallbackToken, expectedCode: code }),
+          });
+          if (verifyRes.ok) {
+            const verifiedData = (await verifyRes.json()) as {
+              ok: boolean;
+              code: string;
+              tenantId: string;
+              verifiedTotalEur: number;
+              hmacShort: string;
+              project: unknown;
+            };
+            if (!cancelled && verifiedData.ok && verifiedData.project) {
+              const tenantProfile = getTenantProfileByIdOrSlug(verifiedData.tenantId);
+              switchActiveTenant(tenantProfile.tenantId);
+              const imported = importProjectJSON(JSON.stringify(verifiedData.project));
+              if (imported.success) {
+                const cur = tenantProfile.pricing.currency;
+                const val =
+                  cur === "TRY"
+                    ? verifiedData.verifiedTotalEur * tenantProfile.pricing.eurTryExchangeRate
+                    : verifiedData.verifiedTotalEur;
+                const formatted =
+                  cur === "TRY"
+                    ? `₺${Math.round(val).toLocaleString("tr-TR")}`
+                    : `€${val.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                setVerifiedBadge({
+                  code: verifiedData.code || code,
+                  brandName: tenantProfile.brand.displayName,
+                  currency: cur,
+                  totalFormatted: formatted,
+                  hmacShort: verifiedData.hmacShort,
+                  isServerVerified: true,
+                });
+                setStatus("ready");
+                return;
+              }
             }
           }
         }

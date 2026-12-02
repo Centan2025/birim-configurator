@@ -385,6 +385,8 @@ export function buildPanelAndDoorProfileMesh(ctx: ComponentMeshBuildContext): TH
       group.add(glassPane);
     } else if (
       (activeProfile === "glass_frame" ||
+        activeProfile === "french_mullion_glass" ||
+        activeProfile === "fluted_reeded_glass" ||
         activeProfile === "center_glass_frame" ||
         activeProfile === "u_glass_open_top") &&
       w > 100 &&
@@ -423,8 +425,30 @@ export function buildPanelAndDoorProfileMesh(ctx: ComponentMeshBuildContext): TH
       glassPane.castShadow = false; // Allow studio & LED light to illuminate inner shelves & clothes behind smoked glass!
       glassPane.renderOrder = 4;
       group.add(glassPane);
+      if (activeProfile === "french_mullion_glass" && innerW > 120 && innerH > 180) {
+        const mulW = 14;
+        const vBar = new THREE.Mesh(getCachedWorldUvBoxGeometry(mulW, innerH, d * 0.65, false), frameMat);
+        vBar.position.set(cx, cy, cz);
+        group.add(vBar);
+        for (const frac of [-0.17, 0.17]) {
+          const hBar = new THREE.Mesh(getCachedWorldUvBoxGeometry(innerW, mulW, d * 0.65, true), frameMat);
+          hBar.position.set(cx, cy + innerH * frac, cz);
+          group.add(hBar);
+        }
+      } else if (activeProfile === "fluted_reeded_glass" && innerW > 100) {
+        const reedCount = Math.min(24, Math.max(5, Math.floor(innerW / 28)));
+        const stepR = innerW / (reedCount + 1);
+        for (let ri = 1; ri <= reedCount; ri++) {
+          const rBar = new THREE.Mesh(box, sharedSmokedGlassPaneMat);
+          rBar.scale.set(4, innerH, Math.max(8, d * 0.45));
+          rBar.position.set(cx - innerW / 2 + ri * stepR, cy, cz + 1);
+          group.add(rBar);
+        }
+      }
     } else if (
-      (activeProfile === "mirror_door" || activeProfile === "mirror_frameless") &&
+      (activeProfile === "mirror_door" ||
+        activeProfile === "mirror_frameless" ||
+        activeProfile === "bronze_tinted_mirror") &&
       w > 100 &&
       h > 100
     ) {
@@ -434,7 +458,7 @@ export function buildPanelAndDoorProfileMesh(ctx: ComponentMeshBuildContext): TH
       const mirrorW = Math.max(40, w - 2 * rimW);
       const mirrorH = Math.max(40, h - 2 * rimW);
       const mirrorMat =
-        comp.materialId === "mat_bronze_mirror"
+        comp.materialId === "mat_bronze_mirror" || activeProfile === "bronze_tinted_mirror"
           ? sharedBronzeMirrorPaneMat
           : sharedSilverMirrorPaneMat;
       const mirrorPane = new THREE.Mesh(box, mirrorMat);
@@ -444,10 +468,21 @@ export function buildPanelAndDoorProfileMesh(ctx: ComponentMeshBuildContext): TH
       mirrorPane.add(mEdge);
       tagSubMesh(mirrorPane, userData, comp);
       group.add(mirrorPane);
-    } else if (activeProfile === "shaker_frame" && w > 160 && h > 160) {
-      // 3. 5-Parçalı Çerçeveli Shaker Kapak (`shaker_frame`): True recessed 12mm center panel + 18mm outer stiles & rails!
+    } else if (
+      (activeProfile === "shaker_frame" ||
+        activeProfile === "slim_micro_shaker" ||
+        activeProfile === "double_shaker_panel" ||
+        activeProfile === "stepped_deco_frame" ||
+        activeProfile === "louvered_vent") &&
+      w > 140 &&
+      h > 140
+    ) {
+      // 3. Shaker / Slim Mikro Shaker / Çift Göbek / Art Deco / Panjurlu Kapaklar
       mesh.visible = false;
-      const stileW = Math.min(66, Math.max(42, Math.round(w * 0.13)));
+      const stileW =
+        activeProfile === "slim_micro_shaker"
+          ? Math.min(26, Math.max(16, Math.round(w * 0.05)))
+          : Math.min(66, Math.max(42, Math.round(w * 0.13)));
       const innerW = Math.max(40, w - 2 * stileW);
       const innerH = Math.max(40, h - 2 * stileW);
       const centerD = Math.max(10, d - 6);
@@ -468,6 +503,30 @@ export function buildPanelAndDoorProfileMesh(ctx: ComponentMeshBuildContext): TH
         { sx: innerW, sy: stileW, px: cx, py: cy + h / 2 - stileW / 2, horiz: true },
         { sx: innerW, sy: stileW, px: cx, py: cy - h / 2 + stileW / 2, horiz: true },
       ];
+      if (activeProfile === "double_shaker_panel" && innerH > 220) {
+        const midRail = new THREE.Mesh(getCachedWorldUvBoxGeometry(innerW, stileW, d, true), material);
+        midRail.position.set(cx, cy, cz);
+        tagSubMesh(midRail, userData, comp);
+        group.add(midRail);
+      } else if (activeProfile === "stepped_deco_frame" && innerW > 90 && innerH > 90) {
+        const stepW = Math.min(28, Math.round(stileW * 0.45));
+        const stepFrame = new THREE.Mesh(getCachedWorldUvBoxGeometry(innerW, innerH, d - 3, isCrossGrain), material);
+        stepFrame.position.set(cx, cy, cz - 1.5);
+        group.add(stepFrame);
+        const deepInner = new THREE.LineSegments(edges, revealShadowMat);
+        deepInner.scale.set(Math.max(30, innerW - stepW * 2), Math.max(30, innerH - stepW * 2), d);
+        deepInner.position.set(cx, cy, cz);
+        group.add(deepInner);
+      } else if (activeProfile === "louvered_vent" && innerH > 120) {
+        const bladeCount = Math.min(28, Math.max(4, Math.floor(innerH / 34)));
+        const bladeStep = innerH / (bladeCount + 1);
+        for (let bi = 1; bi <= bladeCount; bi++) {
+          const bl = new THREE.Mesh(getCachedWorldUvBoxGeometry(innerW - 4, 14, 5, true), material);
+          bl.rotation.x = 0.32;
+          bl.position.set(cx, cy - innerH / 2 + bi * bladeStep, cz + 2);
+          group.add(bl);
+        }
+      }
       frameBars.forEach((fb) => {
         const barGeo = getCachedWorldUvBoxGeometry(fb.sx, fb.sy, d, fb.horiz);
         const bar = new THREE.Mesh(barGeo, material);
@@ -475,7 +534,12 @@ export function buildPanelAndDoorProfileMesh(ctx: ComponentMeshBuildContext): TH
         tagSubMesh(bar, userData, comp);
         group.add(bar);
       });
-    } else if (activeProfile === "fluted_ribbed" && w > 120) {
+    } else if (
+      (activeProfile === "fluted_ribbed" ||
+        activeProfile === "wide_batten_slats" ||
+        activeProfile === "reeded_half_round") &&
+      w > 120
+    ) {
       // 4. Dikey Fitilli / CNC Çıtalı Kapak (`fluted_ribbed`): Continuous door-material substrate + world-UV vertical ribs (no black backing protrusion!)
       mesh.visible = false;
       const backThickness = Math.max(11, d - 5.5);
@@ -487,7 +551,7 @@ export function buildPanelAndDoorProfileMesh(ctx: ComponentMeshBuildContext): TH
       tagSubMesh(backingMesh, userData, comp);
       group.add(backingMesh);
 
-      const slatPitch = 30;
+      const slatPitch = activeProfile === "wide_batten_slats" ? 68 : activeProfile === "reeded_half_round" ? 24 : 30;
       const slatCount = Math.min(36, Math.max(4, Math.floor((w - 8) / slatPitch)));
       const slatW = Math.max(14, (w - (slatCount - 1) * 4.5) / slatCount);
       const ribDepth = d - backThickness;
@@ -578,6 +642,80 @@ export function buildPanelAndDoorProfileMesh(ctx: ComponentMeshBuildContext): TH
       cvMesh.add(new THREE.LineSegments(cvEdges, revealShadowMat));
       tagSubMesh(cvMesh, userData, comp);
       group.add(cvMesh);
+    } else if (activeProfile === "roman_ogee_classic" && w > 140 && h > 140) {
+      mesh.visible = false;
+      const ogeePoly = [
+        { x: 0.0, y: 1.0 },
+        { x: 0.28, y: 1.0 },
+        { x: 0.42, y: 0.78 },
+        { x: 0.56, y: 0.58 },
+        { x: 0.74, y: 0.58 },
+        { x: 1.0, y: 0.72 },
+      ];
+      const { geo: ogGeo, edges: ogEdges } = getCachedContouredDoorSweepGeometry(w, h, d, ogeePoly, isCrossGrain);
+      const ogMesh = new THREE.Mesh(ogGeo, material);
+      ogMesh.position.set(cx, cy, cz);
+      ogMesh.castShadow = true;
+      ogMesh.receiveShadow = true;
+      ogMesh.add(new THREE.LineSegments(ogEdges, revealShadowMat));
+      tagSubMesh(ogMesh, userData, comp);
+      group.add(ogMesh);
+    } else if (
+      (activeProfile === "horizontal_v_groove" ||
+        activeProfile === "chevron_herringbone" ||
+        activeProfile === "recessed_oval_pill" ||
+        activeProfile === "pocket_circle_pull") &&
+      w > 100 &&
+      h > 80
+    ) {
+      const baseGrooveMat = Array.isArray(material) ? material[0] : material;
+      const darkGrooveMat = baseGrooveMat.clone();
+      if ("color" in darkGrooveMat && (darkGrooveMat as THREE.MeshStandardMaterial).color) {
+        (darkGrooveMat as THREE.MeshStandardMaterial).color.multiplyScalar(0.78);
+      }
+      if (activeProfile === "horizontal_v_groove") {
+        const gCount = Math.min(18, Math.max(3, Math.floor(h / 120)));
+        const stepY = h / (gCount + 1);
+        for (let gi = 1; gi <= gCount; gi++) {
+          const gGeo = new THREE.BoxGeometry(w - 4, 4, 1.8);
+          const gMesh = new THREE.Mesh(gGeo, darkGrooveMat);
+          gMesh.position.set(cx, cy - h / 2 + gi * stepY, cz + d / 2 + 0.2);
+          group.add(gMesh);
+        }
+      } else if (activeProfile === "chevron_herringbone") {
+        const vLine = new THREE.Mesh(new THREE.BoxGeometry(3, h - 8, 1.8), darkGrooveMat);
+        vLine.position.set(cx, cy, cz + d / 2 + 0.2);
+        group.add(vLine);
+        const rows = Math.min(12, Math.max(3, Math.floor(h / 150)));
+        const halfSpan = Math.max(30, w / 2 - 14);
+        const diagLen = Math.hypot(halfSpan, halfSpan * 0.55);
+        for (let ri = 0; ri < rows; ri++) {
+          const ry = cy - h * 0.36 + (ri * (h * 0.72)) / Math.max(1, rows - 1);
+          const leftWing = new THREE.Mesh(new THREE.BoxGeometry(diagLen, 3, 1.8), darkGrooveMat);
+          leftWing.rotation.z = 0.48;
+          leftWing.position.set(cx - halfSpan / 2, ry, cz + d / 2 + 0.2);
+          const rightWing = new THREE.Mesh(new THREE.BoxGeometry(diagLen, 3, 1.8), darkGrooveMat);
+          rightWing.rotation.z = -0.48;
+          rightWing.position.set(cx + halfSpan / 2, ry, cz + d / 2 + 0.2);
+          group.add(leftWing, rightWing);
+        }
+      } else if (activeProfile === "recessed_oval_pill") {
+        const pw = Math.max(48, w * 0.56);
+        const ph = Math.max(60, h * 0.68);
+        const pillGeo = new THREE.CylinderGeometry(pw / 2, pw / 2, 2.2, 28);
+        pillGeo.rotateX(Math.PI / 2);
+        pillGeo.scale(1, ph / Math.max(1, pw), 1);
+        const pillMesh = new THREE.Mesh(pillGeo, darkGrooveMat);
+        pillMesh.position.set(cx, cy, cz + d / 2);
+        group.add(pillMesh);
+      } else if (activeProfile === "pocket_circle_pull") {
+        const rPull = Math.min(45, Math.max(22, Math.min(w, h) * 0.12));
+        const cGeo = new THREE.CylinderGeometry(rPull, rPull, 2.5, 24);
+        cGeo.rotateX(Math.PI / 2);
+        const cMesh = new THREE.Mesh(cGeo, darkGrooveMat);
+        cMesh.position.set(cx + w * 0.26, cy, cz + d / 2);
+        group.add(cMesh);
+      }
     } else if (activeProfile === "custom_cad_profile" && w > 100 && h > 80) {
       // 8. Gerçek Çok Halkalı 3D Özel CAD (.DXF / .SVG / .JSON) Kesit Örme (Perimeter Sweep/Loft)
       mesh.visible = false;
@@ -605,6 +743,56 @@ export function buildPanelAndDoorProfileMesh(ctx: ComponentMeshBuildContext): TH
       sweptDoor.add(new THREE.LineSegments(swEdges, revealShadowMat));
       tagSubMesh(sweptDoor, userData, comp);
       group.add(sweptDoor);
+    }
+
+    // 9. 3D Parametric Door Surface Milling Zones (Girinti / Çukur / Çerçeve Kanalı / Oluk Dizisi)
+    if (comp.surfaceMillingZones && comp.surfaceMillingZones.length > 0 && w >= 100 && h >= 80) {
+      const baseRecessMat = Array.isArray(material) ? material[0] : material;
+      const recessMat = baseRecessMat.clone();
+      if ("color" in recessMat && (recessMat as THREE.MeshStandardMaterial).color) {
+        (recessMat as THREE.MeshStandardMaterial).color.multiplyScalar(0.84);
+      }
+      for (const z of comp.surfaceMillingZones) {
+        const reps = Math.max(1, Math.min(48, z.repeatCount || 1));
+        const axis = z.repeatAxis || "x";
+        const pitch = z.pitchMm || (axis === "x" ? z.widthMm * 2 : z.heightMm * 2);
+        const effD = Math.max(1.5, Math.min(d - 3, z.depthMm || 4));
+
+        for (let rIdx = 0; rIdx < reps; rIdx++) {
+          const zx = axis === "x" ? z.xMm + rIdx * pitch : z.xMm;
+          const zy = axis === "y" ? z.yMm + rIdx * pitch : z.yMm;
+          const zw = Math.max(4, Math.min(w - zx, z.widthMm));
+          const zh = Math.max(4, Math.min(h - zy, z.heightMm));
+          if (zw <= 3 || zh <= 3 || zx >= w || zy >= h) continue;
+
+          const localCenterX = cx - w / 2 + zx + zw / 2;
+          const localCenterY = cy - h / 2 + zy + zh / 2;
+          const frontSurfaceZ = cz + d / 2;
+
+          if (z.kind === "frame_groove" && !z.clearPocketInterior && zw > 36 && zh > 36) {
+            const kerf = Math.min(18, Math.max(6, Math.round(effD * 2.2)));
+            const bars: Array<[number, number, number, number]> = [
+              [zx + kerf / 2, zy + zh / 2, kerf, zh],
+              [zx + zw - kerf / 2, zy + zh / 2, kerf, zh],
+              [zx + zw / 2, zy + kerf / 2, Math.max(4, zw - kerf * 2), kerf],
+              [zx + zw / 2, zy + zh - kerf / 2, Math.max(4, zw - kerf * 2), kerf],
+            ];
+            for (const [bx, by, bw, bh] of bars) {
+              const barGeo = new THREE.BoxGeometry(bw, bh, 1.4);
+              const barMesh = new THREE.Mesh(barGeo, recessMat);
+              barMesh.position.set(cx - w / 2 + bx, cy - h / 2 + by, frontSurfaceZ + 0.15);
+              barMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(barGeo), revealShadowMat));
+              group.add(barMesh);
+            }
+          } else {
+            const zGeo = new THREE.BoxGeometry(zw, zh, 1.6);
+            const zMesh = new THREE.Mesh(zGeo, recessMat);
+            zMesh.position.set(localCenterX, localCenterY, frontSurfaceZ + 0.18);
+            zMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(zGeo), revealShadowMat));
+            group.add(zMesh);
+          }
+        }
+      }
     }
   }
 

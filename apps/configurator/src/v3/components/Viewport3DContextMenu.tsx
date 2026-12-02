@@ -36,6 +36,7 @@ import {
   computeBayDoorZones,
   resolveDoorZoneKeyFromComponentId,
   getCompatibleInteriorElementsForModuleBay,
+  resolveSmartCompatibleDoorPatchForModuleBay,
   type CompatibleInteriorElementKey,
   type DesignProject,
   type ModuleInstance,
@@ -773,6 +774,10 @@ export const Viewport3DContextMenu: React.FC<Viewport3DContextMenuProps> = ({
             <Redo2 className="w-3.5 h-3.5" />
             <span>İleri</span>
           </button>
+          <button type="button" onClick={() => run(onToggleDoorOpen)} className={pillCls(doorOpenAngleDeg > 10)}>
+            {doorOpenAngleDeg > 10 ? <DoorClosed className="w-3.5 h-3.5" /> : <DoorOpen className="w-3.5 h-3.5" />}
+            <span>{doorOpenAngleDeg > 10 ? "Kapat" : "Kapak Aç"}</span>
+          </button>
           <button type="button" onClick={() => run(onToggleDoorsHidden)} className={pillCls(doorsHiddenIn3D)}>
             {doorsHiddenIn3D ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
             <span>{doorsHiddenIn3D ? "Kapak Göster" : "Kapak Gizle"}</span>
@@ -1361,32 +1366,128 @@ export const Viewport3DContextMenu: React.FC<Viewport3DContextMenuProps> = ({
           </ContextPopoverCard>
         )}
 
-        {activePopover === "door" && isDoor && bay && (
+        {activePopover === "door" && isDoor && bay && mod && (
           <ContextPopoverCard openUpward={pos.openUpward} alignRight={pos.alignRight}>
-            <div className="text-xs font-bold text-slate-100">Kapak Açılış &amp; Eşitleme</div>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-100">Hızlı Kapak &amp; Kulp Kontrolü</span>
+              <span className="text-[9.5px] font-mono text-sky-300">Bölme {bayIdx + 1}</span>
+            </div>
+
+            {/* 1. Kapak Tipi & Yönü */}
+            <div className="grid grid-cols-5 gap-1">
               {(
                 [
                   { id: "single_left", label: "Sol" },
+                  { id: "single_right", label: "Sağ" },
                   { id: "double", label: "Çift" },
                   { id: "sliding", label: "Sürme" },
                   { id: "open", label: "Açık" },
                 ] as const
-              ).map((dt) => (
-                <button
-                  key={dt.id}
-                  type="button"
-                  onClick={() => run(() => onSetBayDoorType(bayIdx, dt.id))}
-                  className={`min-h-[34px] rounded-xl text-[11px] font-bold border transition cursor-pointer ${
-                    bay.door.type === dt.id
-                      ? "bg-[#0284C7] border-sky-400 text-white"
-                      : "bg-white/[0.06] hover:bg-white/[0.14] border-white/12 text-slate-200"
-                  }`}
-                >
-                  {dt.label}
-                </button>
-              ))}
+              ).map((dt) => {
+                const slideDisabled =
+                  dt.id === "sliding" &&
+                  bay.door.type !== "sliding" &&
+                  (mod.category === "kitchen_wall" || mod.dimensions.width < 900 || mod.bays.length < 2);
+                return (
+                  <button
+                    key={dt.id}
+                    type="button"
+                    disabled={slideDisabled}
+                    title={slideDisabled ? "Sürme kapak için ≥90cm ve 2+ bölme gerekir" : dt.label}
+                    onClick={() => run(() => onSetBayDoorType(bayIdx, dt.id))}
+                    className={`min-h-[32px] rounded-xl text-[10.5px] font-bold border transition ${
+                      slideDisabled
+                        ? "opacity-35 cursor-not-allowed bg-white/[0.03] border-white/5 text-slate-500"
+                        : bay.door.type === dt.id
+                        ? "bg-[#0284C7] border-sky-400 text-white cursor-pointer"
+                        : "bg-white/[0.06] hover:bg-white/[0.14] border-white/12 text-slate-200 cursor-pointer"
+                    }`}
+                  >
+                    {dt.label}
+                  </button>
+                );
+              })}
             </div>
+
+            {/* 2. Akıllı Uyumlu Kulp / Gola Hızlı Geçiş */}
+            <div className="space-y-1 pt-1 border-t border-white/10">
+              <div className="text-[10px] font-semibold text-slate-400">Hızlı Kulp / Gola (Otomatik Uyumlu)</div>
+              <div className="grid grid-cols-4 gap-1">
+                {(
+                  [
+                    {
+                      id: "gola",
+                      label: "Gola",
+                      active: bay.door.handleCategory === "gola_profile",
+                      patch: { handleCategory: "gola_profile" as const, handleProfileId: "hnd_gola_profile", openingTechnology: "soft_close" as const },
+                    },
+                    {
+                      id: "jpull",
+                      label: "J-Kulp",
+                      active: bay.door.handleCategory === "j_pull",
+                      patch: { handleCategory: "j_pull" as const, handleProfileId: "hnd_j_pull", crossSectionProfile: "j_pull_bevel" as const, openingTechnology: "soft_close" as const },
+                    },
+                    {
+                      id: "push",
+                      label: "Bas-Aç",
+                      active: bay.door.handleCategory === "handleless_plain",
+                      patch: { handleCategory: "handleless_plain" as const, handleProfileId: "hnd_none", openingTechnology: "push_to_open" as const, handleType: "push_to_open" as const },
+                    },
+                    {
+                      id: "bar",
+                      label: "Çubuk",
+                      active: bay.door.handleCategory === "bar_handle",
+                      patch: { handleCategory: "bar_handle" as const, handleProfileId: "hnd_bar_160", openingTechnology: "soft_close" as const, handleType: "standard" as const },
+                    },
+                  ]
+                ).map((hq) => (
+                  <button
+                    key={hq.id}
+                    type="button"
+                    onClick={() =>
+                      run(() => {
+                        const st = useConfiguratorStore.getState();
+                        st.applyBatchProjectUpdate((draft) => {
+                          const targetMod = draft.modules[target.modIdx];
+                          if (!targetMod) return;
+                          targetMod.bays.forEach((b, bIdx) => {
+                            if (b.door.type === "open" && b.drawers.length === 0) return;
+                            const smart = resolveSmartCompatibleDoorPatchForModuleBay(hq.patch, targetMod, bIdx);
+                            Object.assign(b.door, smart);
+                            if (smart.handleCategory === "j_pull") {
+                              b.door.doorThicknessMm = 22;
+                              targetMod.carcass.doorThickness = 22;
+                            }
+                          });
+                        }, `Hızlı kulp: ${hq.label}`);
+                      })
+                    }
+                    className={`min-h-[30px] rounded-xl text-[10.5px] font-bold border transition cursor-pointer ${
+                      hq.active
+                        ? "bg-sky-500/25 border-sky-400 text-sky-100"
+                        : "bg-white/[0.06] hover:bg-white/[0.14] border-white/10 text-slate-200"
+                    }`}
+                  >
+                    {hq.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 3. Kapak Yüzey & CNC Bıçak Stüdyosu Kısayolu */}
+            <button
+              type="button"
+              onClick={() =>
+                run(() => {
+                  window.dispatchEvent(new CustomEvent("birim:open-door-surface-studio"));
+                })
+              }
+              className="w-full min-h-[34px] px-3 rounded-xl bg-gradient-to-r from-[#0284C7]/35 to-[#D4A76A]/30 hover:brightness-115 border border-sky-400/45 text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-amber-300" />
+              <span>Kapak Yüzey &amp; CNC Çizim Stüdyosu</span>
+            </button>
+
             <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-white/10">
               <button
                 type="button"
@@ -1394,21 +1495,30 @@ export const Viewport3DContextMenu: React.FC<Viewport3DContextMenuProps> = ({
                   run(() => {
                     const st = useConfiguratorStore.getState();
                     const srcDoor = bay.door;
-                    const updated = JSON.parse(JSON.stringify(st.project)) as DesignProject;
-                    updated.modules.forEach((m) => {
-                      if (m.category === "complementary") return;
-                      m.bays.forEach((b) => {
-                        if (b.door && b.door.type !== "open") {
-                          b.door.handleProfileId = srcDoor.handleProfileId;
-                          b.door.handleCategory = srcDoor.handleCategory;
-                          b.door.handleMaterialId = srcDoor.handleMaterialId;
-                          b.door.handleLengthMm = srcDoor.handleLengthMm;
-                          b.door.crossSectionProfile = srcDoor.crossSectionProfile;
-                          b.door.isGlassFramed = srcDoor.isGlassFramed;
-                        }
+                    st.applyBatchProjectUpdate((draft) => {
+                      draft.modules.forEach((m) => {
+                        if (m.category === "complementary") return;
+                        m.bays.forEach((b, bIdx) => {
+                          if (b.door && (b.door.type !== "open" || b.drawers.length > 0)) {
+                            const smart = resolveSmartCompatibleDoorPatchForModuleBay(
+                              {
+                                handleProfileId: srcDoor.handleProfileId,
+                                handleCategory: srcDoor.handleCategory,
+                                crossSectionProfile: srcDoor.crossSectionProfile,
+                                openingTechnology: srcDoor.openingTechnology,
+                                handleType: srcDoor.handleType,
+                              },
+                              m,
+                              bIdx
+                            );
+                            Object.assign(b.door, smart);
+                            b.door.handleMaterialId = srcDoor.handleMaterialId;
+                            b.door.handleLengthMm = srcDoor.handleLengthMm;
+                            b.door.isGlassFramed = srcDoor.isGlassFramed;
+                          }
+                        });
                       });
-                    });
-                    st.importProjectJSON(JSON.stringify(updated));
+                    }, "Kulp ve kapak stili tüm sahneye uyumlu eşitlendi");
                   })
                 }
                 className="min-h-[34px] px-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.15] border border-white/12 text-[10.5px] font-semibold text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer transition"

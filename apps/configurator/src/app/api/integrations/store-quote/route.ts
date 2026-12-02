@@ -72,7 +72,9 @@ function resolveAuthoritativeProjectArtifacts(
 import { resolveSharedBirimPortalEnv } from "../../../../lib/birim-portal-env";
 import {
   TenantSecurityError,
+  assertSameOriginMutation,
   assertTenantPermissionAndEntitlement,
+  checkTenantRateLimit,
   recordTenantAuditEvent,
   resolveTenantRequestContext,
 } from "../../../../lib/tenant-auth-guard";
@@ -148,12 +150,14 @@ export async function POST(req: Request): Promise<Response> {
       );
     }
 
+    assertSameOriginMutation(req);
     const tenantCtx = resolveTenantRequestContext(req, {
       organizationId: body.organizationId,
       branchIdOrCode: body.branchIdOrCode,
       sessionUserId: body.sessionUserId,
       sessionRole: body.sessionRole,
     });
+    checkTenantRateLimit(tenantCtx.tenantId, "store_quote_post", 45);
     assertTenantPermissionAndEntitlement(
       tenantCtx,
       body.autoConvertToOrder ? "quote:approve_order" : "quote:create"

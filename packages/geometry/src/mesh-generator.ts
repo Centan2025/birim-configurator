@@ -20,7 +20,7 @@ export interface GenerateGeometryOptions {
   explodedFactor?: number; // 0 = normal, 1 = fully exploded
 }
 
-export const GEOMETRY_ENGINE_REV = "2026-11-21-r7";
+export const GEOMETRY_ENGINE_REV = "2026-12-02-r12";
 
 export function generateModuleGeometry(
   module: ModuleInstance,

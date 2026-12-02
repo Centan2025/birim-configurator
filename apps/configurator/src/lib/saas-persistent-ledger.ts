@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -108,10 +109,83 @@ export function flushSaasPersistentLedger(): void {
   }
 }
 
+function base64UrlEncode(input: string | Buffer): string {
+  return Buffer.from(input)
+    .toString("base64")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
+}
+
+/**
+ * Mints a short-lived HS256 JWT with `role = 'authenticated'` and `tenant_id` claim so
+ * PostgreSQL / Supabase enforces `FORCE ROW LEVEL SECURITY` via `app_public.current_tenant_id()`
+ * instead of bypassing RLS with `service_role`.
+ */
+export function mintScopedSupabaseTenantJwt(params: {
+  tenantId: string;
+  userId?: string;
+  appRole?: string;
+  ttlSeconds?: number;
+}): string | null {
+  const jwtSecret = (process.env.SUPABASE_JWT_SECRET || "").trim();
+  if (!jwtSecret) return null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const headerB64 = base64UrlEncode(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const payloadB64 = base64UrlEncode(
+    JSON.stringify({
+      aud: "authenticated",
+      role: "authenticated",
+      sub: params.userId || "00000000-0000-4000-8000-000000000000",
+      tenant_id: params.tenantId,
+      app_role: params.appRole || "org_admin",
+      iat: nowSec,
+      exp: nowSec + (params.ttlSeconds ?? 300),
+    })
+  );
+  const sig = base64UrlEncode(
+    crypto.createHmac("sha256", jwtSecret).update(`${headerB64}.${payloadB64}`, "utf8").digest()
+  );
+  return `${headerB64}.${payloadB64}.${sig}`;
+}
+
+export function resolvePostgrestRlsAuthHeaders(
+  tenantId: string,
+  options?: { userId?: string; appRole?: string; allowBootstrapServiceRole?: boolean }
+): Record<string, string> | null {
+  const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
+  const scopedJwt = mintScopedSupabaseTenantJwt({
+    tenantId,
+    userId: options?.userId,
+    appRole: options?.appRole,
+  });
+  if (anonKey && scopedJwt) {
+    return {
+      apikey: anonKey,
+      Authorization: `Bearer ${scopedJwt}`,
+    };
+  }
+  const serviceKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  if (!serviceKey) return null;
+  if (process.env.NODE_ENV === "production" && !options?.allowBootstrapServiceRole) {
+    return null;
+  }
+  return {
+    apikey: serviceKey,
+    ...(serviceKey.startsWith("sb_") ? {} : { Authorization: `Bearer ${serviceKey}` }),
+  };
+}
+
 export function isLiveSaasPostgrestEnabled(): boolean {
   const url = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
-  const key = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-  if (!url || !key) return false;
+  const hasRlsKeys = Boolean(
+    (process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) &&
+      process.env.SUPABASE_JWT_SECRET
+  );
+  const hasFallbackKey = Boolean(
+    process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
+  );
+  if (!url || (!hasRlsKeys && !hasFallbackKey)) return false;
   if (url.includes("qchmdyiakmrfyvphbbok") && process.env.MODUL_ALLOW_LIVE_SAAS_POSTGREST !== "true") {
     return false;
   }
@@ -120,6 +194,7 @@ export function isLiveSaasPostgrestEnabled(): boolean {
 
 export async function syncRowToSaasPostgrest(
   tableName:
+    | "modul_users"
     | "modul_audit_logs"
     | "modul_usage_events"
     | "modul_subscriptions"
@@ -129,20 +204,20 @@ export async function syncRowToSaasPostgrest(
     | "modul_organization_members"
     | "modul_member_invitations",
   tenantId: string,
-  rowPayload: Record<string, unknown>
+  rowPayload: Record<string, unknown>,
+  authContext?: { userId?: string; appRole?: string }
 ): Promise<boolean> {
   if (!isLiveSaasPostgrestEnabled()) return false;
   const baseUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/+$/, "");
-  const key = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  const authHeaders = resolvePostgrestRlsAuthHeaders(tenantId, authContext);
+  if (!authHeaders) return false;
   try {
     const res = await fetch(`${baseUrl}/rest/v1/${tableName}`, {
       method: "POST",
       headers: {
-        apikey: key,
-        ...(key.startsWith("sb_") ? {} : { Authorization: `Bearer ${key}` }),
+        ...authHeaders,
         "Content-Type": "application/json",
         Prefer: "resolution=merge-duplicates,return=minimal",
-        "x-modul-tenant-id": tenantId,
       },
       body: JSON.stringify(rowPayload),
     });
@@ -154,17 +229,22 @@ export async function syncRowToSaasPostgrest(
 
 export async function queryRowsFromSaasPostgrest<T>(
   tableName: "modul_verified_quotes" | "modul_billing_webhook_events",
-  queryString: string
+  queryString: string,
+  tenantId?: string
 ): Promise<T[] | null> {
   if (!isLiveSaasPostgrestEnabled()) return null;
   const baseUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/+$/, "");
-  const key = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  const effectiveTenant = tenantId || "00000000-0000-0000-0000-000000000001";
+  const authHeaders = resolvePostgrestRlsAuthHeaders(effectiveTenant, {
+    allowBootstrapServiceRole: !tenantId,
+  });
+  if (!authHeaders) return null;
+  const scopedFilter = tenantId ? `tenant_id=eq.${encodeURIComponent(tenantId)}&${queryString}` : queryString;
   try {
-    const res = await fetch(`${baseUrl}/rest/v1/${tableName}?${queryString}`, {
+    const res = await fetch(`${baseUrl}/rest/v1/${tableName}?${scopedFilter}`, {
       method: "GET",
       headers: {
-        apikey: key,
-        ...(key.startsWith("sb_") ? {} : { Authorization: `Bearer ${key}` }),
+        ...authHeaders,
         Accept: "application/json",
       },
       cache: "no-store",

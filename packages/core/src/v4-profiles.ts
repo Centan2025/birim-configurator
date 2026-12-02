@@ -707,7 +707,7 @@ function calculateFourSpaceDimensionsUncached(
       doorZ0Mm,
       fullDoorSpanWidthMm: totalDoorSpanW,
       baseDoorHeightMm: baseDoorHeight,
-      centerRevealGapMm: centerGap,
+      centerRevealGapMm: effCenterGapMm,
     };
   });
 
@@ -800,6 +800,14 @@ export function migrateV3ProjectToV4(project: DesignProject): DesignProject {
             mod.category === "wardrobe_corner" ||
             mod.category === "special_corner"
           ? "fam_special_corner"
+          : mod.category === "bathroom_vanity" ||
+            mod.category === "bathroom_tall" ||
+            mod.category === "laundry_utility"
+          ? "fam_bathroom_laundry"
+          : mod.category === "living_media" || mod.category === "entryway_mudroom"
+          ? "fam_living_entryway"
+          : mod.category === "office_workspace" || mod.category === "hospitality_retail"
+          ? "fam_workspace_contract"
           : mod.category === "complementary"
           ? "fam_complementary"
           : "fam_wardrobe");

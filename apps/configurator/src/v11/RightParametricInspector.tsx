@@ -122,6 +122,8 @@ export interface RightParametricInspectorProps {
       crossSectionProfile?: DoorCrossSectionProfile;
       customCadPolygon?: Array<{ x: number; y: number }>;
       customCadProfileName?: string;
+      surfaceMillingZones?: import("@birim/core").DoorSurfaceMillingZone[];
+      activeRouterBitId?: import("@birim/core").CncRouterBitProfileId;
       isGlassFramed?: boolean;
       handleCategory?: HandleCategory;
       handleProfileId?: string;
@@ -581,7 +583,7 @@ export const RightParametricInspector: React.FC<RightParametricInspectorProps> =
                 "transform 380ms cubic-bezier(0.16, 1, 0.3, 1), opacity 260ms ease",
             } as React.CSSProperties
           }
-          className={`birim-dramatic-panel fixed right-4 top-[72px] max-xl:top-[112px] bottom-[84px] max-w-[calc(100vw-32px)] max-lg:!w-[min(88vw,390px)] max-lg:left-auto max-lg:right-0 max-lg:!top-0 max-lg:bottom-0 max-lg:h-dvh max-lg:max-w-none max-lg:rounded-none max-lg:rounded-l-[28px] max-lg:z-[65] z-30 rounded-3xl bg-[#2A313F]/66 backdrop-blur-2xl border border-white/[0.22] max-lg:border-r-0 ring-1 ring-black/60 shadow-[0_28px_68px_rgba(0,0,0,0.62)] flex flex-col overflow-hidden text-[#F3F4F6] will-change-[transform,opacity] ${
+          className={`birim-dramatic-panel fixed right-4 top-[72px] max-lg:top-[108px] bottom-[84px] max-w-[calc(100vw-32px)] max-lg:!w-[min(88vw,390px)] max-lg:left-auto max-lg:right-0 max-lg:!top-0 max-lg:bottom-0 max-lg:h-dvh max-lg:max-w-none max-lg:rounded-none max-lg:rounded-l-[28px] max-lg:z-[65] z-30 rounded-3xl bg-[#2A313F]/66 backdrop-blur-2xl border border-white/[0.22] max-lg:border-r-0 ring-1 ring-black/60 shadow-[0_28px_68px_rgba(0,0,0,0.62)] flex flex-col overflow-hidden text-[#F3F4F6] will-change-[transform,opacity] ${
             isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
           }`}
         >

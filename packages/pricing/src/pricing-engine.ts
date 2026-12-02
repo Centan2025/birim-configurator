@@ -1,4 +1,4 @@
-import { DEFAULT_MATERIALS, MaterialDefinition, roundMm } from "@birim/core";
+import { DEFAULT_MATERIALS, MaterialDefinition, evaluateDoorSurfaceMillingEngineering, roundMm } from "@birim/core";
 import { ManufacturingBOM } from "@birim/manufacturing";
 import {
   PricingBreakdown,
@@ -132,7 +132,7 @@ export function calculateProjectPrice(
 
     const isStockedDecor = stockedSet.has(mat.id);
     const baseBillable =
-      nestedArea && params.wasteFactorPercent === DEFAULT_PRICING_PARAMS.wasteFactorPercent
+      nestedArea && nestedArea > 0
         ? roundMm(Math.max(paramGrossArea, nestedArea), 2)
         : paramGrossArea;
 
@@ -153,6 +153,7 @@ export function calculateProjectPrice(
   // 2. Edge band + Factory Specialized Process Surcharges (Boyahane Lake, 45° Gönye, Temperli Cam/Alüminyum)
   let paintshopLacquerCostEur = 0;
   let miterAndSpecialCncCostEur = 0;
+  let doorSurfaceCncMillingCostEur = 0;
   let glassAndAluminumFrameCostEur = 0;
   const distinctModules = new Set<string>();
 
@@ -186,6 +187,15 @@ export function calculateProjectPrice(
     if (piece.ledGrooveSpec?.enabled) {
       miterAndSpecialCncCostEur += (piece.lengthMm / 1000) * 2.4;
     }
+    if (piece.surfaceMillingZones && piece.surfaceMillingZones.length > 0) {
+      const surfAudit = evaluateDoorSurfaceMillingEngineering({
+        doorWidthMm: piece.widthMm,
+        doorHeightMm: piece.lengthMm,
+        thicknessMm: piece.thicknessMm || 18,
+        zones: piece.surfaceMillingZones,
+      });
+      doorSurfaceCncMillingCostEur += surfAudit.estimatedCncCostEur * (piece.quantity || 1);
+    }
 
     // 2c. Tempered Glass + Anodized Aluminum Frame Profile Linear Cutting & 4x Corner Cleats
     if (mat.category === "glass" || piece.materialId.includes("glass")) {
@@ -204,6 +214,13 @@ export function calculateProjectPrice(
     surchargeLines.push({
       label: "5-Eksen 45° Gönye / Gola / LED CNC Freze İşçiliği",
       totalEur: roundMm(miterAndSpecialCncCostEur, 2),
+    });
+  }
+  if (doorSurfaceCncMillingCostEur > 0) {
+    miterAndSpecialCncCostEur += doorSurfaceCncMillingCostEur;
+    surchargeLines.push({
+      label: "CNC Kapak Yüzey Girinti/Çukur & Bıçak Kesit İşçiliği",
+      totalEur: roundMm(doorSurfaceCncMillingCostEur, 2),
     });
   }
   if (glassAndAluminumFrameCostEur > 0) {
@@ -324,10 +341,13 @@ export function calculateProjectPrice(
   const materialAlternatives: MaterialAlternativeComparison[] = DEFAULT_MATERIALS.filter(
     (altMat) => altMat.id !== "mat_led_warm_3000k"
   ).map((altMat) => {
+    const totalNetMatArea = Math.max(0.01, bom.summary.totalPanelAreaM2);
+    const totalBillableNested = materialLines.reduce((acc, ml) => acc + ml.grossAreaM2, 0);
+    const effectiveNestingMultiplier = Math.max(wasteMultiplier, totalBillableNested / totalNetMatArea);
     const rawExtArea =
       exteriorNetAreaM2 > 0
-        ? exteriorNetAreaM2 * wasteMultiplier
-        : bom.summary.totalPanelAreaM2 * 0.35 * wasteMultiplier;
+        ? roundMm(exteriorNetAreaM2 * effectiveNestingMultiplier, 3)
+        : roundMm(bom.summary.totalPanelAreaM2 * 0.35 * effectiveNestingMultiplier, 3);
     const isAltStocked = STOCKED_CORE_MATERIAL_IDS.has(altMat.id);
     const billableExtArea = !isAltStocked && rawExtArea > 0 ? Math.max(minSpecialBoardM2, rawExtArea) : rawExtArea;
 

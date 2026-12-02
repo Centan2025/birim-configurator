@@ -243,6 +243,14 @@ export function tryGenerateCornerModuleGeometry(
     const lWingZ = Math.max(120, wingD);
     const lNotchW = Math.max(80, lBlankW - lWingX);
     const lNotchD = Math.max(80, lBlankD - lWingZ);
+    const lCarcassContourMm: [number, number][] = [
+      [0, 0],
+      [lBlankD, 0],
+      [lBlankD, lWingX],
+      [lWingZ, lWingX],
+      [lWingZ, lBlankW],
+      [0, lBlankW],
+    ];
     components.push(
       {
         id: `${module.id}_bottom_lshape_wx${Math.round(lWingX)}_wz${Math.round(lWingZ)}`,
@@ -253,6 +261,7 @@ export function tryGenerateCornerModuleGeometry(
         materialId: bodyMaterialId,
         isManufacturablePanel: true,
         cncBlankOverride: { lengthMm: lBlankW, widthMm: lBlankD, notchWidthMm: lNotchW, notchDepthMm: lNotchD },
+        polygonContourMm: lCarcassContourMm,
         thicknessAxis: "y",
       },
       {
@@ -264,6 +273,7 @@ export function tryGenerateCornerModuleGeometry(
         materialId: bodyMaterialId,
         isManufacturablePanel: true,
         cncBlankOverride: { lengthMm: lBlankW, widthMm: lBlankD, notchWidthMm: lNotchW, notchDepthMm: lNotchD },
+        polygonContourMm: lCarcassContourMm,
         thicknessAxis: "y",
       },
       {
@@ -369,6 +379,14 @@ export function tryGenerateCornerModuleGeometry(
           const lShelfWingZ = Math.max(100, mainShelfD);
           const lShelfNotchW = Math.max(80, lShelfBlankW - lShelfWingX);
           const lShelfNotchD = Math.max(80, lShelfBlankD - lShelfWingZ);
+          const lShelfContourMm: [number, number][] = [
+            [0, 0],
+            [lShelfBlankD, 0],
+            [lShelfBlankD, lShelfWingX],
+            [lShelfWingZ, lShelfWingX],
+            [lShelfWingZ, lShelfBlankW],
+            [0, lShelfBlankW],
+          ];
           components.push({
             id: `${sh.id || `${module.id}_l_shelf_${sIdx}`}_lshape_wx${Math.round(lShelfWingX)}_wz${Math.round(lShelfWingZ)}`,
             role: "shelf",
@@ -384,6 +402,7 @@ export function tryGenerateCornerModuleGeometry(
               notchWidthMm: lShelfNotchW,
               notchDepthMm: lShelfNotchD,
             },
+            polygonContourMm: lShelfContourMm,
             thicknessAxis: "y",
           });
         });

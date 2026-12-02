@@ -262,6 +262,45 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
       moduleIndex: number;
       bayIndex: number;
     } | null>(null);
+
+    // Auto-close or refresh open 3D beacon popover whenever live3DEngineeringReport updates (so resolved errors never linger!)
+    useEffect(() => {
+      if (!selectedBeaconFinding || isStoreBatchDragging) return;
+      const activeFindings = live3DEngineeringReport?.findings || [];
+      const hostModId = project.modules[selectedBeaconFinding.moduleIndex]?.id;
+      const matched =
+        activeFindings.find(
+          (f) =>
+            f.code === selectedBeaconFinding.code &&
+            f.message === selectedBeaconFinding.message &&
+            (!hostModId || !f.targetModuleId || f.targetModuleId === hostModId)
+        ) ||
+        activeFindings.find(
+          (f) =>
+            f.code === selectedBeaconFinding.code &&
+            (!hostModId || !f.targetModuleId || f.targetModuleId === hostModId)
+        );
+      if (!matched) {
+        setSelectedBeaconFinding(null);
+        return;
+      }
+      if (
+        matched.message !== selectedBeaconFinding.message ||
+        matched.severity !== selectedBeaconFinding.severity
+      ) {
+        setSelectedBeaconFinding((prev) =>
+          prev
+            ? {
+                ...prev,
+                severity: matched.severity,
+                message: matched.message,
+                suggestions: matched.suggestions || [],
+                remediationProposals: matched.remediationProposals || [],
+              }
+            : null
+        );
+      }
+    }, [live3DEngineeringReport, isStoreBatchDragging, project.modules, selectedBeaconFinding]);
     const engineeringBeaconGroupRef = useRef<THREE.Group | null>(null);
     const interiorPropsGroupRef = useRef<THREE.Group | null>(null);
     const multiHoleMeshCacheRef = useRef<Map<string, THREE.InstancedMesh>>(new Map());
@@ -2045,6 +2084,7 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
       renderEdgeMode,
       isXrayActive,
       isStoreBatchDragging,
+      live3DEngineeringReport,
       paused,
       isXrayActive ? storeBom : null,
       requestRender,

@@ -80,6 +80,9 @@ export function renderPhotorealDoorProfileArt(
   const isGlass = profileId.includes("glass");
   const isFullGlass = profileId === "full_glass" || profileId === "full_smoked_glass";
   const isMirror = profileId.includes("mirror");
+  const isBronzeMirror = profileId === "bronze_tinted_mirror";
+  const isFrenchMullion = profileId === "french_mullion_glass";
+  const isReededGlass = profileId === "fluted_reeded_glass";
   const isFramelessMirror = profileId === "mirror_frameless";
   const isShaker =
     profileId === "shaker_frame" ||
@@ -224,7 +227,7 @@ export function renderPhotorealDoorProfileArt(
                 ? poly([pTL, pTR, pBR, pBL])
                 : poly([pt(0.09, 0.08), pt(0.91, 0.08), pt(0.91, 0.92), pt(0.09, 0.92)])
             }
-            fill={`url(#${uid}_mirror)`}
+            fill={isBronzeMirror ? "#9A7B5C" : `url(#${uid}_mirror)`}
             stroke="rgba(255,255,255,0.55)"
             strokeWidth="0.7"
           />
@@ -323,6 +326,20 @@ export function renderPhotorealDoorProfileArt(
                   fill="rgba(255,255,255,0.22)"
                 />
               )}
+              {isFrenchMullion && (
+                <g stroke="#1E293B" strokeWidth="1.5">
+                  <line x1={pt(0.5, 0.02)[0]} y1={pt(0.5, 0.02)[1]} x2={pt(0.5, 0.98)[0]} y2={pt(0.5, 0.98)[1]} />
+                  <line x1={pt(0.02, 0.34)[0]} y1={pt(0.02, 0.34)[1]} x2={pt(0.98, 0.34)[0]} y2={pt(0.98, 0.34)[1]} />
+                  <line x1={pt(0.02, 0.67)[0]} y1={pt(0.02, 0.67)[1]} x2={pt(0.98, 0.67)[0]} y2={pt(0.98, 0.67)[1]} />
+                </g>
+              )}
+              {isReededGlass && (
+                <g stroke="rgba(226,232,240,0.34)" strokeWidth="0.9">
+                  {[0.14, 0.24, 0.34, 0.44, 0.54, 0.64, 0.74, 0.84].map((u) => (
+                    <line key={u} x1={pt(u, 0.04)[0]} y1={pt(u, 0.04)[1]} x2={pt(u, 0.96)[0]} y2={pt(u, 0.96)[1]} />
+                  ))}
+                </g>
+              )}
             </>
           )}
         </>
@@ -369,6 +386,141 @@ export function renderPhotorealDoorProfileArt(
                 strokeWidth="0.9"
               />
             </>
+          )}
+
+          {profileId === "slim_micro_shaker" && (
+            <polygon
+              points={poly([pt(0.08, 0.06), pt(0.92, 0.06), pt(0.92, 0.94), pt(0.08, 0.94)])}
+              fill={`url(#${uid}_recess)`}
+              stroke="rgba(54,34,16,0.62)"
+              strokeWidth="1.1"
+            />
+          )}
+
+          {profileId === "double_shaker_panel" && (
+            <>
+              <polygon
+                points={poly([pt(0.16, 0.10), pt(0.84, 0.10), pt(0.84, 0.46), pt(0.16, 0.46)])}
+                fill={`url(#${uid}_recess)`}
+                stroke="rgba(54,34,16,0.55)"
+                strokeWidth="1"
+              />
+              <polygon
+                points={poly([pt(0.16, 0.54), pt(0.84, 0.54), pt(0.84, 0.90), pt(0.16, 0.90)])}
+                fill={`url(#${uid}_recess)`}
+                stroke="rgba(54,34,16,0.55)"
+                strokeWidth="1"
+              />
+            </>
+          )}
+
+          {(profileId === "roman_ogee_classic" || profileId === "stepped_deco_frame") && (
+            <>
+              <polygon
+                points={poly([pt(0.13, 0.11), pt(0.87, 0.11), pt(0.87, 0.89), pt(0.13, 0.89)])}
+                fill="none"
+                stroke="rgba(48,30,14,0.55)"
+                strokeWidth="1.15"
+              />
+              <polygon
+                points={poly([pt(0.22, 0.19), pt(0.78, 0.19), pt(0.78, 0.81), pt(0.22, 0.81)])}
+                fill={`url(#${uid}_recess)`}
+                stroke="rgba(48,30,14,0.62)"
+                strokeWidth="1.1"
+              />
+            </>
+          )}
+
+          {profileId === "wide_batten_slats" && (
+            <g stroke="rgba(48,30,14,0.65)" strokeWidth="1.3">
+              {[0.2, 0.4, 0.6, 0.8].map((u) => (
+                <line key={u} x1={pt(u, 0.02)[0]} y1={pt(u, 0.02)[1]} x2={pt(u, 0.98)[0]} y2={pt(u, 0.98)[1]} />
+              ))}
+            </g>
+          )}
+
+          {profileId === "reeded_half_round" && (
+            <g>
+              {Array.from({ length: 9 }).map((_, idx) => {
+                const u = 0.08 + idx * 0.105;
+                return (
+                  <line
+                    key={idx}
+                    x1={pt(u, 0.02)[0]}
+                    y1={pt(u, 0.02)[1]}
+                    x2={pt(u, 0.98)[0]}
+                    y2={pt(u, 0.98)[1]}
+                    stroke="rgba(255,244,225,0.48)"
+                    strokeWidth="2.1"
+                  />
+                );
+              })}
+            </g>
+          )}
+
+          {profileId === "horizontal_v_groove" && (
+            <g stroke="rgba(48,30,14,0.65)" strokeWidth="1.25">
+              {[0.2, 0.38, 0.56, 0.74, 0.9].map((v) => (
+                <line key={v} x1={pt(0.03, v)[0]} y1={pt(0.03, v)[1]} x2={pt(0.97, v)[0]} y2={pt(0.97, v)[1]} />
+              ))}
+            </g>
+          )}
+
+          {profileId === "chevron_herringbone" && (
+            <g stroke="rgba(48,30,14,0.60)" strokeWidth="1.15">
+              {[0.22, 0.42, 0.62, 0.82].map((v) => (
+                <React.Fragment key={v}>
+                  <line x1={pt(0.06, v + 0.1)[0]} y1={pt(0.06, v + 0.1)[1]} x2={pt(0.5, v - 0.06)[0]} y2={pt(0.5, v - 0.06)[1]} />
+                  <line x1={pt(0.5, v - 0.06)[0]} y1={pt(0.5, v - 0.06)[1]} x2={pt(0.94, v + 0.1)[0]} y2={pt(0.94, v + 0.1)[1]} />
+                </React.Fragment>
+              ))}
+              <line x1={pt(0.5, 0.03)[0]} y1={pt(0.5, 0.03)[1]} x2={pt(0.5, 0.97)[0]} y2={pt(0.5, 0.97)[1]} />
+            </g>
+          )}
+
+          {profileId === "louvered_vent" && (
+            <>
+              <polygon
+                points={poly([pt(0.16, 0.14), pt(0.84, 0.14), pt(0.84, 0.86), pt(0.16, 0.86)])}
+                fill={`url(#${uid}_recess)`}
+                stroke="rgba(48,30,14,0.55)"
+                strokeWidth="1"
+              />
+              {[0.22, 0.30, 0.38, 0.46, 0.54, 0.62, 0.70, 0.78].map((v) => (
+                <line
+                  key={v}
+                  x1={pt(0.19, v)[0]}
+                  y1={pt(0.19, v)[1]}
+                  x2={pt(0.81, v)[0]}
+                  y2={pt(0.81, v)[1]}
+                  stroke="rgba(38,22,10,0.72)"
+                  strokeWidth="1.35"
+                />
+              ))}
+            </>
+          )}
+
+          {profileId === "recessed_oval_pill" && (
+            <ellipse
+              cx={(pt(0.5, 0.5)[0]).toFixed(1)}
+              cy={(pt(0.5, 0.5)[1]).toFixed(1)}
+              rx={isDrawer ? "15" : "10.5"}
+              ry={isDrawer ? "9" : "25"}
+              fill={`url(#${uid}_recess)`}
+              stroke="rgba(48,30,14,0.58)"
+              strokeWidth="1.15"
+            />
+          )}
+
+          {profileId === "pocket_circle_pull" && (
+            <circle
+              cx={(pt(0.76, 0.5)[0]).toFixed(1)}
+              cy={(pt(0.76, 0.5)[1]).toFixed(1)}
+              r="5.5"
+              fill="#6D5034"
+              stroke="rgba(255,244,224,0.45)"
+              strokeWidth="0.9"
+            />
           )}
 
           {isFluted && (

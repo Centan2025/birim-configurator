@@ -227,7 +227,18 @@ export function appendModuleComponentCutPiecesAndHardware(ctx: ModuleComponentCu
           width = comp.cncBlankOverride.widthMm;
           cutoutWidthMm = comp.cncBlankOverride.notchWidthMm;
           cutoutDepthMm = comp.cncBlankOverride.notchDepthMm;
-          hasSinkOrHobCutout = true;
+          if (!comp.polygonContourMm && cutoutWidthMm > 0 && cutoutDepthMm > 0) {
+            const wx = Math.max(80, length - cutoutWidthMm);
+            const wz = Math.max(80, width - cutoutDepthMm);
+            comp.polygonContourMm = [
+              [0, 0],
+              [width, 0],
+              [width, wx],
+              [wz, wx],
+              [wz, length],
+              [0, length],
+            ];
+          }
         } else {
           length = comp.dimensions.width;
           width = isVertStretcher ? comp.dimensions.height : comp.dimensions.depth;
@@ -283,7 +294,18 @@ export function appendModuleComponentCutPiecesAndHardware(ctx: ModuleComponentCu
           width = comp.cncBlankOverride.widthMm;
           cutoutWidthMm = comp.cncBlankOverride.notchWidthMm;
           cutoutDepthMm = comp.cncBlankOverride.notchDepthMm;
-          hasSinkOrHobCutout = true;
+          if (!comp.polygonContourMm && cutoutWidthMm > 0 && cutoutDepthMm > 0) {
+            const wx = Math.max(80, length - cutoutWidthMm);
+            const wz = Math.max(80, width - cutoutDepthMm);
+            comp.polygonContourMm = [
+              [0, 0],
+              [width, 0],
+              [width, wx],
+              [wz, wx],
+              [wz, length],
+              [0, length],
+            ];
+          }
         } else {
           length = comp.dimensions.width;
           width = comp.dimensions.depth;
@@ -1390,6 +1412,7 @@ export function appendModuleComponentCutPiecesAndHardware(ctx: ModuleComponentCu
         hasSinkOrHobCutout,
         cutoutWidthMm,
         cutoutDepthMm,
+        surfaceMillingZones: comp.surfaceMillingZones,
         carcassJoineryTopology: partJoineryTopology,
         connectorSystem: module.carcass.connectorSystem,
         kitchenStretcherMode: partStretcherMode,
@@ -1406,11 +1429,24 @@ export function appendModuleComponentCutPiecesAndHardware(ctx: ModuleComponentCu
       const isVertGrainSwappedDrawerFront =
         comp.role === "drawer_front" && nominalWidthMm > nominalLengthMm && comp.dimensions.width > comp.dimensions.height;
       const holes = isVertGrainSwappedDrawerFront
-        ? rawHoles.map((h) => ({
-            ...h,
-            x: roundMm(h.y, 2),
-            y: roundMm(h.x, 2),
-          }))
+        ? rawHoles.map((h) => {
+            const swappedDir =
+              h.direction === "edge_top"
+                ? ("edge_right" as const)
+                : h.direction === "edge_right"
+                ? ("edge_top" as const)
+                : h.direction === "edge_bottom"
+                ? ("edge_left" as const)
+                : h.direction === "edge_left"
+                ? ("edge_bottom" as const)
+                : h.direction;
+            return {
+              ...h,
+              x: roundMm(h.y, 2),
+              y: roundMm(h.x, 2),
+              direction: swappedDir,
+            };
+          })
         : swapAxesForCrossGrain
         ? rawHoles.map((h) => {
             // Proper 90° CCW rotation (det = +1): (x', y') = (rawLengthMm - h.y, h.x)
@@ -1524,6 +1560,14 @@ export function appendModuleComponentCutPiecesAndHardware(ctx: ModuleComponentCu
         notes: (() => {
           const noteParts: string[] = [];
           if (grainAssign) noteParts.push(`Desen Takibi: ${grainAssign.sequenceLabel}`);
+          if (comp.surfaceMillingZones && comp.surfaceMillingZones.length > 0) {
+            noteParts.push(
+              `CNC Yüzey Freze: ${comp.surfaceMillingZones.length} bölge (${comp.surfaceMillingZones
+                .map((z) => `${z.label} [${z.routerBitId} Z=${z.depthMm}mm]`)
+                .slice(0, 3)
+                .join(", ")})`
+            );
+          }
           const scribeL = module.carcass.scribeAllowanceLeftMm || 0;
           const scribeR = module.carcass.scribeAllowanceRightMm || 0;
           if (scribeL > 0 && (comp.role === "carcass_side_left" || comp.id.endsWith("_klapa_left"))) {

@@ -35,6 +35,7 @@ export const ActiveHandleHeroBannerSvg: React.FC<{
   const pid = (profileId || "").toLowerCase();
   const cat = (category || "").toLowerCase();
   const isKnob = pid.includes("knob") || cat.includes("knob");
+  const isVertGola = pid.includes("gola_vertical") || pid.includes("1020");
   const isGola = cat.includes("gola") || pid.includes("gola");
   const isJPull = cat.includes("j_pull") || pid.includes("j_pull") || pid.includes("bevel");
   const isPush = cat.includes("handleless") || pid.includes("push");
@@ -46,6 +47,8 @@ export const ActiveHandleHeroBannerSvg: React.FC<{
       ? "960 mm"
       : pid.includes("320")
       ? "320 mm"
+      : isVertGola
+      ? "Dikey Gola 1020"
       : isGola
       ? "Gola Kanal"
       : isJPull
@@ -103,6 +106,13 @@ export const ActiveHandleHeroBannerSvg: React.FC<{
           <ellipse cx="136" cy="56" rx="7" ry="11" fill={m.dark} />
           <ellipse cx="144" cy="59" rx="12" ry="15" fill={m.mid} stroke={m.edge} strokeOpacity="0.5" strokeWidth="0.9" />
           <ellipse cx="147" cy="58" rx="9.5" ry="12" fill={m.light} fillOpacity="0.35" />
+        </g>
+      ) : isVertGola ? (
+        <g>
+          {/* Vertical Aluminum Gola 1020 C-channel recessed along the vertical meeting edge */}
+          <polygon points="128,42 146,35 146,110 128,110" fill={m.dark} stroke={m.edge} strokeOpacity="0.65" strokeWidth="0.95" />
+          <line x1="128" y1="42" x2="128" y2="110" stroke="#38BDF8" strokeWidth="1.6" />
+          <line x1="146" y1="35" x2="146" y2="110" stroke="#F59E0B" strokeWidth="1.4" />
         </g>
       ) : isGola ? (
         <g>
@@ -293,20 +303,112 @@ export const HandleCard3DSvg: React.FC<{
           <polygon points="52,8 66,13 66,49 52,54" fill={m.mid} stroke={m.edge} strokeOpacity="0.65" strokeWidth="0.9" />
           <line x1="52" y1="8" x2="52" y2="54" stroke="#38BDF8" strokeWidth="1.5" />
         </g>
-      ) : isGola ? (
-        /* 9. Yatay Gola L/C Profil: Horizontal extruded aluminum C/L channel */
+      ) : profileId === "hnd_gola_c_drawer" ? (
+        /* 9a. Alüminyum Gola C-Profil (İki çekmece arası C-kanal kesiti) */
         <g>
-          <polygon points="14,22 80,10 90,15 24,27" fill={m.light} stroke={m.edge} strokeOpacity="0.65" strokeWidth="0.85" />
-          <polygon points="24,27 90,15 90,39 24,51" fill={m.dark} stroke={m.edge} strokeOpacity="0.55" strokeWidth="0.85" />
-          <polygon points="24,44 90,32 90,39 24,51" fill={m.mid} stroke={m.edge} strokeOpacity="0.65" strokeWidth="0.8" />
-          <line x1="24" y1="27" x2="90" y2="15" stroke="#38BDF8" strokeWidth="1.5" />
+          {/* Upper drawer front */}
+          <rect x="52" y="5" width="14" height="16" rx="1.5" fill="#C4925D" stroke="#F6E2C4" strokeOpacity="0.45" strokeWidth="0.8" />
+          {/* Lower drawer front */}
+          <rect x="52" y="40" width="14" height="17" rx="1.5" fill="#C4925D" stroke="#F6E2C4" strokeOpacity="0.45" strokeWidth="0.8" />
+          {/* Carcass divider behind */}
+          <rect x="16" y="18" width="20" height="25" rx="1" fill="#334155" stroke="#64748B" strokeOpacity="0.5" strokeWidth="0.7" />
+          {/* Aluminum C-Profile channel */}
+          <path d="M 55 22 L 42 22 L 42 39 L 55 39" fill="none" stroke="#F59E0B" strokeWidth="3.2" strokeLinejoin="round" />
+          {/* Finger entry arrow */}
+          <path d="M 84 30.5 L 62 30.5 M 67 26.5 L 62 30.5 L 67 34.5" fill="none" stroke="#38BDF8" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      ) : profileId === "hnd_gola_melamine_box" ? (
+        /* 9b. Melamin / Ahşap Gola Kutusu (60x38 — metal profilsiz 2 parçalı ahşap kutu) */
+        <g>
+          {/* Countertop */}
+          <rect x="14" y="6" width="60" height="8" rx="1.5" fill="#CBD5E1" stroke="#94A3B8" strokeWidth="0.7" />
+          {/* 2-Piece Wood/Melamine Recessed Box */}
+          <rect x="34" y="14" width="9" height="24" fill="#B48352" stroke="#FDE68A" strokeOpacity="0.6" strokeWidth="0.8" />
+          <rect x="34" y="30" width="22" height="8" fill="#9A6B3E" stroke="#FDE68A" strokeOpacity="0.6" strokeWidth="0.8" />
+          {/* Oak Door below */}
+          <rect x="54" y="29" width="14" height="28" rx="1.5" fill="#C4925D" stroke="#F6E2C4" strokeOpacity="0.5" strokeWidth="0.85" />
+          {/* Finger entry arrow */}
+          <path d="M 86 21 L 64 21 M 69 17.5 L 64 21 L 69 24.5" fill="none" stroke="#38BDF8" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      ) : profileId === "hnd_gola_moulded_box" ? (
+        /* 9c. Tek Parça Şekillendirilmiş Gömme Kutu (60x25 kavisli kalıp kanal) */
+        <g>
+          {/* Countertop */}
+          <rect x="14" y="6" width="60" height="8" rx="1.5" fill="#CBD5E1" stroke="#94A3B8" strokeWidth="0.7" />
+          {/* Moulded curved J/U trough */}
+          <path d="M 38 14 L 38 28 Q 38 35 46 35 L 54 35" fill="none" stroke="#94A3B8" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M 38 14 L 38 28 Q 38 35 46 35 L 54 35" fill="none" stroke="#E2E8F0" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+          {/* Oak Door below */}
+          <rect x="54" y="29" width="14" height="28" rx="1.5" fill="#C4925D" stroke="#F6E2C4" strokeOpacity="0.5" strokeWidth="0.85" />
+          {/* Finger entry arrow */}
+          <path d="M 86 21 L 64 21 M 69 17.5 L 64 21 L 69 24.5" fill="none" stroke="#38BDF8" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      ) : profileId === "hnd_bevel_30_backing" ? (
+        /* 9d. 30°/45° Pahlı Kapak + Arka Kapama Bandı */
+        <g>
+          {/* Countertop */}
+          <rect x="14" y="6" width="60" height="8" rx="1.5" fill="#CBD5E1" stroke="#94A3B8" strokeWidth="0.7" />
+          {/* Matching wood rear backing strip */}
+          <rect x="38" y="14" width="8" height="24" fill="#9A6B3E" stroke="#FDE68A" strokeOpacity="0.55" strokeWidth="0.75" />
+          {/* 45° Beveled Oak Door */}
+          <polygon points="52,24 66,34 66,57 52,57" fill="#C4925D" stroke="#F6E2C4" strokeOpacity="0.6" strokeWidth="0.85" />
+          <line x1="52" y1="24" x2="66" y2="34" stroke="#FBBF24" strokeWidth="1.8" />
+          <text x="72" y="23" fill="#FDE68A" fontSize="8.5" fontWeight="700" fontFamily="monospace">45°</text>
+          {/* Finger entry arrow */}
+          <path d="M 88 29 L 68 29 M 72 26 L 68 29 L 72 32" fill="none" stroke="#38BDF8" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      ) : profileId === "hnd_gola_wall_268" ? (
+        /* 9e. Üst Dolap Altı Gola 268 (+ LED Kanalı) */
+        <g>
+          {/* Wall cabinet bottom panel */}
+          <rect x="14" y="34" width="38" height="9" rx="1" fill="#94A3B8" stroke="#CBD5E1" strokeOpacity="0.5" strokeWidth="0.7" />
+          {/* Recessed 268 aluminum channel + warm LED glow */}
+          <path d="M 48 34 L 48 43 L 36 43 L 36 37" fill="none" stroke="#F59E0B" strokeWidth="2.4" strokeLinejoin="round" />
+          <rect x="38" y="39.5" width="7" height="2.8" rx="1" fill="#FDE047" />
+          {/* Oak Door hanging down */}
+          <rect x="54" y="8" width="14" height="42" rx="1.5" fill="#C4925D" stroke="#F6E2C4" strokeOpacity="0.5" strokeWidth="0.85" />
+          {/* Upward finger entry arrow */}
+          <path d="M 46 57 L 46 47 M 42.5 51 L 46 47 L 49.5 51" fill="none" stroke="#38BDF8" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      ) : profileId === "hnd_overhang_recessed_lip" ? (
+        /* 9f. Sarkık Kapak / Gömme Ters Dudak */
+        <g>
+          {/* Cabinet bottom board */}
+          <rect x="14" y="32" width="40" height="9" rx="1" fill="#94A3B8" stroke="#CBD5E1" strokeOpacity="0.5" strokeWidth="0.7" />
+          {/* Overhanging oak door extending 14px below bottom board */}
+          <rect x="54" y="8" width="14" height="46" rx="1.5" fill="#C4925D" stroke="#F6E2C4" strokeOpacity="0.55" strokeWidth="0.85" />
+          <line x1="54" y1="41" x2="54" y2="54" stroke="#FBBF24" strokeWidth="1.8" />
+          {/* Upward finger entry arrow behind overhang */}
+          <path d="M 44 56 L 44 45 M 40.5 49 L 44 45 L 47.5 49" fill="none" stroke="#38BDF8" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      ) : isGola ? (
+        /* 9g. Alüminyum Gola L-Profil (Tezgâh Altı 49x26 L-kanal kesiti) */
+        <g>
+          {/* Countertop */}
+          <rect x="14" y="6" width="60" height="8" rx="1.5" fill="#CBD5E1" stroke="#94A3B8" strokeWidth="0.7" />
+          {/* Aluminum L-Profile under countertop */}
+          <path d="M 55 14 L 41 14 L 41 33 L 52 33" fill="none" stroke="#F59E0B" strokeWidth="3.2" strokeLinejoin="round" />
+          {/* Oak Door below */}
+          <rect x="54" y="29" width="14" height="28" rx="1.5" fill="#C4925D" stroke="#F6E2C4" strokeOpacity="0.5" strokeWidth="0.85" />
+          {/* Finger entry arrow */}
+          <path d="M 86 21 L 64 21 M 69 17.5 L 64 21 L 69 24.5" fill="none" stroke="#38BDF8" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </g>
       ) : isJPull ? (
-        /* 10. CNC J-Kulp / 45° Pahlı: Oak door slab with carved J-groove / 45° bevel */
+        /* 10. CNC J-Kulp (22 mm kapak içine oyulmuş J-kanal kesiti) */
         <g>
-          <polygon points="20,12 84,12 84,50 20,50" fill="#C4925D" stroke="#F6E2C4" strokeOpacity="0.5" strokeWidth="0.9" />
-          <polygon points="20,12 84,12 77,25 27,25" fill="#6B4220" stroke="#38BDF8" strokeWidth="1.25" />
-          <line x1="27" y1="25" x2="77" y2="25" stroke="#F6E2C4" strokeOpacity="0.65" strokeWidth="1" />
+          {/* Countertop */}
+          <rect x="14" y="6" width="60" height="8" rx="1.5" fill="#CBD5E1" stroke="#94A3B8" strokeWidth="0.7" />
+          {/* Thick 22mm oak door with curved CNC J-pocket at top */}
+          <path
+            d="M 46 16 L 52 16 L 52 24 Q 52 29 58 29 L 66 24 L 66 57 L 46 57 Z"
+            fill="#C4925D"
+            stroke="#F6E2C4"
+            strokeOpacity="0.6"
+            strokeWidth="0.9"
+          />
+          <path d="M 52 16 L 52 24 Q 52 29 58 29 L 66 24" fill="none" stroke="#FBBF24" strokeWidth="1.8" />
+          {/* Finger entry arrow into J-groove */}
+          <path d="M 86 21 L 66 21 M 70 17.5 L 66 21 L 70 24.5" fill="none" stroke="#38BDF8" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </g>
       ) : isPush ? (
         /* 11. Bas-Aç (TIP-ON): Minimalist door corner + magnetic touch-push indicator */

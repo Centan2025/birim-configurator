@@ -336,7 +336,94 @@ export function createPersistenceAndSceneSlice(set: StoreSet, get: StoreGet): Pa
     if (resolveMultiHoleSpec(solved.moduleInstance).mode !== "none") {
       alignModuleShelvesToSystem32(solved.moduleInstance, { includeFixedShelves: true });
     }
-    updated.modules.push(solved.moduleInstance);
+    const mod = solved.moduleInstance;
+    // If oven/microwave tower added from catalog, leave appliance niche open so 3D appliances stay unobstructed
+    if (
+      templateId === "tpl_kt_05_oven_microwave_tower" ||
+      templateId === "tpl_kt_04_oven_tower" ||
+      templateId === "tpl_kb_09_oven_housing"
+    ) {
+      mod.bays = mod.bays.map((b) => ({
+        ...b,
+        door: { ...b.door, type: "open", doorSystemId: "open", handleCategory: "handleless_plain" },
+      }));
+    }
+    updated.modules.push(mod);
+
+    // Auto-populate matching 3D built-in / solo appliances for every appliance-housing cabinet added from catalog
+    const autoAppliances: SceneObjectInstance[] = [];
+    const rotDeg = mod.rotation?.y || 0;
+    const rad = (rotDeg * Math.PI) / 180;
+    const cosR = Math.cos(rad);
+    const sinR = Math.sin(rad);
+    const toWorldPos = (lx: number, ly: number, lz: number) => ({
+      x: Math.round(mod.position.x + lx * cosR + lz * sinR),
+      y: Math.round(mod.position.y + ly),
+      z: Math.round(mod.position.z - lx * sinR + lz * cosR),
+    });
+
+    if (templateId === "tpl_kt_07_fridge_surround") {
+      const useFrench = mod.dimensions.width >= 900;
+      const fCat = useFrench ? "obj_fridge_french_910" : "obj_fridge_solo_700";
+      const fW = useFrench ? 910 : 700;
+      const fr = createSceneObjectInstanceFromCatalog(fCat, {
+        hostModuleId: mod.id,
+        position: toWorldPos(Math.max(18, Math.round((mod.dimensions.width - fW) / 2)), 0, 20),
+        rotation: { x: 0, y: rotDeg, z: 0 },
+      });
+      if (fr) autoAppliances.push(fr);
+    } else if (templateId === "tpl_kt_05_oven_microwave_tower" || templateId === "tpl_kt_04_oven_tower") {
+      const ov = createSceneObjectInstanceFromCatalog("obj_oven_builtin_600", {
+        hostModuleId: mod.id,
+        position: toWorldPos(3, 515, 58),
+        rotation: { x: 0, y: rotDeg, z: 0 },
+      });
+      if (ov) autoAppliances.push(ov);
+      if (templateId === "tpl_kt_05_oven_microwave_tower") {
+        const mw = createSceneObjectInstanceFromCatalog("obj_microwave_builtin_600", {
+          hostModuleId: mod.id,
+          position: toWorldPos(3, 1150, 218),
+          rotation: { x: 0, y: rotDeg, z: 0 },
+        });
+        if (mw) autoAppliances.push(mw);
+      }
+    } else if (templateId === "tpl_kb_09_oven_housing") {
+      const ov = createSceneObjectInstanceFromCatalog("obj_oven_builtin_600", {
+        hostModuleId: mod.id,
+        position: toWorldPos(3, 195, 58),
+        rotation: { x: 0, y: rotDeg, z: 0 },
+      });
+      if (ov) autoAppliances.push(ov);
+    } else if (templateId === "tpl_kw_10_microwave_wall") {
+      const mw = createSceneObjectInstanceFromCatalog("obj_microwave_builtin_600", {
+        hostModuleId: mod.id,
+        position: toWorldPos(3, 18, 12),
+        rotation: { x: 0, y: rotDeg, z: 0 },
+      });
+      if (mw) autoAppliances.push(mw);
+    } else if (templateId === "tpl_kb_18_cooktop_base" || templateId === "tpl_ws_kb_legrabox_chef_900") {
+      const use800 = mod.dimensions.width >= 800;
+      const hCat = use800 ? "obj_cooktop_ind_800" : "obj_cooktop_ind_600";
+      const hW = use800 ? 792 : 592;
+      const hob = createSceneObjectInstanceFromCatalog(hCat, {
+        hostModuleId: mod.id,
+        position: toWorldPos(Math.max(4, Math.round((mod.dimensions.width - hW) / 2)), mod.dimensions.height + 38, 48),
+        rotation: { x: 0, y: rotDeg, z: 0 },
+      });
+      if (hob) autoAppliances.push(hob);
+    } else if (templateId === "tpl_ws_kt_wine_column_600") {
+      const wc = createSceneObjectInstanceFromCatalog("obj_wine_cooler_600", {
+        hostModuleId: mod.id,
+        position: toWorldPos(3, 118, 36),
+        rotation: { x: 0, y: rotDeg, z: 0 },
+      });
+      if (wc) autoAppliances.push(wc);
+    }
+
+    if (autoAppliances.length > 0) {
+      updated.sceneObjects = [...(updated.sceneObjects || []), ...autoAppliances];
+    }
+
     const { validationIssues, bom, pricing, smartAdvice, lastChangeImpact } = recompute(updated);
     set({
       history: nextHistory(history, project, batchStartProject),

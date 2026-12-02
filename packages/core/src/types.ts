@@ -166,6 +166,9 @@ export type ModuleFamilyId =
   | "fam_kitchen_wall"
   | "fam_kitchen_tall"
   | "fam_wardrobe"
+  | "fam_bathroom_laundry"
+  | "fam_living_entryway"
+  | "fam_workspace_contract"
   | "fam_special_corner"
   | "fam_complementary";
 
@@ -178,6 +181,13 @@ export type ModuleCategory =
   | "kitchen_tall"
   | "kitchen_corner"
   | "kitchen_island"
+  | "bathroom_vanity"
+  | "bathroom_tall"
+  | "laundry_utility"
+  | "living_media"
+  | "entryway_mudroom"
+  | "office_workspace"
+  | "hospitality_retail"
   | "special_corner"
   | "complementary";
 
@@ -441,6 +451,8 @@ export interface DrawerConfig {
   grainGroupId?: string; // Damar takibi grubu
   frontMaterialId?: string;
   frontProfile?: DoorCrossSectionProfile;
+  surfaceMillingZones?: import("./door-cnc-router-engine").DoorSurfaceMillingZone[];
+  activeRouterBitId?: import("./door-cnc-router-engine").CncRouterBitProfileId;
   hardwareProductId?: string;
   nominalLengthMm?: UnitLength;
   isHidden?: boolean;
@@ -483,11 +495,25 @@ export interface SpecialFittingConfig {
 export type DoorCrossSectionProfile =
   | "flat_slab"
   | "shaker_frame"
+  | "slim_micro_shaker"
+  | "double_shaker_panel"
+  | "roman_ogee_classic"
+  | "stepped_deco_frame"
   | "fluted_ribbed"
+  | "wide_batten_slats"
+  | "horizontal_v_groove"
+  | "chevron_herringbone"
+  | "reeded_half_round"
+  | "recessed_oval_pill"
+  | "pocket_circle_pull"
+  | "louvered_vent"
   | "glass_frame"
   | "full_smoked_glass"
+  | "french_mullion_glass"
+  | "fluted_reeded_glass"
   | "mirror_door"
   | "mirror_frameless"
+  | "bronze_tinted_mirror"
   | "bevel_45"
   | "j_pull_bevel"
   | "cove_arch"
@@ -539,6 +565,8 @@ export interface DoorConfig {
   drawerFrontProfile?: DoorCrossSectionProfile;
   customCadProfileName?: string;
   customCadPolygon?: { x: number; y: number }[];
+  surfaceMillingZones?: import("./door-cnc-router-engine").DoorSurfaceMillingZone[];
+  activeRouterBitId?: import("./door-cnc-router-engine").CncRouterBitProfileId;
   handleOrientation?: "auto" | "vertical" | "horizontal";
   handleOffsetY?: UnitLength;
   handleEdgeInsetX?: UnitLength;
@@ -693,6 +721,8 @@ export interface CarcassConfig {
   drawerFrontProfile?: DoorCrossSectionProfile;
   customCadProfileName?: string;
   customCadPolygon?: { x: number; y: number }[];
+  surfaceMillingZones?: import("./door-cnc-router-engine").DoorSurfaceMillingZone[];
+  activeRouterBitId?: import("./door-cnc-router-engine").CncRouterBitProfileId;
   hullShape?: "rectangular" | "capsule_stadium" | "capsule_table" | "rounded_corners";
   cornerRadiusMm?: UnitLength;
   tambourSlatPitchMm?: UnitLength;

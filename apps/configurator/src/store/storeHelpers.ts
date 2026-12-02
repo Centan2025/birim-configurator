@@ -43,6 +43,9 @@ export function cloneSingleModule(m: ModuleInstance): ModuleInstance {
       customCadPolygon: m.carcass.customCadPolygon
         ? m.carcass.customCadPolygon.map((pt) => ({ ...pt }))
         : undefined,
+      surfaceMillingZones: m.carcass.surfaceMillingZones
+        ? m.carcass.surfaceMillingZones.map((z) => ({ ...z }))
+        : undefined,
     },
     bays: m.bays.map((b) => ({
       ...b,
@@ -51,9 +54,15 @@ export function cloneSingleModule(m: ModuleInstance): ModuleInstance {
         customCadPolygon: b.door.customCadPolygon
           ? b.door.customCadPolygon.map((pt) => ({ ...pt }))
           : undefined,
+        surfaceMillingZones: b.door.surfaceMillingZones
+          ? b.door.surfaceMillingZones.map((z) => ({ ...z }))
+          : undefined,
       },
       shelves: b.shelves.map((s) => ({ ...s })),
-      drawers: b.drawers.map((d) => ({ ...d })),
+      drawers: b.drawers.map((d) => ({
+        ...d,
+        surfaceMillingZones: d.surfaceMillingZones ? d.surfaceMillingZones.map((z) => ({ ...z })) : undefined,
+      })),
       hangingRails: b.hangingRails.map((r) => ({ ...r })),
       specialFittings: b.specialFittings ? b.specialFittings.map((f) => ({ ...f })) : [],
       subDividers: b.subDividers ? b.subDividers.map((sd) => ({ ...sd })) : [],
@@ -237,6 +246,7 @@ export function recompute(
   const bom = generateBOMForProject(project, undefined, {
     skipSyncNesting: skipNesting,
     sheetConfig,
+    precomputedUnifiedEngineering: unifiedEng,
   });
   const pricingParams = buildActiveTenantPricingParams(activeRuntimeTenantProfile);
   const needsIndependentPricingBom = project.modules.some(

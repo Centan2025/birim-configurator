@@ -7,8 +7,10 @@ import {
   buildR2SigV4PutHeaders,
   validateR2UploadContent,
 } from "../../../../lib/r2-upload-helpers";
+import { consumeTenantUsageQuota } from "../../../../lib/saas-billing-and-metering";
 import {
   TenantSecurityError,
+  assertSameOriginMutation,
   assertTenantPermissionAndEntitlement,
   checkTenantRateLimit,
   recordTenantAuditEvent,
@@ -66,6 +68,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   let tenantCtx;
   try {
+    assertSameOriginMutation(request);
     tenantCtx = resolveTenantRequestContext(request, {
       organizationId:
         request.headers.get("x-birim-org-id") || request.headers.get("x-modul-tenant-id"),
@@ -164,6 +167,22 @@ export async function POST(request: Request) {
     );
   }
   const safeContentType = contentCheck.normalizedContentType;
+
+  try {
+    const uploadSizeMb = Math.max(0.01, Number((bodyBuffer.byteLength / (1024 * 1024)).toFixed(3)));
+    consumeTenantUsageQuota(
+      tenantCtx.tenantId,
+      tenantCtx.profile,
+      "r2_upload_mb",
+      uploadSizeMb,
+      request.headers.get("Idempotency-Key") || undefined
+    );
+  } catch (err) {
+    if (err instanceof TenantSecurityError) {
+      return jsonResponse({ ok: false, code: err.code, message: err.message }, err.httpStatus);
+    }
+    throw err;
+  }
 
   const objectKey = buildIsolatedConfiguratorR2Key({
     organizationId: orgId,

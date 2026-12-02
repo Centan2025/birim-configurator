@@ -167,13 +167,21 @@ export function finalizeManufacturingBom(params: FinalizeBomParams): Manufacturi
             : `BLOKAJ: ${hwGate.visualOnlyCount} adet "Yalnızca görsel" ve ${hwGate.incompatibleCount} adet ölçü uyumsuz donanım tespit edildi.`,
         };
       })(),
-      {
-        id: "GATE_06_PHYSICAL_FACTORY_SIGN_OFF",
-        label: "Birim Fabrika Fiziksel Numune & Postprocessor Onayı",
-        passed: false,
-        detail:
-          "FAIL-CLOSED: Fiziksel Biesse/Selco deneme kesimi onayı (physicalFactorySample) tamamlanana kadar otomatik ERP emri kilitlidir.",
-      },
+      (() => {
+        const projMeta = (project as unknown as { metadata?: Record<string, unknown> }).metadata;
+        const factoryCalibrated = Boolean(
+          projMeta?.physicalFactorySampleApproved === true ||
+            projMeta?.machineProfileCalibrated === true
+        );
+        return {
+          id: "GATE_06_PHYSICAL_FACTORY_SIGN_OFF",
+          label: "Birim Fabrika Fiziksel Numune & Postprocessor Onayı",
+          passed: factoryCalibrated,
+          detail: factoryCalibrated
+            ? "Fiziksel CNC deneme kesimi ve tezgah postprocessor kalibrasyonu onaylandı."
+            : "FAIL-CLOSED: Fiziksel Biesse/Homag/SCM deneme kesimi onayı (physicalFactorySampleApproved) tamamlanana kadar otomatik ERP emri kilitlidir.",
+        };
+      })(),
     ],
   };
 
@@ -198,7 +206,7 @@ export function finalizeManufacturingBom(params: FinalizeBomParams): Manufacturi
     shelfDeflectionAnalyses,
     productionGate,
     engineeringReadiness: (() => {
-      const eng = evaluateUnifiedEngineeringModel(project);
+      const eng = options?.precomputedUnifiedEngineering ?? evaluateUnifiedEngineeringModel(project);
       return {
         canExportToCncAndSaw: eng.canExportToCncAndSaw,
         canApproveFinalErpRelease: eng.canApproveFinalErpRelease,

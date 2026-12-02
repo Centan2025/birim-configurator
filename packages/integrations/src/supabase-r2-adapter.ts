@@ -81,7 +81,8 @@ export async function saveGlbAssetPersistent(
 
   if (r2Endpoint && typeof fetch !== "undefined") {
     try {
-      const safeKey = `scene-assets/${assetKey}-${fileName.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+      const orgPrefix = (cloudConfig?.branchId || "default-org").replace(/[^a-zA-Z0-9_-]/g, "");
+      const safeKey = `${orgPrefix}/configurator/scene-assets/${assetKey}-${fileName.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
       const res = await fetch(`${r2Endpoint.replace(/\/$/, "")}/${safeKey}`, {
         method: "PUT",
         headers: { "Content-Type": "model/gltf-binary" },

@@ -3,14 +3,17 @@ import React from "react";
 import { type V11CatalogGroup } from "../v11Constants";
 
 export type KitchenSubFilterId = "all" | "base" | "wall" | "tall" | "corner";
-export type WardrobeSubFilterId = "all" | "hinged" | "sliding" | "corner_open";
+export type WardrobeSubFilterId = "all" | "hinged" | "sliding" | "walkin" | "corner_open";
+export type BathroomSubFilterId = "all" | "vanity" | "tall_mirror" | "laundry" | "accessible";
+export type LivingSubFilterId = "all" | "tv_media" | "library_bar" | "entryway";
+export type ContractSubFilterId = "all" | "hotel" | "office" | "retail_clinic";
 
 export function renderPrimaryGroupVisualSvg(id: V11CatalogGroup["id"], active: boolean) {
   const stroke = active ? "#E8C089" : "#CBD5E1";
   const softFill = active ? "rgba(212,167,106,0.14)" : "rgba(255,255,255,0.04)";
   const accent = active ? "#FDE68A" : "#94A3B8";
   return (
-    <svg viewBox="0 0 28 24" className="w-7 h-6 shrink-0" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg viewBox="0 0 28 24" className="w-6 h-5 shrink-0" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {id === "wardrobe" && (
         <>
           <rect x="4.5" y="2.5" width="19" height="19" rx="2" fill={softFill} stroke={stroke} strokeWidth="1.45" />
@@ -29,6 +32,14 @@ export function renderPrimaryGroupVisualSvg(id: V11CatalogGroup["id"], active: b
           <line x1="3" y1="17.3" x2="17" y2="17.3" stroke={stroke} strokeWidth="1.1" />
         </>
       )}
+      {id === "bathroom" && (
+        <>
+          <rect x="7" y="2.5" width="14" height="7" rx="1.5" fill={softFill} stroke={stroke} strokeWidth="1.3" />
+          <path d="M9 12.2h10a2 2 0 0 1-2 2.3h-6a2 2 0 0 1-2-2.3z" fill={softFill} stroke={accent} strokeWidth="1.35" />
+          <rect x="4.5" y="14.5" width="19" height="6.5" rx="1.3" fill={softFill} stroke={stroke} strokeWidth="1.4" />
+          <line x1="14" y1="14.5" x2="14" y2="21" stroke={stroke} strokeWidth="1.1" />
+        </>
+      )}
       {id === "living" && (
         <>
           <rect x="6.5" y="3" width="15" height="8.5" rx="1.4" fill={softFill} stroke={stroke} strokeWidth="1.4" />
@@ -36,6 +47,16 @@ export function renderPrimaryGroupVisualSvg(id: V11CatalogGroup["id"], active: b
           <rect x="2.5" y="14.8" width="23" height="6" rx="1.3" fill={softFill} stroke={stroke} strokeWidth="1.4" />
           <line x1="10" y1="14.8" x2="10" y2="20.8" stroke={stroke} strokeWidth="1.15" />
           <line x1="18" y1="14.8" x2="18" y2="20.8" stroke={stroke} strokeWidth="1.15" />
+        </>
+      )}
+      {id === "contract" && (
+        <>
+          <rect x="3.5" y="4" width="13" height="17" rx="1.4" fill={softFill} stroke={stroke} strokeWidth="1.4" />
+          <line x1="6.5" y1="8" x2="13.5" y2="8" stroke={accent} strokeWidth="1.3" />
+          <line x1="6.5" y1="12" x2="13.5" y2="12" stroke={stroke} strokeWidth="1.15" />
+          <line x1="6.5" y1="16" x2="13.5" y2="16" stroke={stroke} strokeWidth="1.15" />
+          <rect x="18" y="9" width="6.5" height="12" rx="1.2" fill={softFill} stroke={stroke} strokeWidth="1.35" />
+          <line x1="19.5" y1="13" x2="23" y2="13" stroke={accent} strokeWidth="1.2" />
         </>
       )}
       {id === "objects" && (
@@ -128,12 +149,18 @@ export function renderWardrobeSubFilterSvg(kind: WardrobeSubFilterId, active: bo
           <path d="M6.2 10h3.6m-1.3-1.4L9.8 10l-1.3 1.4M19.8 10h-3.6m1.3-1.4L16.2 10l1.3 1.4" stroke={accent} strokeWidth="1.3" />
         </>
       )}
+      {kind === "walkin" && (
+        <>
+          <rect x="4" y="2" width="18" height="16" rx="1.4" fill={softFill} stroke={stroke} strokeWidth="1.35" />
+          <line x1="6" y1="6.2" x2="20" y2="6.2" stroke={accent} strokeWidth="1.4" />
+          <line x1="6" y1="13" x2="20" y2="13" stroke={stroke} strokeWidth="1.15" />
+          <line x1="13" y1="13" x2="13" y2="18" stroke={stroke} strokeWidth="1.1" />
+        </>
+      )}
       {kind === "corner_open" && (
         <>
-          <rect x="4" y="2" width="18" height="16" rx="1.6" fill={softFill} stroke={stroke} strokeWidth="1.35" />
-          <line x1="6.5" y1="6.5" x2="19.5" y2="6.5" stroke={accent} strokeWidth="1.3" />
-          <line x1="6.5" y1="13.5" x2="19.5" y2="13.5" stroke={stroke} strokeWidth="1.15" />
-          <path d="M10.5 6.5l-2 3.2h4l-2-3.2zM15.8 6.5l-2 3.2h4l-2-3.2z" stroke={stroke} strokeWidth="1.05" />
+          <polygon points="4,9 10,3 22,3 22,12 13,12 9,17 4,17" fill={softFill} stroke={stroke} strokeWidth="1.35" />
+          <polyline points="4,9 9,9 13,5 22,5" stroke={accent} strokeWidth="1.15" />
         </>
       )}
     </svg>

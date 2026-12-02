@@ -17,7 +17,7 @@ import { classifyTemplateGroup, type V11CatalogGroup, type V11LeftDrawerTab } fr
 import { useConfiguratorStore } from "../store/useConfiguratorStore";
 import { getEffectiveSpaceWalls, setActiveDraggedTemplateId } from "../v3/engine/kitchenSpatialEngine";
 import { setActiveDraggedSceneCatalogId } from "../v3/engine/multiWallSnapAndBvhEngine";
-import { type KitchenSubFilterId, type WardrobeSubFilterId } from "./catalog/catalogFilterSvgs";
+import { type KitchenSubFilterId, type WardrobeSubFilterId, type BathroomSubFilterId, type LivingSubFilterId, type ContractSubFilterId } from "./catalog/catalogFilterSvgs";
 import { LeftLauncherSubmenuPopover } from "./catalog/LeftLauncherSubmenuPopover";
 import { LeftCatalogDrawerTab } from "./catalog/LeftCatalogDrawerTab";
 import { LeftSceneModulesDrawerTab } from "./catalog/LeftSceneModulesDrawerTab";
@@ -91,6 +91,9 @@ export const LeftCatalogLauncher: React.FC<LeftCatalogLauncherProps> = React.mem
     const [activeGroup, setActiveGroup] = useState<V11CatalogGroup["id"]>("wardrobe");
     const [kitchenSubFilter, setKitchenSubFilter] = useState<KitchenSubFilterId>("all");
     const [wardrobeSubFilter, setWardrobeSubFilter] = useState<WardrobeSubFilterId>("all");
+    const [bathroomSubFilter, setBathroomSubFilter] = useState<BathroomSubFilterId>("all");
+    const [livingSubFilter, setLivingSubFilter] = useState<LivingSubFilterId>("all");
+    const [contractSubFilter, setContractSubFilter] = useState<ContractSubFilterId>("all");
     const [objectFilter, setObjectFilter] = useState<
       "all" | "appliance" | "furniture" | "plants" | "decor"
     >("all");
@@ -346,13 +349,52 @@ export const LeftCatalogLauncher: React.FC<LeftCatalogLauncherProps> = React.mem
     const classifyWardrobeSub = (tpl: V4ModuleTemplateDefinition): Exclude<WardrobeSubFilterId, "all"> => {
       const tid = tpl.templateId.toLowerCase();
       const nm = tpl.name.toLowerCase();
-      if (tpl.isCorner || tid.includes("corner") || nm.includes("köşe") || tpl.defaultDoorSystemId === "open" || nm.includes("açık") || nm.includes("giyinme")) {
+      if (tpl.isCorner || tid.includes("corner") || nm.includes("köşe")) {
         return "corner_open";
       }
-      if (tpl.defaultDoorSystemId.startsWith("sliding") || tid.includes("sliding") || nm.includes("sürgü")) {
+      if (
+        tpl.category === "wardrobe_walkin" ||
+        tpl.defaultDoorSystemId === "open" ||
+        tid.includes("walkin") ||
+        tid.includes("island") ||
+        nm.includes("giyinme") ||
+        nm.includes("açık")
+      ) {
+        return "walkin";
+      }
+      if (tpl.defaultDoorSystemId.startsWith("sliding") || tid.includes("sliding") || nm.includes("sürgü") || nm.includes("koplanar")) {
         return "sliding";
       }
       return "hinged";
+    };
+
+    const classifyBathroomSub = (tpl: V4ModuleTemplateDefinition): Exclude<BathroomSubFilterId, "all"> => {
+      const tid = tpl.templateId.toLowerCase();
+      const nm = tpl.name.toLowerCase();
+      if (tid.includes("ada") || nm.includes("engelsiz") || tpl.description.toLowerCase().includes("18040")) return "accessible";
+      if (tpl.category === "laundry_utility" || tid.includes("laundry") || tid.includes("hamper") || nm.includes("çamaşır") || nm.includes("kirli")) return "laundry";
+      if (tpl.category === "bathroom_tall" || tid.includes("mirror") || tid.includes("tall") || nm.includes("aynalı") || nm.includes("boy")) return "tall_mirror";
+      return "vanity";
+    };
+
+    const classifyLivingSub = (tpl: V4ModuleTemplateDefinition): Exclude<LivingSubFilterId, "all"> => {
+      const tid = tpl.templateId.toLowerCase();
+      const nm = tpl.name.toLowerCase();
+      if (tpl.category === "entryway_mudroom" || tid.includes("mudroom") || tid.includes("vestiyer") || tid.includes("shoe") || nm.includes("vestiyer") || nm.includes("portmanto") || nm.includes("ayakkabı")) {
+        return "entryway";
+      }
+      if (tid.includes("library") || tid.includes("sideboard") || tid.includes("bar") || tid.includes("capsule") || nm.includes("kütüphane") || nm.includes("kitaplık") || nm.includes("büfe") || nm.includes("masa")) {
+        return "library_bar";
+      }
+      return "tv_media";
+    };
+
+    const classifyContractSub = (tpl: V4ModuleTemplateDefinition): Exclude<ContractSubFilterId, "all"> => {
+      const tid = tpl.templateId.toLowerCase();
+      const nm = tpl.name.toLowerCase();
+      if (tid.includes("hotel") || nm.includes("otel") || nm.includes("minibar")) return "hotel";
+      if (tpl.category === "office_workspace" || tid.includes("office") || tid.includes("exec") || tid.includes("locker") || nm.includes("yönetici") || nm.includes("ofis") || nm.includes("locker")) return "office";
+      return "retail_clinic";
     };
 
     const groupBaseTemplates = useMemo(
@@ -386,9 +428,18 @@ export const LeftCatalogLauncher: React.FC<LeftCatalogLauncherProps> = React.mem
         if (activeGroup === "wardrobe" && wardrobeSubFilter !== "all") {
           return classifyWardrobeSub(tpl) === wardrobeSubFilter;
         }
+        if (activeGroup === "bathroom" && bathroomSubFilter !== "all") {
+          return classifyBathroomSub(tpl) === bathroomSubFilter;
+        }
+        if (activeGroup === "living" && livingSubFilter !== "all") {
+          return classifyLivingSub(tpl) === livingSubFilter;
+        }
+        if (activeGroup === "contract" && contractSubFilter !== "all") {
+          return classifyContractSub(tpl) === contractSubFilter;
+        }
         return true;
       });
-    }, [templates, activeGroup, kitchenSubFilter, wardrobeSubFilter, searchQuery]);
+    }, [templates, activeGroup, kitchenSubFilter, wardrobeSubFilter, bathroomSubFilter, livingSubFilter, contractSubFilter, searchQuery]);
 
     const filteredSceneObjects = useMemo(() => {
       const q = searchQuery.trim().toLowerCase();
@@ -579,7 +630,7 @@ export const LeftCatalogLauncher: React.FC<LeftCatalogLauncherProps> = React.mem
                 paddingBottom: "env(safe-area-inset-bottom)",
                 width:
                   renderedDrawer === "catalog"
-                    ? "432px"
+                    ? "460px"
                     : renderedDrawer === "modules"
                     ? "348px"
                     : "388px",
@@ -594,7 +645,7 @@ export const LeftCatalogLauncher: React.FC<LeftCatalogLauncherProps> = React.mem
                   : "width 360ms cubic-bezier(0.16, 1, 0.3, 1), height 360ms cubic-bezier(0.16, 1, 0.3, 1), transform 360ms cubic-bezier(0.16, 1, 0.3, 1), opacity 240ms ease",
               } as React.CSSProperties
             }
-            className={`birim-dramatic-panel fixed left-[76px] top-[72px] max-xl:top-[112px] bottom-[84px] max-w-[calc(100vw-96px)] max-lg:!w-auto max-lg:left-2.5 max-lg:right-2.5 max-lg:!top-auto max-lg:bottom-2.5 max-lg:h-[var(--birim-left-sheet-h)] max-lg:max-w-none max-lg:rounded-t-3xl max-lg:rounded-b-2xl max-lg:origin-bottom max-lg:z-[60] z-30 rounded-3xl bg-[#2A313F]/66 backdrop-blur-2xl border border-white/[0.22] ring-1 ring-black/60 shadow-[0_28px_68px_rgba(0,0,0,0.62)] flex flex-col overflow-hidden text-[#F3F4F6] origin-left will-change-[width,height,transform,opacity] ${
+            className={`birim-dramatic-panel fixed left-[76px] top-[72px] max-lg:top-[108px] bottom-[84px] max-w-[calc(100vw-96px)] max-lg:!w-auto max-lg:left-2.5 max-lg:right-2.5 max-lg:!top-auto max-lg:bottom-2.5 max-lg:h-[var(--birim-left-sheet-h)] max-lg:max-w-none max-lg:rounded-t-3xl max-lg:rounded-b-2xl max-lg:origin-bottom max-lg:z-[60] z-30 rounded-3xl bg-[#2A313F]/66 backdrop-blur-2xl border border-white/[0.22] ring-1 ring-black/60 shadow-[0_28px_68px_rgba(0,0,0,0.62)] flex flex-col overflow-hidden text-[#F3F4F6] origin-left will-change-[width,height,transform,opacity] ${
               !isDrawerOpen
                 ? "opacity-0 scale-95 -translate-x-6 max-lg:translate-x-0 max-lg:translate-y-6 pointer-events-none"
                 : isDraggingCatalogItem
@@ -903,7 +954,7 @@ export const LeftCatalogLauncher: React.FC<LeftCatalogLauncherProps> = React.mem
               </div>
             </div>
 
-            <LeftCatalogDrawerTab activeGroup={activeGroup} classifyKitchenSub={classifyKitchenSub} classifyWardrobeSub={classifyWardrobeSub} displayUnit={displayUnit} filteredSceneObjects={filteredSceneObjects} filteredTemplates={filteredTemplates} fmtLen={fmtLen} groupBaseTemplates={groupBaseTemplates} kitchenSubFilter={kitchenSubFilter} objectFilter={objectFilter} onAddCompositeAssembly={onAddCompositeAssembly} onAddSceneObject={onAddSceneObject} onAppendTemplateAdjacent={onAppendTemplateAdjacent} onApplyTemplateToActive={onApplyTemplateToActive} onChangeDrawer={onChangeDrawer} onLoadKitchenPreset={onLoadKitchenPreset} onOpenCapsuleAndGlbHub={onOpenCapsuleAndGlbHub} onOpenKitchenIslandModal={onOpenKitchenIslandModal} renderedDrawer={renderedDrawer} searchQuery={searchQuery} setActiveGroup={setActiveGroup} setIsDraggingCatalogItem={setIsDraggingCatalogItem} setKitchenSubFilter={setKitchenSubFilter} setObjectFilter={setObjectFilter} setSearchQuery={setSearchQuery} setWardrobeSubFilter={setWardrobeSubFilter} wardrobeSubFilter={wardrobeSubFilter} />
+            <LeftCatalogDrawerTab activeGroup={activeGroup} bathroomSubFilter={bathroomSubFilter} classifyBathroomSub={classifyBathroomSub} classifyContractSub={classifyContractSub} classifyKitchenSub={classifyKitchenSub} classifyLivingSub={classifyLivingSub} classifyWardrobeSub={classifyWardrobeSub} contractSubFilter={contractSubFilter} displayUnit={displayUnit} filteredSceneObjects={filteredSceneObjects} filteredTemplates={filteredTemplates} fmtLen={fmtLen} groupBaseTemplates={groupBaseTemplates} kitchenSubFilter={kitchenSubFilter} livingSubFilter={livingSubFilter} objectFilter={objectFilter} onAddCompositeAssembly={onAddCompositeAssembly} onAddSceneObject={onAddSceneObject} onAppendTemplateAdjacent={onAppendTemplateAdjacent} onApplyTemplateToActive={onApplyTemplateToActive} onChangeDrawer={onChangeDrawer} onLoadKitchenPreset={onLoadKitchenPreset} onOpenCapsuleAndGlbHub={onOpenCapsuleAndGlbHub} onOpenKitchenIslandModal={onOpenKitchenIslandModal} renderedDrawer={renderedDrawer} searchQuery={searchQuery} setActiveGroup={setActiveGroup} setBathroomSubFilter={setBathroomSubFilter} setContractSubFilter={setContractSubFilter} setIsDraggingCatalogItem={setIsDraggingCatalogItem} setKitchenSubFilter={setKitchenSubFilter} setLivingSubFilter={setLivingSubFilter} setObjectFilter={setObjectFilter} setSearchQuery={setSearchQuery} setWardrobeSubFilter={setWardrobeSubFilter} wardrobeSubFilter={wardrobeSubFilter} />
             <LeftSceneModulesDrawerTab activeModuleIndex={activeModuleIndex} fmtLen={fmtLen} mainModules={mainModules} modules={modules} onAddStackedTopModule={onAddStackedTopModule} onChangeDrawer={onChangeDrawer} onDuplicateActiveModule={onDuplicateActiveModule} onFillRemainingWallGap={onFillRemainingWallGap} onOpenCapsuleAndGlbHub={onOpenCapsuleAndGlbHub} onOpenWizardModal={onOpenWizardModal} onRemoveModuleAt={onRemoveModuleAt} onRemoveSceneObject={onRemoveSceneObject} onRotateSceneObject={onRotateSceneObject} onSelectModuleIndex={onSelectModuleIndex} remainingWallGapMm={remainingWallGapMm} renderedDrawer={renderedDrawer} sceneObjects={sceneObjects} />
             <LeftRoomAndSpaceDrawerTab activeWallId={activeWallId} ceilingHeightMm={ceilingHeightMm} currentTargetWall={currentTargetWall} effectiveWalls={effectiveWalls} fmtLen={fmtLen} mainModules={mainModules} obstacles={obstacles} onChangeDrawer={onChangeDrawer} onLoadKitchenPreset={onLoadKitchenPreset} onOpenKitchenIslandModal={onOpenKitchenIslandModal} onRemoveSpaceObstacle={onRemoveSpaceObstacle} onSetRoomDimensions={onSetRoomDimensions} placeOnSelectedWall={placeOnSelectedWall} renderedDrawer={renderedDrawer} setActiveWallId={setActiveWallId} spaceWalls={spaceWalls} storeProject={storeProject} updateSpaceObstacleStore={updateSpaceObstacleStore} wallWidthMm={wallWidthMm} />
           </section>

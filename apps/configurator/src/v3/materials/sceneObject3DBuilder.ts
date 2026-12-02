@@ -119,6 +119,10 @@ export function getUniversalSceneGltfLoader(_renderer?: THREE.WebGLRenderer | nu
 }
 
 const SHARED_SCENE_UNIT_BOX = markSharedGeometry(new THREE.BoxGeometry(1, 1, 1));
+const SHARED_SCENE_UNIT_CYLINDER = markSharedGeometry(new THREE.CylinderGeometry(1, 1, 1, 16));
+const SHARED_SCENE_UNIT_TAPER_POT = markSharedGeometry(new THREE.CylinderGeometry(1, 0.75, 1, 20));
+const SHARED_SCENE_UNIT_TAPER_TRUNK = markSharedGeometry(new THREE.CylinderGeometry(0.64, 1, 1, 10));
+const SHARED_SCENE_UNIT_SPHERE = markSharedGeometry(new THREE.SphereGeometry(1, 14, 12));
 const SHARED_INVISIBLE_HITBOX_MAT = markSharedMaterial(
   new THREE.MeshBasicMaterial({ visible: false })
 );
@@ -669,10 +673,8 @@ function buildProceduralVisualByKind(
         addBox(g, W * 0.42, H - 130, D + 4, W * 0.27, H / 2, D / 2, glassDarkMat);
         addBox(g, W * 0.42, H - 130, D + 4, W * 0.73, H / 2, D / 2, glassDarkMat);
       } else if (obj.visualKind === "boiler_combi") {
-        const flue = new THREE.Mesh(
-          markSharedGeometry(new THREE.CylinderGeometry(48, 48, 130, 16)),
-          secMat
-        );
+        const flue = new THREE.Mesh(SHARED_SCENE_UNIT_CYLINDER, secMat);
+        flue.scale.set(48, 130, 48);
         flue.position.set(W / 2, H - 45, D * 0.35);
         g.add(flue);
       }
@@ -722,16 +724,15 @@ function buildProceduralVisualByKind(
 
     case "plant_olive_tree": {
       const potH = H * 0.26;
-      const pot = new THREE.Mesh(
-        markSharedGeometry(new THREE.CylinderGeometry(W * 0.28, W * 0.21, potH, 20)),
-        secMat
-      );
+      const pot = new THREE.Mesh(SHARED_SCENE_UNIT_TAPER_POT, secMat);
+      pot.scale.set(W * 0.28, potH, W * 0.28);
       pot.position.set(W / 2, potH / 2, D / 2);
       g.add(pot);
       const trunk = new THREE.Mesh(
-        markSharedGeometry(new THREE.CylinderGeometry(18, 28, H * 0.55, 10)),
+        SHARED_SCENE_UNIT_TAPER_TRUNK,
         makeMat("#6B4F35", 0.88, 0.02)
       );
+      trunk.scale.set(28, H * 0.55, 28);
       trunk.position.set(W / 2, potH + H * 0.26, D / 2);
       g.add(trunk);
       const canopyPositions = [
@@ -740,10 +741,8 @@ function buildProceduralVisualByKind(
         [W * 0.66, H * 0.68, D * 0.56, W * 0.25],
       ];
       canopyPositions.forEach(([cx, cy, cz, cr]) => {
-        const leaf = new THREE.Mesh(
-          markSharedGeometry(new THREE.SphereGeometry(cr, 14, 12)),
-          priMat
-        );
+        const leaf = new THREE.Mesh(SHARED_SCENE_UNIT_SPHERE, priMat);
+        leaf.scale.set(cr, cr, cr);
         leaf.position.set(cx, cy, cz);
         g.add(leaf);
       });

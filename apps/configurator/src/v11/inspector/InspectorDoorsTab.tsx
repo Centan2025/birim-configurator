@@ -2,15 +2,15 @@
 import { NumericInput } from "../../components/ui/NumericInput";
 import { ActiveHandleHeroBannerSvg, HandleCard3DSvg, BlindFillerElevationSvg } from "./InspectorDoorVisuals";
 import React from "react";
-import {
-  classifyCabinetPlacementZone,
+import { classifyCabinetPlacementZone,
   computeBayDoorZones,
   isHandleProfileCompatibleWithModuleBay,
+  evaluateHandleProfileForModuleBay,
   type BayConfig,
   type DoorConfig,
   type DoorCrossSectionProfile,
-  type ModuleInstance,
-} from "@birim/core";
+  type ModuleInstance, alignModuleShelvesToSystem32, applyModuleTargetDoorCount, countModuleDoorLeaves } from "@birim/core";
+import { useConfiguratorStore } from "../../store/useConfiguratorStore";
 import type { HandleProfileDefinition } from "@birim/catalog";
 import { V11_DOOR_PROFILES, type V11InspectorTab } from "../v11Constants";
 import type { RightParametricInspectorProps } from "../RightParametricInspector";
@@ -114,6 +114,36 @@ export const InspectorDoorsTab: React.FC<InspectorDoorsTabProps> = React.memo((p
     setSelectedCustomDoorId,
     setSelectedDrawerFrontId,
   } = props;
+
+  const [profileGroupFilter, setProfileGroupFilter] = React.useState<
+    "all" | "modern" | "framed" | "textured" | "glass_mirror"
+  >("all");
+  const currentTotalLeaves = countModuleDoorLeaves(activeModule);
+  const handleApplyDoorCount = (targetLeaves: number) => {
+    const store = useConfiguratorStore.getState();
+    store.applyBatchProjectUpdate(
+      (draft) => {
+        const mIdx = draft.modules.findIndex((m) => m.id === activeModule.id);
+        if (mIdx < 0) return;
+        const updated = applyModuleTargetDoorCount(draft.modules[mIdx], targetLeaves);
+        alignModuleShelvesToSystem32(updated);
+        draft.modules[mIdx] = updated;
+        const mainWall = draft.space.walls?.[0];
+        if (mainWall && updated.position.x + updated.dimensions.width > mainWall.length) {
+          mainWall.length = Math.min(9600, updated.position.x + updated.dimensions.width + 200);
+        }
+      },
+      targetLeaves === 0 ? "Kapaksız açık modül" : `${targetLeaves} kapaklı düzene geçildi`
+    );
+    store.setActiveBayIndex(0);
+  };
+
+  React.useEffect(() => {
+    const onOpenStudio = () => setCustomDoorOpen(true);
+    window.addEventListener("birim:open-door-surface-studio", onOpenStudio);
+    return () => window.removeEventListener("birim:open-door-surface-studio", onOpenStudio);
+  }, [setCustomDoorOpen]);
+
   return (
     <>
           {/* ==================== SEKME 3: KAPAK & DONANIM ==================== */}
@@ -165,11 +195,81 @@ export const InspectorDoorsTab: React.FC<InspectorDoorsTabProps> = React.memo((p
                   </div>
                 </div>
               )}
+              {!isKitchenCornerMod && (
+                <div
+                  data-testid="v11-module-door-count-card"
+                  className="p-3.5 rounded-2xl bg-[#141D2B]/96 border border-[#D4A76A]/35 shadow-[0_12px_32px_rgba(2,6,23,0.42)] space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <span className="font-bold text-[13px] tracking-tight text-white block">
+                        Toplam Kapak Sayısı
+                      </span>
+                      <span className="text-[10.5px] text-slate-400">
+                        Bölme ve genişliği eşit kanatlara otomatik uyarlar
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 bg-[#0B1019] border border-white/15 rounded-xl p-0.5">
+                      <button
+                        type="button"
+                        data-testid="v11-door-count-dec-btn"
+                        disabled={currentTotalLeaves <= 0}
+                        onClick={() => handleApplyDoorCount(Math.max(0, currentTotalLeaves - 1))}
+                        className="w-7 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] disabled:opacity-35 text-white font-bold text-sm flex items-center justify-center cursor-pointer"
+                      >
+                        −
+                      </button>
+                      <span
+                        data-testid="v11-door-count-badge"
+                        className="min-w-[56px] text-center font-mono text-xs font-extrabold text-[#F5DFC0]"
+                      >
+                        {currentTotalLeaves} Kapak
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="v11-door-count-inc-btn"
+                        disabled={currentTotalLeaves >= 10}
+                        onClick={() => handleApplyDoorCount(Math.min(10, currentTotalLeaves + 1))}
+                        className="w-7 h-7 rounded-lg bg-[#D4A76A]/25 hover:bg-[#D4A76A]/45 disabled:opacity-35 text-[#F5DFC0] font-bold text-sm flex items-center justify-center cursor-pointer"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-7 gap-1">
+                    {[1, 2, 3, 4, 5, 6, 8].map((cnt) => {
+                      const isCur = currentTotalLeaves === cnt;
+                      return (
+                        <button
+                          key={cnt}
+                          type="button"
+                          data-testid={`v11-door-count-preset-${cnt}`}
+                          onClick={() => handleApplyDoorCount(cnt)}
+                          className={`py-1.5 rounded-xl text-[11px] font-mono font-bold border transition cursor-pointer ${
+                            isCur
+                              ? "bg-gradient-to-br from-[#2B231A] to-[#1B1611] border-[#D4A76A] text-[#F5DFC0] shadow-[0_0_12px_rgba(212,167,106,0.28)]"
+                              : "bg-white/[0.04] hover:bg-white/[0.10] border-white/10 text-slate-300 hover:text-white"
+                          }`}
+                        >
+                          {cnt}K
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className="p-3.5 rounded-2xl bg-[#141D2B]/96 border border-white/12 shadow-[0_12px_32px_rgba(2,6,23,0.42)] space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-[13px] tracking-tight text-white">
-                    Kapak Açılışı
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="w-5 h-5 rounded-full bg-sky-500/25 border border-sky-400/60 text-sky-200 text-[10px] font-extrabold flex items-center justify-center">
+                      1
+                    </span>
+                    <span className="font-bold text-[13px] tracking-tight text-white">
+                      Kapak Tipi &amp; Yönü
+                    </span>
+                  </div>
                   {activeModule.bays.length > 1 && (
                     <button
                       type="button"
@@ -198,12 +298,17 @@ export const InspectorDoorsTab: React.FC<InspectorDoorsTabProps> = React.memo((p
                       isKitchenCornerMod &&
                       !activeModule.templateId?.includes("blind") &&
                       !activeModule.templateId?.includes("diag");
-                    const list: Array<{ id: typeof curDoorType; label: string }> = [
+                    const list: Array<{ id: typeof curDoorType; label: string; disabled?: boolean; reason?: string }> = [
                       ...(isLCorner90 ? [{ id: "folding" as const, label: "90° Katlanır" }] : []),
                       { id: "double", label: "Çift" },
                       { id: "single_left", label: "Sol" },
                       { id: "single_right", label: "Sağ" },
-                      ...(canSlide ? [{ id: "sliding" as const, label: "Sürgü" }] : []),
+                      {
+                        id: "sliding",
+                        label: "Sürgü",
+                        disabled: !canSlide,
+                        reason: zone === "kitchen_wall" ? "Üst dolapta yok" : "≥90cm · 2+ bölme",
+                      },
                       ...(!isKitchenCornerMod ? [{ id: "tambour" as const, label: "Tambur" }] : []),
                       { id: "open", label: "Açık" },
                     ];
@@ -214,19 +319,26 @@ export const InspectorDoorsTab: React.FC<InspectorDoorsTabProps> = React.memo((p
                       <button
                         key={dt.id}
                         type="button"
+                        disabled={dt.disabled}
+                        title={dt.disabled ? dt.reason : dt.label}
                         onClick={() =>
                           dt.id === "folding"
                             ? onSetBayV4DoorConfig(safeBayIdx, { doorSystemId: "folding_side" })
                             : onSetBayDoorType(safeBayIdx, dt.id as "single_left" | "single_right" | "double" | "sliding" | "tambour" | "open")
                         }
-                        className={`py-2.5 px-1.5 rounded-xl border text-[11px] font-semibold transition cursor-pointer flex flex-col items-center justify-between gap-1 ${
-                          active
-                            ? "bg-[#162C4E]/95 text-white border-[#38BDF8] shadow-[0_0_20px_rgba(56,189,248,0.30)]"
-                            : "bg-[#1A2436]/85 hover:bg-[#222F45] text-slate-200 border-white/12 hover:border-white/25"
+                        className={`py-2 px-1.5 rounded-xl border text-[11px] font-semibold transition flex flex-col items-center justify-between gap-0.5 ${
+                          dt.disabled
+                            ? "opacity-40 cursor-not-allowed bg-[#111722] text-slate-500 border-white/5"
+                            : active
+                            ? "bg-[#162C4E]/95 text-white border-[#38BDF8] shadow-[0_0_20px_rgba(56,189,248,0.30)] cursor-pointer"
+                            : "bg-[#1A2436]/85 hover:bg-[#222F45] text-slate-200 border-white/12 hover:border-white/25 cursor-pointer"
                         }`}
                       >
                         <span className="flex items-center justify-center">{renderDoorTypeIcon(dt.id)}</span>
                         <span className="text-[11px] font-semibold tracking-tight">{dt.label}</span>
+                        {dt.disabled && dt.reason && (
+                          <span className="text-[8.5px] text-amber-300/80 leading-tight">{dt.reason}</span>
+                        )}
                       </button>
                     );
                   })}
@@ -322,43 +434,196 @@ export const InspectorDoorsTab: React.FC<InspectorDoorsTabProps> = React.memo((p
                     );
                   })()}
 
-                {activeModule.category === "kitchen_wall" && !isKitchenCornerMod && (
-                  <div className="pt-2 border-t border-[#F0ECE3] space-y-1.5">
-                    <div className="text-[10.5px] font-semibold text-[#57534E]">
-                      Üst Dolap Yukarı Kalkar Mekanizma (Blum AVENTOS)
+                {/* ADIM 2: AKILLI AÇILIŞ SİSTEMİ & MEKANİZMA (Yalnızca bu modül/kapak tipine uyumlu olanlar aktif!) */}
+                {(curDoorType !== "open" || hasExternalDrawersInActiveBay) && (() => {
+                  const isSlidingDoor = curDoorType === "sliding";
+                  const isTambourDoor = curDoorType === "tambour";
+                  const isUpperCabinet = activeModule.category === "kitchen_wall" || activeModule.position.y >= 1200;
+                  const isGolaActive = activeBay?.door?.handleCategory === "gola_profile";
+                  const canPocket = !isUpperCabinet && activeModule.dimensions.height >= 1600 && activeModule.dimensions.depth >= 560;
+                  const canFold = !isUpperCabinet && activeModule.dimensions.width >= 700;
+
+                  const techOptions = isTambourDoor
+                    ? [{ id: "soft_close" as const, label: "Dikey Tambur Rayı", sub: "Frenli sürgülü kepenk", disabled: false, reason: "" }]
+                    : isSlidingDoor
+                    ? [
+                        { id: "soft_close" as const, label: "Frenli Sürgü Rayı", sub: "Hettich Silent System", disabled: false, reason: "" },
+                        { id: "servo_electric" as const, label: "Motorlu Sürgü", sub: "Elektrikli kayar sistem", disabled: false, reason: "" },
+                      ]
+                    : [
+                        { id: "soft_close" as const, label: "Frenli (BLUMOTION)", sub: "Yumuşak kapanış", disabled: false, reason: "" },
+                        { id: "push_to_open" as const, label: "Bas-Aç (TIP-ON)", sub: "Kulpsuz dokunmatik", disabled: isGolaActive, reason: "Gola kanallı kapakta gerekmez" },
+                        { id: "push_to_open_soft_close" as const, label: "Bas-Aç + Frenli", sub: "TIP-ON BLUMOTION", disabled: isGolaActive, reason: "Gola kanallı kapakta gerekmez" },
+                        { id: "servo_electric" as const, label: "SERVO-DRIVE", sub: "Elektrikli tam açılım", disabled: false, reason: "" },
+                      ];
+
+                  return (
+                    <div className="pt-2.5 border-t border-white/10 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="w-5 h-5 rounded-full bg-sky-500/25 border border-sky-400/60 text-sky-200 text-[10px] font-extrabold flex items-center justify-center">
+                            2
+                          </span>
+                          <span className="text-[12px] font-bold text-white">
+                            Açılış Sistemi &amp; Mekanizma
+                          </span>
+                        </div>
+                        <span className="text-[9.5px] font-mono text-emerald-300">
+                          Uyumlu Seçenekler
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {techOptions.map((tech) => {
+                          const curTech = activeBay?.door?.openingTechnology || "soft_close";
+                          const isAct = curTech === tech.id;
+                          return (
+                            <button
+                              key={tech.id}
+                              type="button"
+                              disabled={tech.disabled}
+                              title={tech.disabled ? tech.reason : tech.label}
+                              onClick={() =>
+                                applyDoorPatchAcrossScope(
+                                  {
+                                    openingTechnology: tech.id,
+                                    ...(tech.id === "push_to_open" || tech.id === "push_to_open_soft_close"
+                                      ? {
+                                          handleType: "push_to_open",
+                                          handleCategory: "handleless_plain",
+                                          handleProfileId: "hnd_none",
+                                        }
+                                      : {}),
+                                  },
+                                  batchApplyDoorModelToModule,
+                                  batchApplyHandlesToAllModules
+                                )
+                              }
+                              className={`px-2 py-1.5 rounded-xl border text-left transition ${
+                                tech.disabled
+                                  ? "opacity-40 cursor-not-allowed bg-[#121824] border-white/5 text-slate-500"
+                                  : isAct
+                                  ? "bg-sky-500/20 border-sky-400 text-white shadow-[0_0_14px_rgba(56,189,248,0.22)] cursor-pointer"
+                                  : "bg-[#1A2436]/85 hover:bg-[#222F45] border-white/10 text-slate-200 cursor-pointer"
+                              }`}
+                            >
+                              <div className="text-[10.5px] font-bold leading-tight">{tech.label}</div>
+                              <div className="text-[9px] text-slate-400 mt-0.5">
+                                {tech.disabled ? tech.reason : tech.sub}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {isSlidingDoor && (
+                        <div className="space-y-1.5">
+                          <div className="text-[10.5px] font-semibold text-slate-300">
+                            Sürgü Ray Mekanizması
+                          </div>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {(
+                              [
+                                { sys: "sliding_top_hung", label: "Üstten Asma" },
+                                { sys: "sliding_bottom_rolling", label: "Alttan Raylı" },
+                                { sys: "sliding_coplanar", label: "Koplanar" },
+                              ] as const
+                            ).map((sl) => {
+                              const isSlAct = activeBay?.door?.doorSystemId === sl.sys;
+                              return (
+                                <button
+                                  key={sl.sys}
+                                  type="button"
+                                  onClick={() => onSetBayV4DoorConfig(safeBayIdx, { doorSystemId: sl.sys })}
+                                  className={`py-1.5 px-1.5 rounded-xl text-[10px] font-semibold border transition cursor-pointer ${
+                                    isSlAct
+                                      ? "bg-sky-500/20 border-sky-400 text-white"
+                                      : "bg-[#1A2436]/85 hover:bg-[#222F45] border-white/10 text-slate-200"
+                                  }`}
+                                >
+                                  {sl.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {isUpperCabinet && !isKitchenCornerMod && !isTambourDoor && (
+                        <div className="space-y-1.5">
+                          <div className="text-[10.5px] font-semibold text-slate-300">
+                            Üst Dolap Kalkar Mekanizması (Blum AVENTOS)
+                          </div>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {(
+                              [
+                                { sys: "lift_up_stay", type: "lift_up_stay", label: "Tek Kalkar (HK)" },
+                                { sys: "lift_bi_fold", type: "lift_bi_fold", label: "Katlanır (HF)" },
+                                { sys: "lift_parallel", type: "lift_parallel", label: "Paralel (HL)" },
+                              ] as const
+                            ).map((lf) => {
+                              const isLiftAct =
+                                activeBay?.door?.doorSystemId === lf.sys || curDoorType === lf.type;
+                              return (
+                                <button
+                                  key={lf.sys}
+                                  type="button"
+                                  onClick={() => onSetBayV4DoorConfig(safeBayIdx, { doorSystemId: lf.sys })}
+                                  className={`py-1.5 px-1.5 rounded-xl text-[10px] font-semibold border transition cursor-pointer ${
+                                    isLiftAct
+                                      ? "bg-sky-500/20 border-sky-400 text-white"
+                                      : "bg-[#1A2436]/85 hover:bg-[#222F45] border-white/10 text-slate-200"
+                                  }`}
+                                >
+                                  {lf.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {!isUpperCabinet && !isKitchenCornerMod && curDoorType !== "open" && !isSlidingDoor && !isTambourDoor && (
+                        <div className="space-y-1.5">
+                          <div className="text-[10.5px] font-semibold text-slate-300">
+                            Kapak Bini &amp; Menteşe Tipi
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {(
+                              [
+                                { sys: "hinged_single", label: "Tam Bini Menteşe", disabled: false, reason: "" },
+                                { sys: "hinged_inset", label: "İçten Bini (Inset)", disabled: isGolaActive, reason: "Gola ile uyumsuz" },
+                                { sys: "folding_side", label: "Katlanır (WingLine)", disabled: !canFold, reason: "Min. 70 cm en" },
+                                { sys: "pocket_retractable", label: "Pocket (REVEGO)", disabled: !canPocket, reason: "Boy dolap (≥160 cm)" },
+                              ] as const
+                            ).map((ms) => {
+                              const isAct = activeBay?.door?.doorSystemId === ms.sys;
+                              return (
+                                <button
+                                  key={ms.sys}
+                                  type="button"
+                                  disabled={ms.disabled}
+                                  title={ms.disabled ? ms.reason : ms.label}
+                                  onClick={() => onSetBayV4DoorConfig(safeBayIdx, { doorSystemId: ms.sys })}
+                                  className={`py-1.5 px-2 rounded-xl text-[10px] font-semibold border text-left transition ${
+                                    ms.disabled
+                                      ? "opacity-40 cursor-not-allowed bg-[#121824] border-white/5 text-slate-500"
+                                      : isAct
+                                      ? "bg-sky-500/20 border-sky-400 text-white cursor-pointer"
+                                      : "bg-[#1A2436]/85 hover:bg-[#222F45] border-white/10 text-slate-200 cursor-pointer"
+                                  }`}
+                                >
+                                  <div>{ms.label}</div>
+                                  {ms.disabled && <div className="text-[8.5px] text-amber-300/80">{ms.reason}</div>}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {(
-                        [
-                          { sys: "lift_up_stay", type: "lift_up_stay", label: "Tek Kalkar (HK)" },
-                          { sys: "lift_bi_fold", type: "lift_bi_fold", label: "Katlanır (HF)" },
-                          { sys: "lift_parallel", type: "lift_parallel", label: "Paralel (HL)" },
-                        ] as const
-                      ).map((lf) => {
-                        const isLiftAct =
-                          activeBay?.door?.doorSystemId === lf.sys || curDoorType === lf.type;
-                        return (
-                          <button
-                            key={lf.sys}
-                            type="button"
-                            onClick={() =>
-                              onSetBayV4DoorConfig(safeBayIdx, {
-                                doorSystemId: lf.sys,
-                              })
-                            }
-                            className={`py-1.5 px-1.5 rounded-xl text-[10.5px] font-semibold transition cursor-pointer ${
-                              isLiftAct
-                                ? "bg-[#141413] text-white"
-                                : "bg-[#FAF8F4] hover:bg-[#EAE3D5] border border-[#E5DFD3] text-[#44403C]"
-                            }`}
-                          >
-                            {lf.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {isKitchenCornerMod && activeModule.category !== "kitchen_wall" && (
                   <div className="pt-2 border-t border-[#F0ECE3] space-y-1.5">
@@ -454,53 +719,25 @@ export const InspectorDoorsTab: React.FC<InspectorDoorsTabProps> = React.memo((p
                 )}
               </div>
 
-              {customDoorOpen && (
-                <React.Suspense fallback={null}>
-                <CustomDoorSketchEditor
-                  defaultTarget={curDoorType === "open" && activeBay.drawers.length > 0 ? "drawer" : "door"}
-                  onCancel={() => setCustomDoorOpen(false)}
-                  onSave={(created) => {
-                    const nextList = [...customDoorProfiles, created];
-                    setCustomDoorProfiles(nextList);
-                    try {
-                      window.localStorage.setItem(
-                        "birim_custom_door_profiles_v1",
-                        JSON.stringify(nextList)
-                      );
-                    } catch {}
-                    setSelectedCustomDoorId(created.id);
-                    if (created.target === "drawer") {
-                      onUpdateCarcassConfig({
-                        drawerFrontProfile: created.baseProfile,
-                        customCadPolygon: created.customCadPolygon,
-                        customCadProfileName: created.label,
-                      });
-                    } else {
-                      applyDoorPatchAcrossScope(
-                        {
-                          crossSectionProfile: created.baseProfile,
-                          customCadPolygon: created.customCadPolygon,
-                          customCadProfileName: created.label,
-                          isGlassFramed: Boolean(created.isGlass),
-                        },
-                        batchApplyDoorModelToModule,
-                        batchApplyHandlesToAllModules
-                      );
-                    }
-                    setCustomDoorOpen(false);
-                  }}
-                />
-                </React.Suspense>
-              )}
 
               {(curDoorType !== "open" || activeBay.drawers.length > 0) && (() => {
                 const isDrawerMode =
                   (doorFrontSubTab === "drawer" && activeBay.drawers.length > 0) ||
                   curDoorType === "open";
-                const visibleProfiles = V11_DOOR_PROFILES.filter((pf) => {
-                  if (isDrawerMode) return pf.id !== "mirror_door" && pf.id !== "mirror_frameless";
+                const baseAllowedProfiles = V11_DOOR_PROFILES.filter((pf) => {
+                  if (isDrawerMode) {
+                    return (
+                      pf.id !== "mirror_door" &&
+                      pf.id !== "mirror_frameless" &&
+                      pf.id !== "bronze_tinted_mirror"
+                    );
+                  }
                   return pf.id !== "u_glass_open_top";
                 });
+                const visibleProfiles =
+                  profileGroupFilter === "all"
+                    ? baseAllowedProfiles
+                    : baseAllowedProfiles.filter((pf) => pf.group === profileGroupFilter);
                 const targetDrawer =
                   (selectedDrawerFrontId &&
                     activeBay.drawers.find((d) => d.id === selectedDrawerFrontId)) ||
@@ -616,6 +853,32 @@ export const InspectorDoorsTab: React.FC<InspectorDoorsTabProps> = React.memo((p
                         })}
                       </div>
                     )}
+
+                    {/* Kapak Modeli Kategori Filtreleri (26 Hazır Model) */}
+                    <div className="flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar">
+                      {(
+                        [
+                          { id: "all", label: `Tümü (${baseAllowedProfiles.length})` },
+                          { id: "modern", label: "Modern" },
+                          { id: "framed", label: "Çerçeveli" },
+                          { id: "textured", label: "Çıtalı & Derz" },
+                          { id: "glass_mirror", label: "Cam & Ayna" },
+                        ] as const
+                      ).map((gp) => (
+                        <button
+                          key={gp.id}
+                          type="button"
+                          onClick={() => setProfileGroupFilter(gp.id)}
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap border transition cursor-pointer ${
+                            profileGroupFilter === gp.id
+                              ? "bg-[#D4A76A]/22 border-[#D4A76A]/65 text-[#F5DFC0]"
+                              : "bg-white/[0.04] border-white/10 text-slate-300 hover:text-white"
+                          }`}
+                        >
+                          {gp.label}
+                        </button>
+                      ))}
+                    </div>
 
                     {/* Alternatif 1: 2-Column Perspective & Natural Card Grid */}
                     <div className="grid grid-cols-2 gap-2.5">
@@ -827,11 +1090,16 @@ export const InspectorDoorsTab: React.FC<InspectorDoorsTabProps> = React.memo((p
                 <div className="p-3.5 rounded-2xl bg-[#1B2331]/92 border border-white/14 shadow-[0_8px_24px_rgba(0,0,0,0.28)] space-y-3">
                   {/* Üst Başlık: Aktif Kulp & Kesit + Tümüne Eşitle + Özel Kulp */}
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[12.5px] text-slate-100">
-                      {curDoorType === "open" && hasExternalDrawersInActiveBay
-                        ? "Aktif Çekmece Kulbu & Kesit"
-                        : "Aktif Kulp & Kesit"}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="w-5 h-5 rounded-full bg-sky-500/25 border border-sky-400/60 text-sky-200 text-[10px] font-extrabold flex items-center justify-center">
+                        3
+                      </span>
+                      <span className="font-bold text-[12.5px] text-slate-100">
+                        {curDoorType === "open" && hasExternalDrawersInActiveBay
+                          ? "Çekmece Kulbu / Gola & Kesit"
+                          : "Kulp / Gola & Kesit"}
+                      </span>
+                    </div>
                     <div className="flex items-center gap-1.5">
                       {(activeModule.bays.length > 1 || mainModuleIndices.length > 1) && (
                         <button
@@ -869,7 +1137,15 @@ export const InspectorDoorsTab: React.FC<InspectorDoorsTabProps> = React.memo((p
 
                   {/* Seçili Kulp Sisteminin 3B Hero Kesit Önizlemesi */}
                   {(() => {
-                    const activeProfileId = activeBay?.door?.handleProfileId || "hnd_bar_160";
+                    const catFallbackId =
+                      activeBay?.door?.handleCategory === "j_pull"
+                        ? "hnd_j_pull"
+                        : activeBay?.door?.handleCategory === "gola_profile"
+                        ? "hnd_gola_profile"
+                        : activeBay?.door?.handleCategory === "handleless_plain"
+                        ? "hnd_none"
+                        : "hnd_bar_160";
+                    const activeProfileId = activeBay?.door?.handleProfileId || catFallbackId;
                     const activeHp =
                       handleProfiles.find((h) => h.id === activeProfileId || h.sku === activeProfileId) ||
                       handleProfiles[0];
@@ -970,19 +1246,28 @@ export const InspectorDoorsTab: React.FC<InspectorDoorsTabProps> = React.memo((p
                         ) {
                           return false;
                         }
+                        // Strict door-type <-> handle guardrails (her kapağa her kulp olmaz!)
+                        if (curDoorType === "sliding") {
+                          const slidingSafe =
+                            hp.category === "recessed_grip" ||
+                            hp.category === "edge_profile" ||
+                            hp.category === "handleless_plain";
+                          if (!slidingSafe) return false;
+                        }
+                        if (activeBay?.door?.doorSystemId === "hinged_inset" && hp.category === "gola_profile") {
+                          return false;
+                        }
+                        const isGolaOrIntegrated =
+                          hp.category === "gola_profile" ||
+                          hp.category === "j_pull" ||
+                          hp.category === "edge_profile" ||
+                          hp.category === "recessed_grip" ||
+                          hp.category === "handleless_plain";
                         if (handleFilterTab === "pull_handles") {
-                          return (
-                            hp.category !== "gola_profile" &&
-                            hp.category !== "j_pull" &&
-                            hp.category !== "handleless_plain"
-                          );
+                          return !isGolaOrIntegrated;
                         }
                         if (handleFilterTab === "gola_handleless") {
-                          return (
-                            hp.category === "gola_profile" ||
-                            hp.category === "j_pull" ||
-                            hp.category === "handleless_plain"
-                          );
+                          return isGolaOrIntegrated;
                         }
                         return true;
                       })
@@ -1071,6 +1356,63 @@ export const InspectorDoorsTab: React.FC<InspectorDoorsTabProps> = React.memo((p
                       );
                     })}
                   </div>
+
+                  {/* Bu dolap tipi için kilitli/uyumsuz sistemler — nedenleriyle şeffaf görünür */}
+                  {(() => {
+                    const lockedItems = handleProfiles
+                      .filter((hp) => {
+                        const isGolaOrIntegrated =
+                          hp.category === "gola_profile" ||
+                          hp.category === "j_pull" ||
+                          hp.category === "edge_profile" ||
+                          hp.category === "recessed_grip" ||
+                          hp.category === "handleless_plain";
+                        if (handleFilterTab === "pull_handles" && isGolaOrIntegrated) return false;
+                        if (handleFilterTab === "gola_handleless" && !isGolaOrIntegrated) return false;
+                        if (curDoorType === "sliding") {
+                          const slidingSafe =
+                            hp.category === "recessed_grip" ||
+                            hp.category === "edge_profile" ||
+                            hp.category === "handleless_plain";
+                          if (!slidingSafe) return true;
+                        }
+                        if (activeBay?.door?.doorSystemId === "hinged_inset" && hp.category === "gola_profile") {
+                          return true;
+                        }
+                        return !isHandleProfileCompatibleWithModuleBay(hp.id, hp.category, activeModule, safeBayIdx);
+                      })
+                      .map((hp) => {
+                        const evalRes = evaluateHandleProfileForModuleBay(hp.id, hp.category, activeModule, safeBayIdx);
+                        const reason =
+                          curDoorType === "sliding"
+                            ? "Sürgülü kapakta çıkıntılı kulp/Gola kullanılamaz"
+                            : activeBay?.door?.doorSystemId === "hinged_inset" && hp.category === "gola_profile"
+                            ? "İçten bini (Inset) kapakta Gola kullanılamaz"
+                            : evalRes.reasonTr || "Bu modül tipiyle uyumsuz";
+                        const meta = getHandleCrossSectionMeta(hp.id, String(hp.category), hp.name);
+                        return { hp, meta, reason };
+                      });
+                    if (lockedItems.length === 0) return null;
+                    return (
+                      <details className="rounded-xl bg-[#111824]/80 border border-white/10 px-2.5 py-2 text-[10.5px]">
+                        <summary className="cursor-pointer select-none font-semibold text-slate-400 hover:text-slate-200 flex items-center justify-between">
+                          <span>Bu Dolaba Uyumlu Olmayan Sistemler ({lockedItems.length})</span>
+                          <span className="text-[9.5px] font-mono text-amber-300/80">Neden kilitli?</span>
+                        </summary>
+                        <div className="mt-2 grid grid-cols-1 gap-1.5 max-h-[210px] overflow-y-auto pr-0.5">
+                          {lockedItems.map(({ hp, meta, reason }) => (
+                            <div
+                              key={hp.id}
+                              className="px-2.5 py-1.5 rounded-lg bg-white/[0.03] border border-white/8 opacity-75"
+                            >
+                              <div className="text-[10.5px] font-semibold text-slate-300">{meta.shortTitle}</div>
+                              <div className="text-[9.5px] text-amber-300/85 mt-0.5 leading-snug">{reason}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    );
+                  })()}
 
                   {/* Kulp Metal Rengi / Yüzeyi */}
                   <div className="pt-2 border-t border-white/10 space-y-2">
@@ -1254,6 +1596,52 @@ export const InspectorDoorsTab: React.FC<InspectorDoorsTabProps> = React.memo((p
               )}
             </>
           )}
+              {customDoorOpen && (
+                <React.Suspense fallback={null}>
+                <CustomDoorSketchEditor
+                  defaultTarget={curDoorType === "open" && activeBay.drawers.length > 0 ? "drawer" : "door"}
+                  initialZones={activeBay.door.surfaceMillingZones || activeModule.carcass.surfaceMillingZones}
+                  initialRouterBitId={activeBay.door.activeRouterBitId || activeModule.carcass.activeRouterBitId}
+                  initialDoorWidthMm={Math.max(300, Math.round(activeModule.dimensions.width / Math.max(1, activeModule.bays.length)) - 4)}
+                  initialDoorHeightMm={Math.max(240, activeModule.dimensions.height - (activeModule.carcass.plinthHeight || 0) - 4)}
+                  onCancel={() => setCustomDoorOpen(false)}
+                  onSave={(created) => {
+                    const nextList = [...customDoorProfiles, created];
+                    setCustomDoorProfiles(nextList);
+                    try {
+                      window.localStorage.setItem(
+                        "birim_custom_door_profiles_v1",
+                        JSON.stringify(nextList)
+                      );
+                    } catch {}
+                    setSelectedCustomDoorId(created.id);
+                    if (created.target === "drawer") {
+                      onUpdateCarcassConfig({
+                        drawerFrontProfile: created.baseProfile,
+                        customCadPolygon: created.customCadPolygon,
+                        customCadProfileName: created.label,
+                        surfaceMillingZones: created.surfaceMillingZones,
+                        activeRouterBitId: created.activeRouterBitId,
+                      });
+                    } else {
+                      applyDoorPatchAcrossScope(
+                        {
+                          crossSectionProfile: created.baseProfile,
+                          customCadPolygon: created.customCadPolygon,
+                          customCadProfileName: created.label,
+                          surfaceMillingZones: created.surfaceMillingZones,
+                          activeRouterBitId: created.activeRouterBitId,
+                          isGlassFramed: Boolean(created.isGlass),
+                        },
+                        batchApplyDoorModelToModule,
+                        batchApplyHandlesToAllModules
+                      );
+                    }
+                    setCustomDoorOpen(false);
+                  }}
+                />
+                </React.Suspense>
+              )}
     </>
   );
 });

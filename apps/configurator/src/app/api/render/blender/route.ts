@@ -6,6 +6,8 @@ import path from "path";
 import crypto from "crypto";
 import {
   TenantSecurityError,
+  assertSameOriginMutation,
+  assertTenantPermissionAndEntitlement,
   checkTenantRateLimit,
   recordTenantAuditEvent,
   resolveTenantRequestContext,
@@ -238,8 +240,10 @@ function runBlenderProcess(
 export async function POST(request: NextRequest): Promise<NextResponse> {
   let tenantCtx;
   try {
+    assertSameOriginMutation(request);
     tenantCtx = resolveTenantRequestContext(request);
     checkTenantRateLimit(tenantCtx.tenantId, "blender_render", 20);
+    assertTenantPermissionAndEntitlement(tenantCtx, "project:write");
   } catch (err) {
     if (err instanceof TenantSecurityError) {
       return NextResponse.json(

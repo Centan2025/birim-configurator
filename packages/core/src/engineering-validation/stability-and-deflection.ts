@@ -60,6 +60,7 @@ export interface RemediationProposal {
     | "convert_high_drawers_to_shelves"
     | "switch_high_drawers_to_push_open"
     | "auto_notch_obstacles"
+    | "add_bay_to_module"
     | "resize_before_obstacle";
   patchPayload: Record<string, number | string | boolean>;
 }

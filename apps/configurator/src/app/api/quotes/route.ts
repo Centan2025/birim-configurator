@@ -12,7 +12,7 @@ import { generateBOMForProject } from "@birim/manufacturing";
 import { calculateProjectPrice } from "@birim/pricing";
 import { generateQrCodeSvg } from "../../../lib/qr-svg";
 import { encodeSharePayloadBase64Url } from "../../../lib/quote-codec";
-import { generateShortQuoteCode, saveVerifiedQuote } from "../../../lib/server-quote-store";
+import { computeStatelessShareHmac, generateShortQuoteCode, saveVerifiedQuote } from "../../../lib/server-quote-store";
 import {
   clampAuthoritativeDiscountPercent,
   sanitizeProjectForServerPricing,
@@ -182,11 +182,18 @@ export async function POST(req: NextRequest) {
     const origin =
       req.nextUrl?.origin || `https://${ctx.profile.brand.customDomain || "app.modul.studio"}`;
     const shortShareUrl = `${origin}/p/${saved.code}`;
+    const canonicalProjectJson = JSON.stringify(cleanProject);
+    const statelessSig = computeStatelessShareHmac({
+      code: saved.code,
+      tenantId: ctx.tenantId,
+      verifiedTotalEur: saved.serverVerifiedDiscountedTotalEur,
+      projectJson: canonicalProjectJson,
+    });
     const statelessShareToken = encodeSharePayloadBase64Url({
       code: saved.code,
       tenantId: ctx.tenantId,
       verifiedTotalEur: saved.serverVerifiedDiscountedTotalEur,
-      sig: saved.hmacSignature.slice(0, 16),
+      sig: statelessSig,
       project: cleanProject,
     });
     const qrSvg = generateQrCodeSvg(shortShareUrl, {

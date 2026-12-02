@@ -146,6 +146,7 @@ export function hasSinkOrCooktopAppliance(module: ModuleInstance): boolean {
 }
 
 export interface GenerateBOMOptions {
+  precomputedUnifiedEngineering?: ReturnType<typeof import("@birim/core").evaluateUnifiedEngineeringModel>;
   skipSyncNesting?: boolean;
   sheetConfig?: import("../sheet-nesting").SheetDimension;
 }

@@ -113,6 +113,60 @@ function buildSideBeamNotchContour(
  * Applies true 3D + CNC + BOM notching to cabinet components when a module intersects
  * wall columns (`column`, `protrusion`) or overhead ceiling beams (`beam`).
  */
+/**
+ * Builds a 2D [x, y] polygon contour for a vertical X-Y panel (back panel or front door, width cw, height ch)
+ * notched at its top-left, top-right, or top-mid around an overhead ceiling beam.
+ */
+function buildFrontOrBackBeamNotchContour(
+  cw: number,
+  ch: number,
+  nx1: number,
+  nx2: number,
+  ny1: number
+): [number, number][] | undefined {
+  const x1 = Math.max(0, Math.min(cw, Math.round(nx1)));
+  const x2 = Math.max(0, Math.min(cw, Math.round(nx2)));
+  const yCut = Math.max(120, Math.min(ch - 15, Math.round(ny1)));
+  if (x2 - x1 < 10 || yCut >= ch - 15) return undefined;
+
+  // Top-left corner beam notch
+  if (x1 <= 20 && x2 < cw - 30) {
+    return [
+      [0, 0],
+      [cw, 0],
+      [cw, ch],
+      [x2, ch],
+      [x2, yCut],
+      [0, yCut],
+    ];
+  }
+  // Top-right corner beam notch
+  if (x2 >= cw - 20 && x1 > 30) {
+    return [
+      [0, 0],
+      [cw, 0],
+      [cw, yCut],
+      [x1, yCut],
+      [x1, ch],
+      [0, ch],
+    ];
+  }
+  // Top-mid U-notch
+  if (x1 > 20 && x2 < cw - 20) {
+    return [
+      [0, 0],
+      [cw, 0],
+      [cw, ch],
+      [x2, ch],
+      [x2, yCut],
+      [x1, yCut],
+      [x1, ch],
+      [0, ch],
+    ];
+  }
+  return undefined;
+}
+
 export function applyStructuralObstacleNotchesToComponents(
   components: ComponentGeometry[],
   module: ModuleInstance,
@@ -206,16 +260,31 @@ export function applyStructuralObstacleNotchesToComponents(
           continue;
         }
 
-        // 1b. Top panel -> step forward + add lowered beam-underside top panel & vertical riser
+        // 1b. Top panel -> L-notch partial rear beam, or step forward/down + add lowered beam-underside top & vertical riser
         if (comp.role === "carcass_top") {
+          const underY = Math.max(T, beamBottomY - T);
+          const riserH = Math.max(20, Math.round(cy2 - beamBottomY));
           if (isRearBeam) {
-            const frontD = Math.max(60, Math.round(cz2 - lz2));
-            comp.position = { ...comp.position, z: lz2 };
-            comp.dimensions = { ...comp.dimensions, depth: frontD };
-
+            const coversFullW = lx1 <= cx1 + 25 && lx2 >= cx2 - 25;
             const stepW = Math.max(40, Math.round(Math.min(cx2, lx2) - Math.max(cx1, lx1)));
             const stepX = Math.max(cx1, lx1);
-            const underY = Math.max(T, beamBottomY - T);
+            if (coversFullW) {
+              const frontD = Math.max(60, Math.round(cz2 - lz2));
+              comp.position = { ...comp.position, z: lz2 };
+              comp.dimensions = { ...comp.dimensions, depth: frontD };
+            } else {
+              const topContour = buildHorizontalNotchContour(
+                comp.dimensions.width,
+                comp.dimensions.depth,
+                lx1 - cx1,
+                lx2 - cx1,
+                lz2 - cz1
+              );
+              if (topContour) {
+                comp.polygonContourMm = topContour;
+                comp.thicknessAxis = "y";
+              }
+            }
             extraComponents.push(
               {
                 id: `${module.id}_beam_step_top_${nIdx}`,
@@ -231,11 +300,7 @@ export function applyStructuralObstacleNotchesToComponents(
                 id: `${module.id}_beam_step_riser_${nIdx}`,
                 role: "carcass_back",
                 label: `Kiriş Kademesi Alın Kapatma (${n.obstacleName})`,
-                dimensions: {
-                  width: stepW,
-                  height: Math.max(20, Math.round(cy1 - beamBottomY)),
-                  depth: T,
-                },
+                dimensions: { width: stepW, height: riserH, depth: T },
                 position: { x: stepX, y: beamBottomY, z: lz2 },
                 materialId: bodyMatId,
                 isManufacturablePanel: true,
@@ -243,46 +308,112 @@ export function applyStructuralObstacleNotchesToComponents(
               }
             );
           } else if (isFullDepthBeam) {
-            // Drop top panel under full-depth beam if beam covers whole width; else notch X
+            // Drop top panel under full-depth beam if beam covers whole width; else notch X + vertical cheek
             if (lx1 <= cx1 + 20 && lx2 >= cx2 - 20) {
-              comp.position = { ...comp.position, y: Math.max(T, beamBottomY - T) };
+              comp.position = { ...comp.position, y: underY };
             } else if (lx1 <= cx1 + 20) {
               const trimW = Math.round(lx2 - cx1);
               comp.position = { ...comp.position, x: lx2 };
               comp.dimensions = { ...comp.dimensions, width: Math.max(40, comp.dimensions.width - trimW) };
-              extraComponents.push({
-                id: `${module.id}_beam_step_top_l_${nIdx}`,
-                role: "carcass_top",
-                label: `Kiriş Altı Üst Tabla (${n.obstacleName})`,
-                dimensions: { width: Math.max(40, trimW), height: T, depth: comp.dimensions.depth },
-                position: { x: cx1, y: Math.max(T, beamBottomY - T), z: cz1 },
-                materialId: bodyMatId,
-                isManufacturablePanel: true,
-                thicknessAxis: "y",
-              });
+              extraComponents.push(
+                {
+                  id: `${module.id}_beam_step_top_l_${nIdx}`,
+                  role: "carcass_top",
+                  label: `Kiriş Altı Üst Tabla (${n.obstacleName})`,
+                  dimensions: { width: Math.max(40, trimW), height: T, depth: comp.dimensions.depth },
+                  position: { x: cx1, y: underY, z: cz1 },
+                  materialId: bodyMatId,
+                  isManufacturablePanel: true,
+                  thicknessAxis: "y",
+                },
+                {
+                  id: `${module.id}_beam_step_cheek_l_${nIdx}`,
+                  role: "carcass_divider",
+                  label: `Kiriş Kademesi Yan Kapatma (${n.obstacleName})`,
+                  dimensions: { width: T, height: riserH, depth: comp.dimensions.depth },
+                  position: { x: lx2, y: beamBottomY, z: cz1 },
+                  materialId: bodyMatId,
+                  isManufacturablePanel: true,
+                  thicknessAxis: "x",
+                }
+              );
             } else if (lx2 >= cx2 - 20) {
               const trimW = Math.round(cx2 - lx1);
               comp.dimensions = { ...comp.dimensions, width: Math.max(40, comp.dimensions.width - trimW) };
-              extraComponents.push({
-                id: `${module.id}_beam_step_top_r_${nIdx}`,
-                role: "carcass_top",
-                label: `Kiriş Altı Üst Tabla (${n.obstacleName})`,
-                dimensions: { width: Math.max(40, trimW), height: T, depth: comp.dimensions.depth },
-                position: { x: lx1, y: Math.max(T, beamBottomY - T), z: cz1 },
-                materialId: bodyMatId,
-                isManufacturablePanel: true,
-                thicknessAxis: "y",
-              });
+              extraComponents.push(
+                {
+                  id: `${module.id}_beam_step_top_r_${nIdx}`,
+                  role: "carcass_top",
+                  label: `Kiriş Altı Üst Tabla (${n.obstacleName})`,
+                  dimensions: { width: Math.max(40, trimW), height: T, depth: comp.dimensions.depth },
+                  position: { x: lx1, y: underY, z: cz1 },
+                  materialId: bodyMatId,
+                  isManufacturablePanel: true,
+                  thicknessAxis: "y",
+                },
+                {
+                  id: `${module.id}_beam_step_cheek_r_${nIdx}`,
+                  role: "carcass_divider",
+                  label: `Kiriş Kademesi Yan Kapatma (${n.obstacleName})`,
+                  dimensions: { width: T, height: riserH, depth: comp.dimensions.depth },
+                  position: { x: Math.max(0, lx1 - T), y: beamBottomY, z: cz1 },
+                  materialId: bodyMatId,
+                  isManufacturablePanel: true,
+                  thicknessAxis: "x",
+                }
+              );
             }
           }
           continue;
         }
 
-        // 1c. Back panel -> trim top height cleanly underneath the beam
+        // 1c. Back panel -> L-notch corner for partial-width beams, or trim full height underneath wide beams
         if (comp.role === "carcass_back") {
-          const newH = Math.max(80, Math.floor(beamBottomY - T - cy1));
-          if (newH < comp.dimensions.height) {
-            comp.dimensions = { ...comp.dimensions, height: newH };
+          const backContour = buildFrontOrBackBeamNotchContour(
+            comp.dimensions.width,
+            comp.dimensions.height,
+            lx1 - cx1,
+            lx2 - cx1,
+            beamBottomY - cy1
+          );
+          if (backContour) {
+            comp.polygonContourMm = backContour;
+            comp.thicknessAxis = "z";
+          } else {
+            const newH = Math.max(80, Math.floor(beamBottomY - T - cy1));
+            if (newH < comp.dimensions.height) {
+              comp.dimensions = { ...comp.dimensions, height: newH };
+            }
+          }
+          continue;
+        }
+
+        // 1f. Front doors & sliding doors -> trim height or CNC L-notch around front/full-depth ceiling beams!
+        if (
+          comp.role === "door_left" ||
+          comp.role === "door_right" ||
+          comp.role === "door_sliding" ||
+          comp.role === "drawer_front"
+        ) {
+          const safeDoorTopY = beamBottomY - 4;
+          if (lx1 <= cx1 + 15 && lx2 >= cx2 - 15) {
+            const newH = Math.max(120, Math.floor(safeDoorTopY - cy1));
+            if (newH < comp.dimensions.height) {
+              comp.dimensions = { ...comp.dimensions, height: newH };
+              comp.polygonContourMm = undefined;
+            }
+          } else {
+            const doorContour = buildFrontOrBackBeamNotchContour(
+              comp.dimensions.width,
+              comp.dimensions.height,
+              lx1 - cx1,
+              lx2 - cx1,
+              safeDoorTopY - cy1
+            );
+            if (doorContour) {
+              comp.polygonContourMm = doorContour;
+              comp.thicknessAxis = "z";
+            }
           }
           continue;
         }
@@ -305,6 +436,38 @@ export function applyStructuralObstacleNotchesToComponents(
             comp.position = { ...comp.position, y: safeRailY };
             comp.supportStemHeightMm = Math.max(0, Math.round(beamBottomY - T - (safeRailY + 12.5)));
           }
+          continue;
+        }
+
+        // 1g. End panels overlapping beam -> notch or shorten just like side panels
+        if (comp.role === "end_panel") {
+          if (isFullDepthBeam) {
+            comp.dimensions = { ...comp.dimensions, height: Math.max(120, Math.floor(beamBottomY - cy1)) };
+            comp.polygonContourMm = undefined;
+          } else {
+            const epContour = buildSideBeamNotchContour(
+              comp.dimensions.depth,
+              comp.dimensions.height,
+              lz1 - cz1,
+              lz2 - cz1,
+              beamBottomY - cy1
+            );
+            if (epContour) {
+              comp.polygonContourMm = epContour;
+              comp.thicknessAxis = "x";
+            }
+          }
+          continue;
+        }
+
+        // 1h. Remove floating brackets, hangers, pins & non-panel hardware inside beam cutout
+        if (
+          !comp.isManufacturablePanel ||
+          comp.role === "special_fitting" ||
+          comp.role === "door_hinge" ||
+          comp.role === "led_strip"
+        ) {
+          removeIds.add(comp.id);
           continue;
         }
       }
@@ -361,10 +524,11 @@ export function applyStructuralObstacleNotchesToComponents(
           continue;
         }
 
-        // 2b. Side panels & vertical dividers intersecting the column -> step rear edge forward past column
+        // 2b. Side panels, end panels & vertical dividers intersecting the column -> step rear edge forward past column
         if (
           comp.role === "carcass_side_left" ||
           comp.role === "carcass_side_right" ||
+          comp.role === "end_panel" ||
           comp.role === "carcass_divider" ||
           comp.role === "carcass_sub_divider"
         ) {
@@ -374,27 +538,27 @@ export function applyStructuralObstacleNotchesToComponents(
           continue;
         }
 
-        // 2c. Back panel -> trim/split around column + build full 18 mm body-material U-boxing (mid-column) or L-boxing (corner column) so the raw column is 100% concealed when doors open
+        // 2c. Back panel -> trim/split cleanly outside column + build 100% FLUSH 18 mm L-boxing / U-boxing (outer faces strictly on x=lx1/lx2 & z=notchDepth so zero overhang step!)
         if (comp.role === "carcass_back") {
           const backT = Math.max(4, comp.dimensions.depth);
           const plinthH = module.carcass.plinthHeight ?? 80;
           const boxBottomY = Math.max(cy1, plinthH + T);
           const boxTopY = Math.min(cy2, H - T);
           const boxH = Math.max(80, Math.round(boxTopY - boxBottomY));
-          const cheekD = Math.max(20, Math.round(notchDepth - T));
+          const cheekD = Math.max(20, Math.round(notchDepth));
 
           if (isLeftCorner) {
-            const cutW = Math.max(0, Math.round(lx2 - cx1));
+            const cutW = Math.max(0, Math.round(lx2 + T - cx1));
             if (comp.dimensions.width - cutW >= 40) {
-              comp.position = { ...comp.position, x: lx2 };
+              comp.position = { ...comp.position, x: lx2 + T };
               comp.dimensions = { ...comp.dimensions, width: comp.dimensions.width - cutW };
               extraComponents.push(
                 {
                   id: `${module.id}_col_u_front_${nIdx}`,
                   role: "carcass_divider",
                   label: `Kolon L-Kapama Ön Paneli (${n.obstacleName})`,
-                  dimensions: { width: Math.max(20, Math.round(lx2 - T)), height: boxH, depth: T },
-                  position: { x: T, y: boxBottomY, z: Math.max(0, notchDepth - T) },
+                  dimensions: { width: Math.max(20, Math.round(lx2)), height: boxH, depth: T },
+                  position: { x: T, y: boxBottomY, z: notchDepth },
                   materialId: bodyMatId,
                   isManufacturablePanel: true,
                   thicknessAxis: "z",
@@ -404,7 +568,7 @@ export function applyStructuralObstacleNotchesToComponents(
                   role: "carcass_divider",
                   label: `Kolon L-Kapama Yan Paneli (${n.obstacleName})`,
                   dimensions: { width: T, height: boxH, depth: cheekD },
-                  position: { x: Math.max(T, lx2 - T), y: boxBottomY, z: 0 },
+                  position: { x: lx2, y: boxBottomY, z: 0 },
                   materialId: bodyMatId,
                   isManufacturablePanel: true,
                   thicknessAxis: "x",
@@ -412,7 +576,7 @@ export function applyStructuralObstacleNotchesToComponents(
               );
             }
           } else if (isRightCorner) {
-            const cutW = Math.max(0, Math.round(cx2 - lx1));
+            const cutW = Math.max(0, Math.round(cx2 - (lx1 - T)));
             if (comp.dimensions.width - cutW >= 40) {
               comp.dimensions = { ...comp.dimensions, width: comp.dimensions.width - cutW };
               extraComponents.push(
@@ -420,8 +584,8 @@ export function applyStructuralObstacleNotchesToComponents(
                   id: `${module.id}_col_u_front_${nIdx}`,
                   role: "carcass_divider",
                   label: `Kolon L-Kapama Ön Paneli (${n.obstacleName})`,
-                  dimensions: { width: Math.max(20, Math.round(W - T - lx1)), height: boxH, depth: T },
-                  position: { x: lx1, y: boxBottomY, z: Math.max(0, notchDepth - T) },
+                  dimensions: { width: Math.max(20, Math.round(W - T - (lx1 - T))), height: boxH, depth: T },
+                  position: { x: Math.max(T, lx1 - T), y: boxBottomY, z: notchDepth },
                   materialId: bodyMatId,
                   isManufacturablePanel: true,
                   thicknessAxis: "z",
@@ -431,7 +595,7 @@ export function applyStructuralObstacleNotchesToComponents(
                   role: "carcass_divider",
                   label: `Kolon L-Kapama Yan Paneli (${n.obstacleName})`,
                   dimensions: { width: T, height: boxH, depth: cheekD },
-                  position: { x: lx1, y: boxBottomY, z: 0 },
+                  position: { x: Math.max(T, lx1 - T), y: boxBottomY, z: 0 },
                   materialId: bodyMatId,
                   isManufacturablePanel: true,
                   thicknessAxis: "x",
@@ -439,19 +603,18 @@ export function applyStructuralObstacleNotchesToComponents(
               );
             }
           } else if (isMidColumn) {
-            const leftW = Math.round(lx1 - cx1);
-            const rightW = Math.round(cx2 - lx2);
+            const leftW = Math.round(lx1 - T - cx1);
+            const rightW = Math.round(cx2 - (lx2 + T));
             if (leftW >= 40 && rightW >= 40) {
               comp.dimensions = { ...comp.dimensions, width: leftW };
-              // Complete 3-sided U-boxing (Left Cheek + Front Face + Right Cheek) in 18 mm cabinet body material!
-              const uFrontW = Math.max(20, Math.round(lx2 - lx1));
+              const uFrontW = Math.max(20, Math.round(lx2 - lx1 + 2 * T));
               extraComponents.push(
                 {
                   id: `${comp.id}_right_split_${nIdx}`,
                   role: "carcass_back",
                   label: `${comp.label} (Sağ Bölüm)`,
                   dimensions: { width: rightW, height: comp.dimensions.height, depth: backT },
-                  position: { x: lx2, y: cy1, z: cz1 },
+                  position: { x: lx2 + T, y: cy1, z: cz1 },
                   materialId: comp.materialId,
                   isManufacturablePanel: true,
                   thicknessAxis: "z",
@@ -461,7 +624,7 @@ export function applyStructuralObstacleNotchesToComponents(
                   role: "carcass_divider",
                   label: `Kolon U-Kapama Sol Yan (${n.obstacleName})`,
                   dimensions: { width: T, height: boxH, depth: cheekD },
-                  position: { x: lx1, y: boxBottomY, z: 0 },
+                  position: { x: Math.max(T, lx1 - T), y: boxBottomY, z: 0 },
                   materialId: bodyMatId,
                   isManufacturablePanel: true,
                   thicknessAxis: "x",
@@ -471,7 +634,7 @@ export function applyStructuralObstacleNotchesToComponents(
                   role: "carcass_divider",
                   label: `Kolon U-Kapama Ön Yüz (${n.obstacleName})`,
                   dimensions: { width: uFrontW, height: boxH, depth: T },
-                  position: { x: lx1, y: boxBottomY, z: Math.max(0, notchDepth - T) },
+                  position: { x: Math.max(T, lx1 - T), y: boxBottomY, z: notchDepth },
                   materialId: bodyMatId,
                   isManufacturablePanel: true,
                   thicknessAxis: "z",
@@ -481,7 +644,7 @@ export function applyStructuralObstacleNotchesToComponents(
                   role: "carcass_divider",
                   label: `Kolon U-Kapama Sağ Yan (${n.obstacleName})`,
                   dimensions: { width: T, height: boxH, depth: cheekD },
-                  position: { x: Math.max(lx1, lx2 - T), y: boxBottomY, z: 0 },
+                  position: { x: lx2, y: boxBottomY, z: 0 },
                   materialId: bodyMatId,
                   isManufacturablePanel: true,
                   thicknessAxis: "x",
@@ -492,7 +655,7 @@ export function applyStructuralObstacleNotchesToComponents(
           continue;
         }
 
-        // 2d. Drawers overlapping the column -> step back drawer box & runner depth cleanly in front of column
+        // 2d. Drawers overlapping the column -> step back drawer box & runner depth cleanly in front of column + L-kapama thickness
         if (
           comp.role === "drawer_box" ||
           comp.role === "drawer_side_left" ||
@@ -500,7 +663,7 @@ export function applyStructuralObstacleNotchesToComponents(
           comp.role === "drawer_bottom" ||
           comp.role === "drawer_slide"
         ) {
-          const safeFrontZ = notchDepth + 15;
+          const safeFrontZ = notchDepth + T + 12;
           if (cz1 < safeFrontZ && cz2 - safeFrontZ >= 160) {
             comp.position = { ...comp.position, z: safeFrontZ };
             comp.dimensions = { ...comp.dimensions, depth: Math.round(cz2 - safeFrontZ) };
@@ -508,7 +671,7 @@ export function applyStructuralObstacleNotchesToComponents(
           continue;
         }
         if (comp.role === "drawer_back") {
-          const safeFrontZ = notchDepth + 15;
+          const safeFrontZ = notchDepth + T + 12;
           if (cz1 < safeFrontZ) {
             comp.position = { ...comp.position, z: safeFrontZ };
           }
@@ -517,9 +680,71 @@ export function applyStructuralObstacleNotchesToComponents(
 
         // 2e. Hanging rail colliding with column -> shift forward into clear front zone
         if (comp.role === "hanging_rail") {
-          const clearZ = Math.min(D - 45, Math.max(cz1, notchDepth + 35));
+          const clearZ = Math.min(D - 45, Math.max(cz1, notchDepth + T + 30));
           comp.position = { ...comp.position, z: clearZ };
           continue;
+        }
+
+        // 2f. Plinth pieces inside column notch -> trim or remove cleanly
+        if (comp.role === "plinth") {
+          if (comp.dimensions.width > comp.dimensions.depth) {
+            if (isLeftCorner && cx2 > lx2 + 40) {
+              const trim = Math.round(lx2 - cx1);
+              if (trim > 0) {
+                comp.position = { ...comp.position, x: lx2 };
+                comp.dimensions = { ...comp.dimensions, width: comp.dimensions.width - trim };
+              }
+            } else if (isRightCorner && cx1 < lx1 - 40) {
+              comp.dimensions = { ...comp.dimensions, width: Math.max(40, Math.round(lx1 - cx1)) };
+            } else {
+              removeIds.add(comp.id);
+            }
+          } else if (cz2 > notchDepth + 40) {
+            comp.position = { ...comp.position, z: notchDepth };
+            comp.dimensions = { ...comp.dimensions, depth: Math.round(cz2 - notchDepth) };
+          } else {
+            removeIds.add(comp.id);
+          }
+          continue;
+        }
+
+        // 2g. Remove ALL floating brackets, wall hangers, anti-tip L-brackets, shelf pins & non-panel hardware inside the column notch!
+        if (
+          !comp.isManufacturablePanel ||
+          comp.role === "special_fitting" ||
+          comp.role === "door_hinge" ||
+          comp.role === "led_strip"
+        ) {
+          removeIds.add(comp.id);
+          continue;
+        }
+      }
+
+      // 2h. Extra cleanup pass (15mm proximity margin) so wall-mount L-brackets / shelf pins mounted right on the cut edge never poke into the empty column notch
+      for (const comp of components) {
+        if (removeIds.has(comp.id)) continue;
+        if (
+          comp.isManufacturablePanel &&
+          comp.role !== "special_fitting" &&
+          comp.role !== "led_strip"
+        ) {
+          continue;
+        }
+        const cx1 = comp.position.x;
+        const cx2 = cx1 + comp.dimensions.width;
+        const cy1 = comp.position.y;
+        const cy2 = cy1 + comp.dimensions.height;
+        const cz1 = comp.position.z;
+        const cz2 = cz1 + comp.dimensions.depth;
+        if (
+          cx1 < lx2 + 15 &&
+          cx2 > lx1 - 15 &&
+          cy1 < ly2 + 15 &&
+          cy2 > ly1 - 15 &&
+          cz1 < notchDepth + 15 &&
+          cz2 > lz1 - 15
+        ) {
+          removeIds.add(comp.id);
         }
       }
     }

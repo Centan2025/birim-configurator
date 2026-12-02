@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
         companyLegalName: body.companyLegalName || body.companyDisplayName || "Yeni Mobilya A.Ş.",
         slug: body.slug || `firma-${Date.now()}`,
         ownerFullName: body.fullName || "Firma Yöneticisi",
-        ownerEmail: body.email || `kurucu@${Date.now()}.modul.studio`,
+        ownerEmail: (body.email || "").trim(),
         password: body.password,
         planId: body.planId || "starter",
         currency: body.currency || "TRY",
@@ -168,10 +168,14 @@ export async function POST(req: NextRequest) {
           400
         );
       }
+      const existingClaims = verifyTenantSessionToken(
+        req.headers.get("x-modul-session-token") || extractCookieValue(req.headers.get("cookie"), "modul_session")
+      );
       const membership = modulPostgresRepo.acceptMemberInvitation({
         inviteToken: body.inviteToken || "",
         fullName: body.fullName || "Ekip Üyesi",
         password: body.password,
+        authenticatedUserId: existingClaims?.userId ?? null,
       });
       const sessionToken = signTenantSessionToken({
         tenantId: membership.tenantId,

@@ -8,7 +8,25 @@ import { generateModuleGeometry, DEFAULT_MATERIALS, getModuleOrientedFootprint }
 import { calculateModulePlacement, computeProjectGrainContinuityMap, syncProjectCustomMaterials, computeModuleStructuralSignature, type MaterialDefinition } from "@birim/core";
 import { GEOMETRY_ENGINE_REV } from "@birim/geometry";
 import { getV3PbrMaterial } from "../../materials/pbrMaterialSystem";
-import { markSharedMaterial, disposeObject3DTree, getCachedHardwarePerformanceTier } from "../../materials/webglResourceGuard";
+import { markSharedGeometry, markSharedMaterial, disposeObject3DTree, getCachedHardwarePerformanceTier } from "../../materials/webglResourceGuard";
+
+const SHARED_BEACON_ERR_OCT_GEO = markSharedGeometry(new THREE.CircleGeometry(36, 8));
+const SHARED_BEACON_ERR_RING_GEO = markSharedGeometry(new THREE.RingGeometry(46, 60, 8));
+const SHARED_BEACON_WARN_TRI_GEO = markSharedGeometry(new THREE.CircleGeometry(42, 3));
+const SHARED_BEACON_WARN_RING_GEO = markSharedGeometry(new THREE.RingGeometry(50, 64, 3));
+const SHARED_BEACON_X_BAR_GEO = markSharedGeometry(new THREE.BoxGeometry(36, 8, 4));
+const SHARED_BEACON_EXCL_BAR_GEO = markSharedGeometry(new THREE.BoxGeometry(7, 22, 4));
+const SHARED_BEACON_EXCL_DOT_GEO = markSharedGeometry(new THREE.BoxGeometry(7, 7, 4));
+const SHARED_BEACON_WHITE_GLYPH_MAT = markSharedMaterial(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, depthTest: false }));
+const SHARED_BEACON_DARK_GLYPH_MAT = markSharedMaterial(new THREE.MeshBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.98, depthTest: false }));
+const SHARED_CLASH_BOX_GEO = markSharedGeometry(new THREE.BoxGeometry(240, 110, 220));
+const SHARED_CLASH_EDGES_GEO = markSharedGeometry(new THREE.EdgesGeometry(SHARED_CLASH_BOX_GEO));
+const SHARED_BEACON_ERR_MAT = markSharedMaterial(new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.96, depthTest: false }));
+const SHARED_BEACON_WARN_MAT = markSharedMaterial(new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.96, depthTest: false }));
+const SHARED_RING_ERR_MAT = markSharedMaterial(new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthTest: false }));
+const SHARED_RING_WARN_MAT = markSharedMaterial(new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthTest: false }));
+const SHARED_CLASH_FILL_MAT = markSharedMaterial(new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.22, depthTest: false, depthWrite: false }));
+const SHARED_CLASH_LINE_MAT = markSharedMaterial(new THREE.LineBasicMaterial({ color: 0xf87171, transparent: true, opacity: 0.9, depthTest: false }));
 import { buildCapsuleParametricModuleGroup } from "../../materials/capsuleAndProfileGeometry";
 import { useConfiguratorStore } from "../../../store/useConfiguratorStore";
 import { generateBOMForProject } from "@birim/manufacturing";
@@ -56,6 +74,8 @@ export function syncParametricCabinetMeshes3D(ctx: SyncParametricCabinetMeshes3D
             }
           }
         });
+        // Always refresh 3D engineering beacons (e.g. immediately on mouseup when drag ends & live3DEngineeringReport settles)
+        syncEngineeringBeacons3D(ctx);
         updateSelectionFramesRef.current();
         if (anyModTransformChanged) {
           markShadowsAndRender();
@@ -138,6 +158,18 @@ export function syncParametricCabinetMeshes3D(ctx: SyncParametricCabinetMeshes3D
                 innerStage.position.z = nextPullExt;
               }
             }
+          }
+          if (
+            child instanceof THREE.Group &&
+            idx !== activeModuleIndex &&
+            m.carcass.carcassJoineryTopology !== "miter_45" &&
+            m.carcass.jointType !== "miter_45"
+          ) {
+            batchStaticModuleCarcassMeshes(child, idx, {
+              includeInteriorAndClosedFronts:
+                doorOpenAngleDeg === 0 && drawerOpenMm === 0 && explodedFactor === 0,
+            });
+            solidMeshesCacheRef.current.dirty = true;
           }
         });
         updateSelectionFramesRef.current();
@@ -1397,6 +1429,23 @@ export function syncParametricCabinetMeshes3D(ctx: SyncParametricCabinetMeshes3D
         meshGroup.add(modContainer);
       });
 
+      syncEngineeringBeacons3D(ctx);
+      reusableGroupsBySig.forEach((leftovers) => {
+        leftovers.forEach((unusedGroup) => disposeObject3DTree(unusedGroup));
+      });
+
+      if (
+        rendererRef.current &&
+        typeof window !== "undefined" &&
+        window.location.search.includes("audit")
+      ) {
+        publishSceneDiagnostics(rendererRef.current.domElement, meshGroup);
+      }
+  return true;
+}
+
+function syncEngineeringBeacons3D(ctx: SyncParametricCabinetMeshes3DCtx): void {
+  const { activeModuleIndex, engineeringBeaconGroupRef, live3DEngineeringReport, project, spaceObstacles } = ctx;
       // Render 3D Spatial Engineering Error, Module-to-Module Collision & Warning Beacons inside `engineeringBeaconGroupRef`
       const beaconHolder = engineeringBeaconGroupRef.current;
       if (beaconHolder) {
@@ -1584,9 +1633,7 @@ export function syncParametricCabinetMeshes3D(ctx: SyncParametricCabinetMeshes3D
         });
 
         if (beaconEntries.length > 0) {
-          const errBeaconGeo = new THREE.SphereGeometry(34, 20, 20);
-          const errRingGeo = new THREE.RingGeometry(44, 62, 32);
-          beaconEntries.slice(0, 18).forEach((ef, efIdx) => {
+          beaconEntries.slice(0, 18).forEach((ef) => {
             const wp = ef.wp;
             const isHardErr = ef.severity === "error";
             const colHex = isHardErr ? 0xef4444 : 0xf59e0b;
@@ -1623,17 +1670,13 @@ export function syncParametricCabinetMeshes3D(ctx: SyncParametricCabinetMeshes3D
               beaconHolder.add(boxEdge);
             }
 
-            const beaconMat = new THREE.MeshBasicMaterial({
-              color: colHex,
-              transparent: true,
-              opacity: 0.96,
-              depthTest: false,
-            });
+            // Distinct 3D Iconography: Critical Error = Red Octagon + White '✕' | Warning = Amber Upright Triangle + Dark '!'
             const beaconMesh = new THREE.Mesh(
-              efIdx === 0 ? errBeaconGeo : errBeaconGeo.clone(),
-              beaconMat
+              isHardErr ? SHARED_BEACON_ERR_OCT_GEO : SHARED_BEACON_WARN_TRI_GEO,
+              isHardErr ? SHARED_BEACON_ERR_MAT : SHARED_BEACON_WARN_MAT
             );
             beaconMesh.position.set(wp.x, wp.y, wp.z + 24);
+            beaconMesh.rotation.z = isHardErr ? Math.PI / 8 : Math.PI / 2;
             beaconMesh.renderOrder = 999;
             beaconMesh.userData = {
               isEngineeringBeacon: true,
@@ -1648,66 +1691,54 @@ export function syncParametricCabinetMeshes3D(ctx: SyncParametricCabinetMeshes3D
             };
             beaconHolder.add(beaconMesh);
 
-            const ringMat = new THREE.MeshBasicMaterial({
-              color: colHex,
-              side: THREE.DoubleSide,
-              transparent: true,
-              opacity: 0.72,
-              depthTest: false,
-            });
+            if (isHardErr) {
+              const xBar1 = new THREE.Mesh(SHARED_BEACON_X_BAR_GEO, SHARED_BEACON_WHITE_GLYPH_MAT);
+              xBar1.position.set(wp.x, wp.y, wp.z + 27);
+              xBar1.rotation.z = Math.PI / 4;
+              xBar1.renderOrder = 1000;
+              xBar1.raycast = () => {};
+              const xBar2 = new THREE.Mesh(SHARED_BEACON_X_BAR_GEO, SHARED_BEACON_WHITE_GLYPH_MAT);
+              xBar2.position.set(wp.x, wp.y, wp.z + 27);
+              xBar2.rotation.z = -Math.PI / 4;
+              xBar2.renderOrder = 1000;
+              xBar2.raycast = () => {};
+              beaconHolder.add(xBar1, xBar2);
+            } else {
+              const exclBar = new THREE.Mesh(SHARED_BEACON_EXCL_BAR_GEO, SHARED_BEACON_DARK_GLYPH_MAT);
+              exclBar.position.set(wp.x, wp.y + 4, wp.z + 27);
+              exclBar.renderOrder = 1000;
+              exclBar.raycast = () => {};
+              const exclDot = new THREE.Mesh(SHARED_BEACON_EXCL_DOT_GEO, SHARED_BEACON_DARK_GLYPH_MAT);
+              exclDot.position.set(wp.x, wp.y - 14, wp.z + 27);
+              exclDot.renderOrder = 1000;
+              exclDot.raycast = () => {};
+              beaconHolder.add(exclBar, exclDot);
+            }
+
             const ringMesh = new THREE.Mesh(
-              efIdx === 0 ? errRingGeo : errRingGeo.clone(),
-              ringMat
+              isHardErr ? SHARED_BEACON_ERR_RING_GEO : SHARED_BEACON_WARN_RING_GEO,
+              isHardErr ? SHARED_RING_ERR_MAT : SHARED_RING_WARN_MAT
             );
             ringMesh.position.set(wp.x, wp.y, wp.z + 25);
+            ringMesh.rotation.z = isHardErr ? Math.PI / 8 : Math.PI / 2;
             ringMesh.renderOrder = 998;
             ringMesh.raycast = () => {};
             beaconHolder.add(ringMesh);
 
-            // V48: Interior clash visual 3D red danger highlight zone so intersecting shelves/dividers/racks stand out immediately
+            // V48: Interior clash visual 3D red danger highlight zone using pooled zero-leak buffers
             if (
               ef.code === "ERR_SUBDIVIDER_INTERIOR_CLASH" ||
               ef.code === "ERR_SHELF_INTERIOR_CLASH" ||
               ef.code === "ERR_INTERNAL_COMPONENTS_OVERLAP"
             ) {
-              const clashBoxGeo = new THREE.BoxGeometry(240, 110, 220);
-              const clashBoxMat = new THREE.MeshBasicMaterial({
-                color: 0xef4444,
-                transparent: true,
-                opacity: 0.22,
-                depthTest: false,
-                depthWrite: false,
-              });
-              const clashBox = new THREE.Mesh(clashBoxGeo, clashBoxMat);
+              const clashBox = new THREE.Mesh(SHARED_CLASH_BOX_GEO, SHARED_CLASH_FILL_MAT);
               clashBox.position.set(wp.x, wp.y, wp.z);
               clashBox.renderOrder = 996;
               clashBox.raycast = () => {};
-              clashBox.add(
-                new THREE.LineSegments(
-                  new THREE.EdgesGeometry(clashBoxGeo),
-                  new THREE.LineBasicMaterial({
-                    color: 0xf87171,
-                    transparent: true,
-                    opacity: 0.9,
-                    depthTest: false,
-                  })
-                )
-              );
+              clashBox.add(new THREE.LineSegments(SHARED_CLASH_EDGES_GEO, SHARED_CLASH_LINE_MAT));
               beaconHolder.add(clashBox);
             }
           });
         }
       }
-      reusableGroupsBySig.forEach((leftovers) => {
-        leftovers.forEach((unusedGroup) => disposeObject3DTree(unusedGroup));
-      });
-
-      if (
-        rendererRef.current &&
-        typeof window !== "undefined" &&
-        window.location.search.includes("audit")
-      ) {
-        publishSceneDiagnostics(rendererRef.current.domElement, meshGroup);
-      }
-  return true;
 }

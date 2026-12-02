@@ -25,6 +25,7 @@ import {
   clearAutoSavedDraft,
   createDebouncedDraftAutoSaver,
   loadAutoSavedDraft,
+  loadAutoSavedDraftAsync,
 } from "../lib/draftAutoSave";
 import { PanelErrorBoundary } from "../components/PanelErrorBoundary";
 import { LeftCatalogLauncher } from "./LeftCatalogLauncher";
@@ -81,6 +82,13 @@ const EMPTY_FINDINGS: EngineeringValidationFinding[] = [];
 export interface BirimStudioWorkspaceProps {
   initialMode?: "studio" | "plan" | "showroom";
 }
+
+const AiProjectArchitectModal = React.lazy(() =>
+  import("./AiProjectArchitectModal").then((m) => ({ default: m.AiProjectArchitectModal }))
+);
+const AiRenderStudioModal = React.lazy(() =>
+  import("./AiRenderStudioModal").then((m) => ({ default: m.AiRenderStudioModal }))
+);
 
 export const BirimStudioWorkspace: React.FC<BirimStudioWorkspaceProps> = ({
   initialMode = "studio",
@@ -218,16 +226,26 @@ export const BirimStudioWorkspace: React.FC<BirimStudioWorkspaceProps> = ({
   } | null>(null);
 
   useEffect(() => {
-    const found = loadAutoSavedDraft(activeTenantId);
-    if (!found || !found.project.modules?.length) return;
-    const curProj = useConfiguratorStore.getState().project;
-    const isModified =
-      found.project.version > 1 ||
-      found.project.title !== curProj.title ||
-      found.project.modules.length !== curProj.modules.length;
-    if (isModified) {
-      setRecoverableDraft(found);
-    }
+    let active = true;
+    const applyFound = (found: { project: DesignProject; savedAt: string } | null) => {
+      if (!active || !found || !found.project.modules?.length) return;
+      const curProj = useConfiguratorStore.getState().project;
+      const isModified =
+        found.project.version > 1 ||
+        found.project.title !== curProj.title ||
+        found.project.modules.length !== curProj.modules.length;
+      if (isModified) {
+        setRecoverableDraft(found);
+      }
+    };
+    const syncDraft = loadAutoSavedDraft(activeTenantId);
+    if (syncDraft) applyFound(syncDraft);
+    void loadAutoSavedDraftAsync(activeTenantId).then((idbDraft) => {
+      if (idbDraft) applyFound(idbDraft);
+    });
+    return () => {
+      active = false;
+    };
   }, [activeTenantId]);
 
   useEffect(() => {
@@ -376,6 +394,8 @@ export const BirimStudioWorkspace: React.FC<BirimStudioWorkspaceProps> = ({
   const [productionSheetModalOpen, setProductionSheetModalOpen] = useState(false);
   const [assemblyModalOpen, setAssemblyModalOpen] = useState(false);
   const [studioRenderOpen, setStudioRenderOpen] = useState(false);
+  const [aiArchitectOpen, setAiArchitectOpen] = useState(false);
+  const [aiRenderOpen, setAiRenderOpen] = useState(false);
   const [arModalOpen, setArModalOpen] = useState(false);
   const [standardsModalOpen, setStandardsModalOpen] = useState(false);
   const [saasModalOpen, setSaasModalOpen] = useState(false);
@@ -1521,6 +1541,11 @@ export const BirimStudioWorkspace: React.FC<BirimStudioWorkspaceProps> = ({
         displayUnit={displayUnit}
         onChangeDisplayUnit={setDisplayUnit}
         onOpenDoorShowcase={() => setDoorShowcaseOpen(true)}
+        onOpenAiArchitectModal={() => setAiArchitectOpen(true)}
+        onOpenAiRenderModal={() => setAiRenderOpen(true)}
+        onOpenDoorSurfaceStudio={() => {
+          window.dispatchEvent(new CustomEvent("birim:open-door-surface-studio"));
+        }}
         uiFontScale={uiFontScale}
         onChangeUiFontScale={setUiFontScale}
         activeInspectorTab={inspectorTab}
@@ -1965,6 +1990,35 @@ export const BirimStudioWorkspace: React.FC<BirimStudioWorkspaceProps> = ({
 
       {/* 6. TÜM MODALLAR İÇİN YAY ANİMASYONLU AÇILIŞ & KAPANIŞ SAHNESİ */}
       <StudioModalsLayer ArRoomPreviewModal={ArRoomPreviewModal} AssemblyDiagramModal={AssemblyDiagramModal} BomModal={BomModal} CommandSearchModal={CommandSearchModal} CustomHardwareModal={CustomHardwareModal} DoorSystemsShowcaseModal={DoorSystemsShowcaseModal} GuidedSetupModal={GuidedSetupModal} KitchenIslandTableModal={KitchenIslandTableModal} MepCoordinationModal={MepCoordinationModal} PanelCutoutModal={PanelCutoutModal} ProductionSheetStudioModal={ProductionSheetStudioModal} QuoteSummaryModal={QuoteSummaryModal} RulesStandardsModal={RulesStandardsModal} SaasTenantStudioModal={SaasTenantStudioModal} SceneObjectAndModuleHubModal={SceneObjectAndModuleHubModal} StoreErpModal={StoreErpModal} StudioRenderModal={StudioRenderModal} V3ProjectModal={V3ProjectModal} activeBayIndex={activeBayIndex} activeModule={activeModule} activeModuleIndex={activeModuleIndex} activeTenantId={activeTenantId} addCompositeAssemblyPreset={addCompositeAssemblyPreset} addCustomCapsuleModule={addCustomCapsuleModule} addCustomSceneObject={addCustomSceneObject} addKitchenIslandUnit={addKitchenIslandUnit} addOrUpdateAttachedTable={addOrUpdateAttachedTable} addSceneObjectFromCatalog={addSceneObjectFromCatalog} allFindings={allFindings} allMaterials={allMaterials} appendModuleWithMultiWallSnap={appendModuleWithMultiWallSnap} applyApprovedEngineeringFix={applyApprovedEngineeringFix} applyGuidedWizardLayout={applyGuidedWizardLayout} arExportParts={arExportParts} arModalOpen={arModalOpen} assemblyModalOpen={assemblyModalOpen} autoResolveCornerCollisions={autoResolveCornerCollisions} blockingCount={blockingCount} bom={bom} bomModalTab={bomModalTab} commandActions={commandActions} commandSearchOpen={commandSearchOpen} copyDoorConfigToAllBays={copyDoorConfigToAllBays} customHardwareOpen={customHardwareOpen} customStdRules={customStdRules} cutoutModalOpen={cutoutModalOpen} deleteCustomModuleTemplate={deleteCustomModuleTemplate} displayUnit={displayUnit} doorShowcaseOpen={doorShowcaseOpen} duplicateSceneObject={duplicateSceneObject} ergonomicProfileId={ergonomicProfileId} fillWallGapWithParametricModule={fillWallGapWithParametricModule} hardwareSwapTarget={hardwareSwapTarget} importRoomPlanLiDARJson={importRoomPlanLiDARJson} isInspectorOpen={isInspectorOpen} isShowroom={isShowroom} kitchenIslandOpen={kitchenIslandOpen} loadDoorSystemsShowcase={loadDoorSystemsShowcase} mepModalOpen={mepModalOpen} newStdCategory={newStdCategory} newStdMetric={newStdMetric} newStdName={newStdName} newStdRef={newStdRef} newStdSeverity={newStdSeverity} newStdThreshold={newStdThreshold} pricing={pricing} productionSheetModalOpen={productionSheetModalOpen} project={project} projectModalOpen={projectModalOpen} quoteModalOpen={quoteModalOpen} regionalErgonomicProfiles={regionalErgonomicProfiles} removeSceneObject={removeSceneObject} rulesTab={rulesTab} runAutoFillersAndCrown={runAutoFillersAndCrown} runAutoNotchObstacles={runAutoNotchObstacles} saasModalOpen={saasModalOpen} saveActiveModuleAsCustomTemplate={saveActiveModuleAsCustomTemplate} sceneHubTab={sceneHubTab} selectedSceneObjectId={selectedSceneObjectId} setArModalOpen={setArModalOpen} setAssemblyModalOpen={setAssemblyModalOpen} setBayV4DoorConfig={setBayV4DoorConfig} setBomModalTab={setBomModalTab} setCatalogBump={setCatalogBump} setCommandSearchOpen={setCommandSearchOpen} setCustomHardwareOpen={setCustomHardwareOpen} setCustomStdRules={setCustomStdRules} setCutoutModalOpen={setCutoutModalOpen} setDoorShowcaseOpen={setDoorShowcaseOpen} setErgonomicProfileId={setErgonomicProfileId} setHangingRailProfile={setHangingRailProfile} setHardwareSwapTarget={setHardwareSwapTarget} setKitchenIslandOpen={setKitchenIslandOpen} setMepModalOpen={setMepModalOpen} setModuleUtilityCutouts={setModuleUtilityCutouts} setNewStdCategory={setNewStdCategory} setNewStdMetric={setNewStdMetric} setNewStdName={setNewStdName} setNewStdRef={setNewStdRef} setNewStdSeverity={setNewStdSeverity} setNewStdThreshold={setNewStdThreshold} setProductionSheetModalOpen={setProductionSheetModalOpen} setProjectModalOpen={setProjectModalOpen} setQuoteModalOpen={setQuoteModalOpen} setRulesTab={setRulesTab} setSaasModalOpen={setSaasModalOpen} setSceneHubTab={setSceneHubTab} setSelectedSceneObjectId={setSelectedSceneObjectId} setStandardsModalOpen={setStandardsModalOpen} setStoreErpOpen={setStoreErpOpen} setStudioRenderOpen={setStudioRenderOpen} setWizardModalOpen={setWizardModalOpen} showToast={showToast} spaceObstacles={spaceObstacles} spaceWalls={spaceWalls} standardsModalOpen={standardsModalOpen} storeErpOpen={storeErpOpen} studioRenderOpen={studioRenderOpen} updateBayDrawerConfig={updateBayDrawerConfig} updateSceneObject={updateSceneObject} wizardModalOpen={wizardModalOpen} workspaceMode={workspaceMode} variantSnapshots={variantSnapshots} onApplyBudgetOptimization={handleApplyBudgetOptimization} onSelectVariantSlot={handleSelectOrSaveVariantSlot} onApplySurveyDimensions={handleApplySurveyDimensions} />
+
+      
+      {aiArchitectOpen && (
+        <AiProjectArchitectModal
+          isOpen={aiArchitectOpen}
+          currentProject={project}
+          onClose={() => setAiArchitectOpen(false)}
+          onApplyProject={(nextProj, summaryLabel) => {
+            useConfiguratorStore.getState().applyBatchProjectUpdate((draft) => {
+              draft.name = nextProj.name;
+              draft.space = structuredClone(nextProj.space);
+              draft.modules = structuredClone(nextProj.modules);
+              draft.sceneObjects = structuredClone(nextProj.sceneObjects || []);
+              draft.updatedAt = new Date().toISOString();
+            }, summaryLabel);
+            setActiveModuleIndex(0);
+            setActiveBayIndex(0);
+            showToast(summaryLabel);
+          }}
+        />
+      )}
+
+      {aiRenderOpen && (
+        <AiRenderStudioModal
+          isOpen={aiRenderOpen}
+          project={project}
+          onClose={() => setAiRenderOpen(false)}
+        />
+      )}
 
       {/* 3B Galeri Modundayken Paralel Modül İsim Şeridi (Tek Tıkla Seç & İncele) */}
       {workspaceMode === "3d" &&
