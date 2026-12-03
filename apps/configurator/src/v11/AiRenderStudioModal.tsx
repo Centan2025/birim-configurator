@@ -274,7 +274,7 @@ async function runStudioHdrMultipassRender(params: {
     ctx.fillStyle = "#F8FAFC";
     ctx.font = `600 ${Math.max(14, Math.round(barH * 0.34))}px system-ui, sans-serif`;
     ctx.fillText(
-      `${params.project.name || "Birim Tasarım"} · ${st.labelTr}`,
+      `${params.project.title || "Birim Tasarım"} · ${st.labelTr}`,
       Math.round(outW * 0.028),
       outH - Math.round(barH * 0.36)
     );
@@ -352,7 +352,7 @@ export const AiRenderStudioModal: React.FC<AiRenderStudioModalProps> = ({
           customPromptNote: customNote,
           viewportPngDataUrl: liveUrl,
           sceneSummary: {
-            projectName: project.name,
+            projectName: project.title,
             moduleCount: mainMods.length,
             wallWidthMm: project.space.walls[0]?.length || 3600,
             ceilingHeightMm: project.space.ceilingHeight || 2600,

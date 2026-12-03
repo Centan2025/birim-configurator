@@ -215,7 +215,7 @@ export function summarizeLiveProjectContext(project: DesignProject): AiProjectCo
   }, tavan ${ceilH}mm) · Sahnedeki ${mainModules.length} ana modül ${occupiedMainWallMm}mm alanı kaplıyor (${remainingMainWallGapMm}mm boş alan mevcut).`;
 
   return {
-    projectName: project.name || "Birim Tasarım Projesi",
+    projectName: project.title || "Birim Tasarım Projesi",
     wallCount: Math.max(1, walls.length),
     primaryWallLengthMm: mainW,
     secondaryWallLengthMm: sideWall?.length,
@@ -822,9 +822,9 @@ export function synthesizeProjectFromAiIntent(
         ? "kitchen_u"
         : "kitchen_straight";
   } else if (intent.domain === "bathroom") {
-    baseProj.space.type = "bathroom";
+    baseProj.space.type = "room";
   } else if (intent.domain === "living" || intent.domain === "entryway") {
-    baseProj.space.type = "living_room";
+    baseProj.space.type = "room";
   }
 
   const modules: ModuleInstance[] = [];
@@ -833,7 +833,7 @@ export function synthesizeProjectFromAiIntent(
   const nextId = (prefix: string) => `${prefix}_ai_${seq++}`;
 
   if (intent.domain === "kitchen") {
-    baseProj.name = `AI Mutfak Projesi (${Math.round(mainW / 10)} cm)`;
+    baseProj.title = `AI Mutfak Projesi (${Math.round(mainW / 10)} cm)`;
     let cursorX = 0;
 
     // 1. Optional L-Corner at x=0 (900x900mm)
@@ -1096,7 +1096,7 @@ export function synthesizeProjectFromAiIntent(
       if (pendant) sceneObjects.push(pendant);
     }
   } else if (intent.domain === "wardrobe") {
-    baseProj.name = `AI Gardırop & Giyinme Projesi (${Math.round(mainW / 10)} cm)`;
+    baseProj.title = `AI Gardırop & Giyinme Projesi (${Math.round(mainW / 10)} cm)`;
     const isWalkin = intent.requestedFeatures.includes("walkin");
     const isSliding = Boolean(intent.doorSystemOverride?.startsWith("sliding"));
 
@@ -1165,7 +1165,7 @@ export function synthesizeProjectFromAiIntent(
       modules.push(isl);
     }
   } else if (intent.domain === "bathroom") {
-    baseProj.name = `AI Banyo & Çamaşır Projesi (${Math.round(mainW / 10)} cm)`;
+    baseProj.title = `AI Banyo & Çamaşır Projesi (${Math.round(mainW / 10)} cm)`;
     let bx = 0;
     const vanityW = Math.min(1400, Math.max(800, mainW >= 2200 ? 1200 : mainW - 700));
     const vanityTid =
@@ -1210,7 +1210,7 @@ export function synthesizeProjectFromAiIntent(
       modules.push(linMod);
     }
   } else if (intent.domain === "living" || intent.domain === "entryway") {
-    baseProj.name =
+    baseProj.title =
       intent.domain === "entryway"
         ? `AI Antre & Vestiyer Projesi (${Math.round(mainW / 10)} cm)`
         : `AI Salon TV & Kütüphane Projesi (${Math.round(mainW / 10)} cm)`;
@@ -1281,7 +1281,7 @@ export function synthesizeProjectFromAiIntent(
     }
   } else {
     // Contract: Hotel FF&E or Corporate Office
-    baseProj.name = `AI Ticari / Otel FF&E Projesi (${Math.round(mainW / 10)} cm)`;
+    baseProj.title = `AI Ticari / Otel FF&E Projesi (${Math.round(mainW / 10)} cm)`;
     const leftW = Math.min(1800, Math.round(mainW * 0.56));
     const m1 = instantiateHarmonizedModule(
       intent.requestedFeatures.includes("minibar") || mainW >= 2400
@@ -1320,7 +1320,7 @@ export function synthesizeProjectFromAiIntent(
     project: baseProj,
     addedOrUpdatedModulesCount: modules.filter((m) => m.category !== "complementary").length,
     engineeringIssuesCount: hardErrCount,
-    summaryTitleTr: `${baseProj.name} — ${modules.filter((m) => m.category !== "complementary").length} Modül Oluşturuldu`,
+    summaryTitleTr: `${baseProj.title} — ${modules.filter((m) => m.category !== "complementary").length} Modül Oluşturuldu`,
     explanationBulletsTr: [
       ...intent.explanationStepsTr,
       `Tüm modüller uyumlu yatay derz, derinlik ve Sistem-32 delik standardına göre ${mainW} mm duvara sıfır boşlukla yerleştirildi.`,

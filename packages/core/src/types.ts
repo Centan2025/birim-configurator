@@ -326,6 +326,8 @@ export interface ParametricPart {
   rafixShelfJointYs?: UnitLength[];
   /** Single-sided fixed shelf Y positions on front/left face of intermediate divider */
   dividerLeftFixedShelfYs?: UnitLength[];
+  /** Custom CNC surface milling zones (gola, flutes, arches, pockets) propagated to CutPiece */
+  surfaceMillingZones?: import("./door-cnc-router-engine").DoorSurfaceMillingZone[];
   /** Single-sided fixed shelf Y positions on back/right face of intermediate divider */
   dividerRightFixedShelfYs?: UnitLength[];
   /** Rafix 20 stud Y positions on front/left face of intermediate divider */

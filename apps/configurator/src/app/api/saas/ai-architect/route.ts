@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
     } catch {
       // Allow interactive studio guests under strict per-IP rate limit
     }
-    checkTenantRateLimit(rateKey, 30, 60_000);
+    checkTenantRateLimit(rateKey, "ai_architect_post", 30);
 
     const body = (await req.json()) as {
       prompt?: string;
@@ -47,9 +47,13 @@ export async function POST(req: NextRequest) {
 
     let safeProject: DesignProject;
     try {
-      safeProject = body?.currentProject
-        ? parseAndMigrateProject(body.currentProject)
-        : createInitialProject();
+      if (body?.currentProject) {
+        const parsed = parseAndMigrateProject(body.currentProject);
+        safeProject =
+          "ok" in parsed ? (parsed.ok ? parsed.project : createInitialProject()) : parsed;
+      } else {
+        safeProject = createInitialProject();
+      }
     } catch {
       safeProject = createInitialProject();
     }

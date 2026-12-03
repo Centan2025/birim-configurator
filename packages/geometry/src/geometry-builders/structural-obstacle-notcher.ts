@@ -273,7 +273,7 @@ export function applyStructuralObstacleNotchesToComponents(
               comp.position = { ...comp.position, z: lz2 };
               comp.dimensions = { ...comp.dimensions, depth: frontD };
             } else {
-              const topContour = buildHorizontalNotchContour(
+              const topContour = buildHorizontalColumnNotchContour(
                 comp.dimensions.width,
                 comp.dimensions.depth,
                 lx1 - cx1,

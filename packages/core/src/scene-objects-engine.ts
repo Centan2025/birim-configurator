@@ -568,7 +568,7 @@ export function autoNotchModulesAroundObstacles(
   const appliedNotches: string[] = [];
   const updatedModules = project.modules.map((mod) => {
     if (mod.category === "complementary") return mod;
-    const rotYDeg = mod.rotationY || 0;
+    const rotYDeg = mod.rotation?.y || 0;
     const rotYRad = (rotYDeg * Math.PI) / 180;
     const cosY = Math.cos(rotYRad);
     const sinY = Math.sin(rotYRad);

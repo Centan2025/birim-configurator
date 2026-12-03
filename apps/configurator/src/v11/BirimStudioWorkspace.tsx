@@ -1999,7 +1999,7 @@ export const BirimStudioWorkspace: React.FC<BirimStudioWorkspaceProps> = ({
           onClose={() => setAiArchitectOpen(false)}
           onApplyProject={(nextProj, summaryLabel) => {
             useConfiguratorStore.getState().applyBatchProjectUpdate((draft) => {
-              draft.name = nextProj.name;
+              draft.title = nextProj.title;
               draft.space = structuredClone(nextProj.space);
               draft.modules = structuredClone(nextProj.modules);
               draft.sceneObjects = structuredClone(nextProj.sceneObjects || []);

@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
     } catch {
       // Studio guest fallback with strict IP rate limit
     }
-    checkTenantRateLimit(rateKey, 20, 60_000);
+    checkTenantRateLimit(rateKey, "ai_render_post", 20);
 
     const body = (await req.json()) as {
       styleId?: string;
