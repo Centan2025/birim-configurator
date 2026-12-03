@@ -713,15 +713,33 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
       const mg = meshGroupRef.current;
       if (mg) {
         mg.children.forEach((ch, idx) => {
-          ch.visible = !soloModuleMode || idx === activeModuleIndex;
+          const isSoloTarget = !soloModuleMode || idx === activeModuleIndex;
+          ch.visible = isSoloTarget;
+          // Hide floor/wall contact AO shadow decals in empty-space ("Boş Uzay"), Wireframe, or Clay modes
+          ch.traverse((sub) => {
+            if (sub.userData?.isContactShadow || sub.userData?.isShadowDecal) {
+              sub.visible = !soloModuleMode && !isWireframeMode && !isClayMode;
+            }
+          });
         });
       }
-      // Empty space isolation ("Boş Uzay"): hide walls/floor/ceiling & scene decor while solo focus is active
+      // Empty space isolation ("Boş Uzay"): hide walls/floor/ceiling, shadow receiver plane, beacons & scene decor
       if (roomArchGroupRef.current) {
         roomArchGroupRef.current.visible = !soloModuleMode && showRoomArchitecture3D;
       }
       if (sceneObjectsGroupRef.current) {
         sceneObjectsGroupRef.current.visible = !soloModuleMode;
+      }
+      if (shadowPlaneRef.current) {
+        shadowPlaneRef.current.visible = !soloModuleMode && !isWireframeMode && (floorStyle === "studio" || !showRoomArchitecture3D);
+      }
+      if (engineeringBeaconGroupRef.current) {
+        engineeringBeaconGroupRef.current.visible = !soloModuleMode;
+      }
+      // Invalidate cached raycast mesh list so hidden modules/objects can NEVER be hovered or selected in empty space
+      solidMeshesCacheRef.current.dirty = true;
+      if (rendererRef.current && rendererRef.current.shadowMap.enabled) {
+        rendererRef.current.shadowMap.needsUpdate = true;
       }
       needsRenderRef.current = true;
       if (soloModuleMode && typeof window !== "undefined") {
@@ -734,7 +752,7 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
         window.dispatchEvent(new CustomEvent("birim:fit-camera-3d", { detail: "hero" }));
       }
       prevSoloModeRef.current = soloModuleMode;
-    }, [soloModuleMode, activeModuleIndex, project.modules.length, showRoomArchitecture3D]);
+    }, [soloModuleMode, activeModuleIndex, project.modules.length, showRoomArchitecture3D, floorStyle, isWireframeMode, isClayMode]);
     const wallPulseRef = useRef<{ wallId: string; startTime: number; durationMs: number } | null>(null);
     const prevActiveWallIdRef = useRef<string | undefined>(activeWallId);
 
@@ -1327,7 +1345,7 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
         const state = latestStateRef.current;
 
         // 0. Check 3D Red/Amber Engineering Error Beacons FIRST (since they render on top with depthTest=false!)
-        if (engineeringBeaconGroupRef.current && engineeringBeaconGroupRef.current.children.length > 0) {
+        if (engineeringBeaconGroupRef.current && engineeringBeaconGroupRef.current.visible && engineeringBeaconGroupRef.current.children.length > 0) {
           const bHits = raycaster.intersectObjects(engineeringBeaconGroupRef.current.children, false);
           const hitBeacon = bHits.find((bh) => bh.object?.userData?.isEngineeringBeacon);
           if (hitBeacon) {
@@ -1428,7 +1446,7 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
         const closestCabinetDist = hits.length > 0 ? hits[0].distance : Infinity;
 
         // 1b. Check V5 3D SceneObjects (Appliances, Sinks, Freestanding Birim Furniture, Custom .GLB)
-        if (sceneObjectsGroupRef.current && sceneObjectsGroupRef.current.children.length > 0) {
+        if (sceneObjectsGroupRef.current && sceneObjectsGroupRef.current.visible && sceneObjectsGroupRef.current.children.length > 0) {
           const sHits = raycaster.intersectObjects(sceneObjectsGroupRef.current.children, true);
           for (const sh of sHits) {
             if (sh.object instanceof THREE.Line || sh.object instanceof THREE.LineSegments) continue;
@@ -1484,7 +1502,7 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
         }
 
         // 2. Only grab an Architectural Obstacle (Window, Door, Plumbing, Column) if NO cabinet is in front of it!
-        if (curRoomGroup && (state.moveObjectMode3D || e.shiftKey || e.ctrlKey || e.metaKey)) {
+        if (curRoomGroup && curRoomGroup.visible && (state.moveObjectMode3D || e.shiftKey || e.ctrlKey || e.metaKey)) {
           const roomHits = raycaster.intersectObjects(curRoomGroup.children, true);
           for (const rh of roomHits) {
             if (rh.object instanceof THREE.Line || rh.object instanceof THREE.LineSegments) continue;
@@ -1756,25 +1774,51 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
               hoverEdgesCache.delete(oldestKey);
             }
           }
-          cached = new THREE.EdgesGeometry(geo, 18);
+          let edgeGeo: THREE.EdgesGeometry | null = geo.userData?.isMicroBeveledPanel
+            ? null
+            : new THREE.EdgesGeometry(geo, 18);
+          if (!edgeGeo || (edgeGeo.attributes?.position?.count ?? 0) === 0) {
+            edgeGeo?.dispose();
+            if (!geo.boundingBox) geo.computeBoundingBox();
+            const bb = geo.boundingBox;
+            if (bb && !bb.isEmpty()) {
+              const sz = new THREE.Vector3();
+              const ctr = new THREE.Vector3();
+              bb.getSize(sz);
+              bb.getCenter(ctr);
+              const tmpBox = new THREE.BoxGeometry(
+                Math.max(0.5, sz.x),
+                Math.max(0.5, sz.y),
+                Math.max(0.5, sz.z)
+              );
+              edgeGeo = new THREE.EdgesGeometry(tmpBox, 1);
+              tmpBox.dispose();
+              if (ctr.lengthSq() > 1e-6) edgeGeo.translate(ctr.x, ctr.y, ctr.z);
+            } else {
+              edgeGeo = new THREE.EdgesGeometry(geo, 10);
+            }
+          }
+          cached = edgeGeo;
           hoverEdgesCache.set(geo, cached);
         }
         return cached;
       };
+      // Tier-1 Subtle Pre-Selection Hover (light translucent sheen + delicate outline; respects depth occlusion)
       const hoverFillMat = new THREE.MeshBasicMaterial({
-        color: 0x0ea5e9,
+        color: 0x38bdf8,
         transparent: true,
-        opacity: 0.24,
-        depthTest: false,
+        opacity: 0.05,
+        depthTest: true,
         depthWrite: false,
         polygonOffset: true,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
       });
       const hoverOutlineMat = new THREE.LineBasicMaterial({
-        color: 0x0284c7,
-        linewidth: 2,
-        depthTest: false,
+        color: 0x7dd3fc,
+        transparent: true,
+        opacity: 0.42,
+        depthTest: true,
       });
       const hoverFillMesh = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(
         hoverBoxGeo,
@@ -2059,6 +2103,19 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
 
       // Always clear any transient hover preview before evaluating committed project materials
       const didFullRebuild = syncParametricCabinetMeshes3D({ activeBayIndex, activeModuleIndex, cutawayActiveBay, doorOpenAngleDeg, doorsHiddenIn3D, drawerOpenMm, effectiveDoorsHiddenIn3D, engineeringBeaconGroupRef, explodedFactor, isStoreBatchDragging, isXrayActive, lightingPreset, live3DEngineeringReport, markShadowsAndRender, meshGroup, multiHoleMeshCacheRef, project, renderEdgeMode, rendererRef, requestRender, restoreHoverPreviewMaterials, section3DAxis, selectedComponentId, solidMeshesCacheRef, spaceObstacles, storeBom, theme, updateSelectionFramesRef });
+      if (soloModuleMode) {
+        meshGroup.children.forEach((ch, idx) => {
+          ch.visible = idx === activeModuleIndex;
+          ch.traverse((sub) => {
+            if (sub.userData?.isContactShadow || sub.userData?.isShadowDecal) {
+              sub.visible = false;
+            }
+          });
+        });
+        if (shadowPlaneRef.current) shadowPlaneRef.current.visible = false;
+        if (engineeringBeaconGroupRef.current) engineeringBeaconGroupRef.current.visible = false;
+        solidMeshesCacheRef.current.dirty = true;
+      }
       if (didFullRebuild) {
         updateSelectionFramesRef.current();
       }
@@ -2266,6 +2323,11 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
         }
       }
 
+      if (shadowPlaneRef.current) {
+        shadowPlaneRef.current.visible =
+          mode !== "wireframe" && !soloModuleMode && (floorStyle === "studio" || !showRoomArchitecture3D);
+      }
+
       if (mode === "wireframe") {
         if (!sharedWireGhostMatRef.current) {
           sharedWireGhostMatRef.current = markSharedMaterial(
@@ -2293,13 +2355,16 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
 
       const meshes: THREE.Mesh[] = [];
       grp.traverse((obj) => {
+        if (obj instanceof THREE.LineSegments && obj.userData?.isRevealSeam) {
+          obj.visible = mode === "normal" && renderEdgeMode === "photoreal";
+          return;
+        }
         const mesh = obj as THREE.Mesh;
         if (!mesh.isMesh || !mesh.material) return;
-        // Skip hit-helpers and bay compartments
+        // Skip hit-helpers and bay compartments (keep isInteriorAo & shelf AO/LED wash decals so wireframe hides them!)
         if (
           mesh.userData?.role === "bay_compartment" ||
-          mesh.userData?.isSelectionHelper ||
-          mesh.userData?.shelfOwnerId
+          (mesh.userData?.isSelectionHelper && !mesh.userData?.isInteriorAo)
         ) {
           return;
         }
@@ -2309,6 +2374,8 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
           mesh.userData?.isFugaBacking ||
           mesh.userData?.isContactShadow ||
           mesh.userData?.isShadowDecal ||
+          mesh.userData?.isInteriorAo ||
+          (mesh.userData?.shelfOwnerId && !mesh.userData?.componentId) ||
           (mesh.userData?.preserveCustomMaterial && !mesh.userData?.componentId && !mesh.userData?.role) ||
           (singleMat && singleMat.transparent && singleMat.depthWrite === false && !mesh.userData?.componentId)
         );
@@ -2394,7 +2461,38 @@ export const V3ThreeViewport: React.FC<V3ThreeViewportProps> = React.memo(
             mode === "clay" && (r === "door_hinge" || r === "drawer_slide");
           if (!skipClayEdgeForConcealedHw && mesh.geometry && mesh.geometry.attributes?.position) {
             try {
-              const edgesGeo = new THREE.EdgesGeometry(mesh.geometry, 24);
+              const isMicroBeveled = Boolean(mesh.geometry.userData?.isMicroBeveledPanel);
+              let edgesGeo: THREE.BufferGeometry | null = isMicroBeveled
+                ? null
+                : new THREE.EdgesGeometry(mesh.geometry, 24);
+              // Micro-beveled doors, shelves & carcass panels only produce tiny 1mm corner bevel speckles under EdgesGeometry(geo, 24),
+              // skipping all 12 main panel edges! Always build a razor-sharp 12-edge bounding-box CAD outline for them.
+              const edgeVertCount = edgesGeo?.attributes?.position?.count ?? 0;
+              if (!edgesGeo || edgeVertCount === 0) {
+                edgesGeo?.dispose();
+                if (!mesh.geometry.boundingBox) {
+                  mesh.geometry.computeBoundingBox();
+                }
+                const bb = mesh.geometry.boundingBox;
+                if (bb) {
+                  const sz = new THREE.Vector3();
+                  const ctr = new THREE.Vector3();
+                  bb.getSize(sz);
+                  bb.getCenter(ctr);
+                  const tmpBox = new THREE.BoxGeometry(
+                    Math.max(0.5, sz.x),
+                    Math.max(0.5, sz.y),
+                    Math.max(0.5, sz.z)
+                  );
+                  edgesGeo = new THREE.EdgesGeometry(tmpBox, 1);
+                  tmpBox.dispose();
+                  if (ctr.lengthSq() > 1e-6) {
+                    edgesGeo.translate(ctr.x, ctr.y, ctr.z);
+                  }
+                } else {
+                  edgesGeo = new THREE.EdgesGeometry(mesh.geometry, 10);
+                }
+              }
               const edgeMat =
                 mode === "wireframe"
                   ? (sharedWireEdgeMatRef.current as THREE.LineBasicMaterial)

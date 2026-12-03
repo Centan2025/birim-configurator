@@ -732,6 +732,7 @@ function createMicroBeveledBoxGeometry(
   geom.setIndex(indices);
   geom.computeBoundingBox();
   geom.computeBoundingSphere();
+  geom.userData.isMicroBeveledPanel = true;
   return geom;
 }
 

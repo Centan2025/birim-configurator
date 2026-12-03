@@ -3,6 +3,7 @@
 import { build3DArchitecturalCeilingGroup, computeWallTopProfileForCeiling, evaluateCeilingHeightAtWorldXZ } from "../../materials/ceilingAndMultiHole3DBuilder";
 import { useEffect } from "react";
 import * as THREE from "three";
+import { useConfiguratorStore } from "../../../store/useConfiguratorStore";
 import { getWallRoomBasis } from "../../engine/angledWallSnapEngine";
 import { getEffectiveSpaceWalls } from "../../engine/kitchenSpatialEngine";
 import { createModuleGroup } from "../../../components/componentMesh";
@@ -477,7 +478,8 @@ export function useViewport3DRoomXrayAndDropEffects(ctx: UseViewport3DRoomXrayAn
         });
 
         if (shadowPlaneRef.current) {
-          shadowPlaneRef.current.visible = floorStyle === "studio" || !showRoomArchitecture3D;
+          const isWireNow = useConfiguratorStore.getState().viewportRenderStyle === "wireframe";
+          shadowPlaneRef.current.visible = !isWireNow && (floorStyle === "studio" || !showRoomArchitecture3D);
         }
         if (floorStyle !== "studio") {
           const baseFloorTex = getArchitecturalFloorTexture(floorStyle);
@@ -1056,6 +1058,10 @@ export function useViewport3DRoomXrayAndDropEffects(ctx: UseViewport3DRoomXrayAn
       const localAnchors: DimensionAnchor[] = [];
 
       const soketW = Math.max(200, W - 2 * T);
+      const isDarkStudioBg = renderEdgeMode !== "cad";
+      const mainDimColor = isDarkStudioBg ? 0xcbd5e1 : 0x1c1917;
+      const subDimColor = isDarkStudioBg ? 0x94a3b8 : 0x78716c;
+      const activeBayDimColor = isDarkStudioBg ? 0x38bdf8 : 0x1d4ed8;
       const fmt3DDim = (mmVal: number) =>
         displayUnit === "cm" ? `${Number((mmVal / 10).toFixed(1))} cm` : `${Math.round(mmVal)} mm`;
       // 1. Total Width (Genişlik) — high clean offset above cabinet top (170 mm)
@@ -1069,7 +1075,7 @@ export function useViewport3DRoomXrayAndDropEffects(ctx: UseViewport3DRoomXrayAn
         170,
         "G",
         fmt3DDim(W),
-        0x1c1917,
+        mainDimColor,
         "#CBD5E1",
         "#141413"
       );
@@ -1085,7 +1091,7 @@ export function useViewport3DRoomXrayAndDropEffects(ctx: UseViewport3DRoomXrayAn
         150,
         "Y",
         fmt3DDim(H),
-        0x1c1917,
+        mainDimColor,
         "#CBD5E1",
         "#141413"
       );
@@ -1101,7 +1107,7 @@ export function useViewport3DRoomXrayAndDropEffects(ctx: UseViewport3DRoomXrayAn
         125,
         "D",
         fmt3DDim(D),
-        0x1c1917,
+        mainDimColor,
         "#CBD5E1",
         "#141413"
       );
@@ -1118,7 +1124,7 @@ export function useViewport3DRoomXrayAndDropEffects(ctx: UseViewport3DRoomXrayAn
           95,
           "Soket",
           fmt3DDim(soketW),
-          0x78716c,
+          subDimColor,
           "#D6D0C4",
           "#57534E"
         );
@@ -1144,7 +1150,7 @@ export function useViewport3DRoomXrayAndDropEffects(ctx: UseViewport3DRoomXrayAn
               54,
               `${bIdx + 1}. Bölme`,
               fmt3DDim(bw),
-              isSelBay ? 0x1d4ed8 : 0x8c7a6b,
+              isSelBay ? activeBayDimColor : subDimColor,
               isSelBay ? "#93C5FD" : "#D6D0C4",
               isSelBay ? "#1D4ED8" : "#78716C"
             );
@@ -1182,7 +1188,7 @@ export function useViewport3DRoomXrayAndDropEffects(ctx: UseViewport3DRoomXrayAn
           75,
           `#${mIdx + 1} ${otherMod.name}`,
           displayUnit === "cm" ? `${Number((oW / 10).toFixed(1))}×${Number((oH / 10).toFixed(1))} cm` : `${oW}×${oH} mm`,
-          0x57534e,
+          isDarkStudioBg ? 0x94a3b8 : 0x57534e,
           "#57534e",
           "#44403c"
         );
@@ -1216,7 +1222,7 @@ export function useViewport3DRoomXrayAndDropEffects(ctx: UseViewport3DRoomXrayAn
           260,
           "TOPLAM DİZİLİM",
           fmt3DDim(maxX - minX),
-          0x0f766e,
+          isDarkStudioBg ? 0x2dd4bf : 0x0f766e,
           "#0f766e",
           "#0f766e"
         );

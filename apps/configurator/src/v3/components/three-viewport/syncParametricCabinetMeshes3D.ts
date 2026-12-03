@@ -727,13 +727,33 @@ export function syncParametricCabinetMeshes3D(ctx: SyncParametricCabinetMeshes3D
               }
 
               (bObj.shelves || []).slice(0, 8).forEach((sh) => {
-                if (sh.elevationY > 70) {
+                if (!sh.isHidden && sh.elevationY > 70) {
                   const shAo = new THREE.Mesh(SHARED_UNIT_AO_PLANE_GEO, creviceAoMatCache.shelfMat!);
                   shAo.scale.set(Math.max(60, bW - 2), 76, 1);
                   shAo.raycast = () => {};
-                  shAo.userData = { shelfOwnerId: sh.id };
+                  shAo.userData = { shelfOwnerId: sh.id, isContactShadow: true };
                   shAo.position.set(bxCursor + bW / 2, plH + pT + sh.elevationY - 38, pT + 1.15);
                   modContainer.add(shAo);
+
+                  // Soft left & right side-wall underside contact AO beneath each shelf so white-on-white shelves stand out naturally
+                  const sideAoDepth = Math.max(90, mod.dimensions.depth - 78);
+                  const sideAoCenterZ = pT + 12 + sideAoDepth / 2;
+                  const sideAoH = 42;
+                  const shLeftAo = new THREE.Mesh(SHARED_UNIT_AO_PLANE_GEO, creviceAoMatCache.shelfMat!);
+                  shLeftAo.scale.set(sideAoDepth, sideAoH, 1);
+                  shLeftAo.raycast = () => {};
+                  shLeftAo.userData = { shelfOwnerId: sh.id, isContactShadow: true };
+                  shLeftAo.rotation.y = Math.PI / 2;
+                  shLeftAo.position.set(bxCursor + 1.25, plH + pT + sh.elevationY - sideAoH / 2, sideAoCenterZ);
+                  modContainer.add(shLeftAo);
+
+                  const shRightAo = new THREE.Mesh(SHARED_UNIT_AO_PLANE_GEO, creviceAoMatCache.shelfMat!);
+                  shRightAo.scale.set(sideAoDepth, sideAoH, 1);
+                  shRightAo.raycast = () => {};
+                  shRightAo.userData = { shelfOwnerId: sh.id, isContactShadow: true };
+                  shRightAo.rotation.y = -Math.PI / 2;
+                  shRightAo.position.set(bxCursor + bW - 1.25, plH + pT + sh.elevationY - sideAoH / 2, sideAoCenterZ);
+                  modContainer.add(shRightAo);
                 }
               });
             }

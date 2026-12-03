@@ -1,5 +1,23 @@
 import * as THREE from "three";
 import { markSharedMaterial } from "../../v3/materials/webglResourceGuard";
+
+// Subtle photorealistic joinery seam lines so same-color (e.g. white-on-white) shelves, dividers & carcass panels stay crisp and readable
+const shelfJoinerySeamMat = markSharedMaterial(
+  new THREE.LineBasicMaterial({
+    color: 0x334155,
+    transparent: true,
+    opacity: 0.25,
+    depthWrite: false,
+  })
+);
+const carcassJoinerySeamMat = markSharedMaterial(
+  new THREE.LineBasicMaterial({
+    color: 0x334155,
+    transparent: true,
+    opacity: 0.17,
+    depthWrite: false,
+  })
+);
 import {
   getCachedJPullBevelDoorGeometry,
   getCachedContouredDoorSweepGeometry,
@@ -19,7 +37,6 @@ import {
   sharedSmokedGlassPaneMat,
   sharedBronzeMirrorPaneMat,
   sharedSilverMirrorPaneMat,
-  fugaShadowGapMat,
   tagSubMesh,
   disableLineRaycast,
 } from "./sharedMeshMaterialsAndPrimitives";
@@ -260,41 +277,26 @@ export function buildPanelAndDoorProfileMesh(ctx: ComponentMeshBuildContext): TH
       const primaryEdgeLines = new THREE.LineSegments(edges, edgeMaterial);
       primaryEdgeLines.userData.isPrimaryEdge = true;
       cadFrameHolder.add(primaryEdgeLines);
-    }
 
-    // Physical dark recessed shadow backing behind doors & drawer fronts for authentic 2-3mm joinery reveal depth!
-    const isTranslucentGlassFront =
-      comp.crossSectionProfile === "glass_frame" ||
-      comp.crossSectionProfile === "full_smoked_glass" ||
-      comp.crossSectionProfile === "center_glass_frame" ||
-      comp.crossSectionProfile === "u_glass_open_top" ||
-      String(comp.materialId || "").includes("glass");
-    const isStandardZFacingDoor =
-      !polygonContourEntry &&
-      comp.thicknessAxis !== "x" &&
-      comp.dimensions.depth <= 36 &&
-      Math.abs(comp.rotation?.[1] || 0) < 0.04 && Math.abs(comp.rotation?.[0] || 0) < 0.04 &&
-      !String(comp.id || "").includes("_l_door") &&
-      !String(comp.id || "").includes("_corner_");
-    if (
-      isStandardZFacingDoor &&
-      !isTranslucentGlassFront &&
-      !(material as THREE.MeshPhysicalMaterial)?.transparent &&
-      (comp.role === "door_left" ||
-        comp.role === "door_right")
-    ) {
-      const fugaPlate = new THREE.Mesh(box, fugaShadowGapMat);
-      fugaPlate.scale.set(
-        Math.max(10, comp.dimensions.width + 2.2),
-        Math.max(10, comp.dimensions.height + 2.2),
-        1.4
-      );
-      fugaPlate.position.set(cx, cy, cz - comp.dimensions.depth * 0.5 - 0.9);
-      fugaPlate.castShadow = false;
-      fugaPlate.receiveShadow = false;
-      fugaPlate.raycast = () => {};
-      fugaPlate.userData = { preserveCustomMaterial: true, isFugaBacking: true };
-      group.add(fugaPlate);
+      const isShelfOrDividerRole =
+        comp.role === "shelf" ||
+        comp.role === "carcass_divider" ||
+        comp.role === "carcass_sub_divider";
+      const isCarcassShellRole =
+        comp.role === "carcass_side_left" ||
+        comp.role === "carcass_side_right" ||
+        comp.role === "carcass_top" ||
+        comp.role === "carcass_bottom" ||
+        comp.role === "plinth";
+      if ((isShelfOrDividerRole || isCarcassShellRole) && !String(comp.materialId || "").includes("glass")) {
+        const joinerySeam = new THREE.LineSegments(
+          edges,
+          isShelfOrDividerRole ? shelfJoinerySeamMat : carcassJoinerySeamMat
+        );
+        joinerySeam.userData = { isRevealSeam: true, isCarcassJoinerySeam: true };
+        joinerySeam.raycast = () => {};
+        cadFrameHolder.add(joinerySeam);
+      }
     }
 
     // Technical CAD Opening-Direction V-Lines on Hinged Cabinet Doors (shown ONLY in Technical CAD mode!)

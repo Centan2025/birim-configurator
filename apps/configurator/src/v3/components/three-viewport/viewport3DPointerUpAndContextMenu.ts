@@ -1,6 +1,7 @@
 "use client";
 
 import * as THREE from "three";
+import { isObjectEffectivelyVisible } from "./viewport3DSceneHelpers";
 import { getEffectiveSpaceWalls } from "../../engine/kitchenSpatialEngine";
 import { DEFAULT_MATERIALS } from "../../adapter/useV3Adapter";
 import { calculateBayWidths, type MaterialDefinition } from "@birim/core";
@@ -219,7 +220,7 @@ export function createViewport3DPointerUpAndContextMenu(ctx: CreateViewport3DPoi
                   -((e.clientY - dropRect.top) / dropRect.height) * 2 + 1
                 );
                 raycaster.setFromCamera(ndcDrop, dropCam);
-                const dropHits = raycaster.intersectObjects(meshGroupRef.current.children, true);
+                const dropHits = raycaster.intersectObjects(meshGroupRef.current.children, true).filter((h) => isObjectEffectivelyVisible(h.object));
                 const liveHitOverride =
                   typeof pendingDestModIdx === "number" &&
                   typeof pendingDestBayIdx === "number" &&
@@ -620,7 +621,7 @@ export function createViewport3DPointerUpAndContextMenu(ctx: CreateViewport3DPoi
         }
         // If user clicked directly on a 3D Wall (without hitting any cabinet in front), select it as activeWallId!
         if (roomArchGroupRef.current && paintTool3DRef.current.mode === "none") {
-          const wallHits = raycaster.intersectObjects(roomArchGroupRef.current.children, true);
+          const wallHits = roomArchGroupRef.current.visible ? raycaster.intersectObjects(roomArchGroupRef.current.children, true) : [];
           for (const wh of wallHits) {
             if (wh.object?.userData?.isRoomWall && wh.object.userData.wallId) {
               const pickedWallId = String(wh.object.userData.wallId);
@@ -737,7 +738,7 @@ export function createViewport3DPointerUpAndContextMenu(ctx: CreateViewport3DPoi
           }
         }
 
-        if (curRoomGroup) {
+        if (curRoomGroup && curRoomGroup.visible) {
           const roomHits = raycaster.intersectObjects(curRoomGroup.children, true);
           for (const rh of roomHits) {
             if (rh.object instanceof THREE.Line || rh.object instanceof THREE.LineSegments) continue;

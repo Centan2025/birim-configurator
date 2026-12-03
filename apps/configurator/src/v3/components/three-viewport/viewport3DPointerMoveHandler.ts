@@ -3,6 +3,7 @@
 import { getBayShelfIntervalsForSubDivider } from "../../adapter/useV3Adapter";
 import { resolveModuleHostWallId, wallIntervalToModulePosition, computeRoomDynamicCenter } from "../../engine/multiWallSnapAndBvhEngine";
 import * as THREE from "three";
+import { isObjectEffectivelyVisible } from "./viewport3DSceneHelpers";
 import { getWallRoomBasis } from "../../engine/angledWallSnapEngine";
 import { getEffectiveSpaceWalls } from "../../engine/kitchenSpatialEngine";
 import { DEFAULT_MATERIALS } from "../../adapter/useV3Adapter";
@@ -81,7 +82,7 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
           raycaster.setFromCamera(pointer, curCam);
 
           // Hovering a 3D Red/Amber Engineering Beacon shows immediate clear explanation tooltip!
-          if (engineeringBeaconGroupRef.current && engineeringBeaconGroupRef.current.children.length > 0) {
+          if (engineeringBeaconGroupRef.current && engineeringBeaconGroupRef.current.visible && engineeringBeaconGroupRef.current.children.length > 0) {
             const bHover = raycaster
               .intersectObjects(engineeringBeaconGroupRef.current.children, false)
               .find((bh) => bh.object?.userData?.isEngineeringBeacon);
@@ -121,8 +122,12 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
             currentHoveredMesh = hitMesh;
             if (hitMesh) {
               hitMesh.updateWorldMatrix(true, false);
-              // Her elemanı (L-köşe, 45° beşgen, kapsül, silindir, delikli tezgâh vb.) KENDİ GERÇEK 3B FORMUNDA vurgula!
-              if (hitMesh.geometry) {
+              // Tier-1 Hover Pre-Selection: avoid double-stacking hover box onto the already-selected active part
+              const isAlreadySelectedPart =
+                Boolean(st.selectedComponentId) &&
+                String(hitMesh.userData?.componentId || "") === String(st.selectedComponentId) &&
+                paintTool3DRef.current.mode === "none";
+              if (hitMesh.geometry && !isAlreadySelectedPart) {
                 const wPos = new THREE.Vector3();
                 const wQuat = new THREE.Quaternion();
                 const wScale = new THREE.Vector3();
@@ -135,6 +140,8 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
                 hoverOverlayGroup.quaternion.copy(wQuat);
                 hoverOverlayGroup.scale.copy(wScale);
                 hoverOverlayGroup.visible = true;
+              } else {
+                hoverOverlayGroup.visible = false;
               }
               const partLabel = String(hitMesh.userData?.label || hitMesh.userData?.role || "Parça");
               const dimsTxt = hitMesh.userData?.dimsText ? ` (${hitMesh.userData.dimsText})` : "";
@@ -145,8 +152,10 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
               const hoverTool = paintTool3DRef.current;
               if (hoverTool.mode === "eyedropper" || e.altKey) {
                 const sMat = hitMesh.userData?.matDef as MaterialDefinition | undefined;
-                hoverOutlineMat.color.setHex(0x2563eb);
+                hoverOutlineMat.color.setHex(0x38bdf8);
+                hoverOutlineMat.opacity = 0.78;
                 hoverFillMat.color.setHex(0x3b82f6);
+                hoverFillMat.opacity = 0.14;
                 setHoverBadgeDirect(
                   `Damlalık: ${sMat?.name || partLabel} — Fırçaya kopyalamak için tıklayın`
                 );
@@ -159,8 +168,10 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
                   typeof hitMesh.userData?.moduleIndex === "number"
                     ? hitMesh.userData.moduleIndex
                     : st.activeModuleIndex;
-                hoverOutlineMat.color.setHex(0xea580c);
+                hoverOutlineMat.color.setHex(0xfb923c);
+                hoverOutlineMat.opacity = 0.82;
                 hoverFillMat.color.setHex(0xf97316);
+                hoverFillMat.opacity = 0.14;
                 restoreHoverPreviewMaterials();
                 if (brushDef) {
                   if (hoverTool.clickBehavior === "clicked_part") {
@@ -207,8 +218,10 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
                 }
                 curRenderer.domElement.style.cursor = "crosshair";
               } else {
-                hoverOutlineMat.color.setHex(0x0284c7);
-                hoverFillMat.color.setHex(0x0ea5e9);
+                hoverOutlineMat.color.setHex(0x7dd3fc);
+                hoverOutlineMat.opacity = 0.42;
+                hoverFillMat.color.setHex(0x38bdf8);
+                hoverFillMat.opacity = 0.05;
                 setHoverBadgeDirect(`${bayTxt}${partLabel}${dimsTxt}`);
                 curRenderer.domElement.style.cursor = e.ctrlKey || e.metaKey ? "move" : "pointer";
               }
@@ -220,7 +233,7 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
               // Check if hovering over a selectable 3D Room Wall!
               let hoveredWallName: string | null = null;
               let hoveredWallId: string | null = null;
-              if (roomArchGroupRef.current && paintTool3DRef.current.mode === "none") {
+              if (roomArchGroupRef.current && roomArchGroupRef.current.visible && paintTool3DRef.current.mode === "none") {
                 const wHits = raycaster.intersectObjects(roomArchGroupRef.current.children, true);
                 for (const wh of wHits) {
                   if (wh.object?.userData?.isRoomWall && wh.object.userData.wallId) {
@@ -404,7 +417,7 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
             const ndcYW = -((e.clientY - rectW.top) / rectW.height) * 2 + 1;
             const wallRc = new THREE.Raycaster();
             wallRc.setFromCamera(new THREE.Vector2(ndcXW, ndcYW), curCamW);
-            const wallHits = wallRc.intersectObjects(roomArchGroupRef.current.children, true);
+            const wallHits = roomArchGroupRef.current.visible ? wallRc.intersectObjects(roomArchGroupRef.current.children, true) : [];
             const wallHit = wallHits.find(
               (wh) => wh.object?.userData?.isRoomWall && wh.object.userData.wallId
             );
@@ -1019,7 +1032,7 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
               -((e.clientY - rectLive.top) / rectLive.height) * 2 + 1
             );
             raycaster.setFromCamera(ndcLive, curCamElev);
-            const hoverHits = raycaster.intersectObjects(meshGroupRef.current.children, true);
+            const hoverHits = raycaster.intersectObjects(meshGroupRef.current.children, true).filter((h) => isObjectEffectivelyVisible(h.object));
             for (const hh of hoverHits) {
               const hCid = String(hh.object?.userData?.componentId || "");
               const hPid = String(hh.object?.userData?.parentComponentId || "");

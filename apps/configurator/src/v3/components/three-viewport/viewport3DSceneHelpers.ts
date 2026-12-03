@@ -71,6 +71,15 @@ export function computeModuleTopologySignature(mod: Parameters<typeof computeMod
   });
 }
 
+export function isObjectEffectivelyVisible(obj: THREE.Object3D | null | undefined): boolean {
+  let cur: THREE.Object3D | null | undefined = obj;
+  while (cur) {
+    if (!cur.visible) return false;
+    cur = cur.parent;
+  }
+  return true;
+}
+
 export function collectSolidCabinetMeshes(
   rootGroup: THREE.Object3D,
   includeBayVolumes: boolean
@@ -80,7 +89,7 @@ export function collectSolidCabinetMeshes(
   traverseCabinetObjectsOnly(rootGroup, (obj) => {
     if (
       obj instanceof THREE.Mesh &&
-      obj.visible &&
+      isObjectEffectivelyVisible(obj) &&
       obj.userData &&
       typeof obj.userData.componentId === "string"
     ) {

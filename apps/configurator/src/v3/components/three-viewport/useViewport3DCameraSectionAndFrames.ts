@@ -596,7 +596,7 @@ export function useViewport3DCameraSectionAndFrames(ctx: UseViewport3DCameraSect
               if (ch.userData?.isCadSwingLine) {
                 ch.visible = renderEdgeMode === "cad";
               } else if (ch.userData?.isRevealSeam) {
-                ch.visible = renderEdgeMode === "photoreal";
+                ch.visible = renderEdgeMode === "photoreal" && !isShadingOverride;
               } else {
                 ch.visible = isSel || renderEdgeMode !== "photoreal";
                 if (ch.visible) {
@@ -925,15 +925,20 @@ export function useViewport3DCameraSectionAndFrames(ctx: UseViewport3DCameraSect
                 );
                 const dFrameLines = new THREE.LineSegments(
                   new THREE.EdgesGeometry(dFrameGeo),
-                  new THREE.LineBasicMaterial({ color: 0x1d4ed8, linewidth: 2 })
+                  new THREE.LineBasicMaterial({
+                    color: 0x38bdf8,
+                    transparent: true,
+                    opacity: 0.96,
+                    depthTest: false,
+                  })
                 );
                 dFrameLines.raycast = () => {};
                 const dFrameFill = new THREE.Mesh(
                   dFrameGeo,
                   new THREE.MeshBasicMaterial({
-                    color: 0x3b82f6,
+                    color: 0x0ea5e9,
                     transparent: true,
-                    opacity: 0.2,
+                    opacity: 0.16,
                     depthWrite: false,
                   })
                 );
@@ -947,10 +952,32 @@ export function useViewport3DCameraSectionAndFrames(ctx: UseViewport3DCameraSect
               } else {
                 const wPos = new THREE.Vector3();
                 targetMesh.getWorldPosition(wPos);
+                const isMicroBeveledSel = Boolean(targetMesh.geometry.userData?.isMicroBeveledPanel);
                 const clonedGeo = targetMesh.geometry.clone();
+                let selEdgesGeo: THREE.BufferGeometry | null = isMicroBeveledSel
+                  ? null
+                  : new THREE.EdgesGeometry(clonedGeo, 18);
+                if (!selEdgesGeo || (selEdgesGeo.attributes?.position?.count ?? 0) === 0) {
+                  selEdgesGeo?.dispose();
+                  const tmpSelBox = new THREE.BoxGeometry(
+                    Math.max(1, lSize.x),
+                    Math.max(1, lSize.y),
+                    Math.max(1, lSize.z)
+                  );
+                  selEdgesGeo = new THREE.EdgesGeometry(tmpSelBox, 1);
+                  tmpSelBox.dispose();
+                  if (lCenter.lengthSq() > 1e-6) {
+                    selEdgesGeo.translate(lCenter.x, lCenter.y, lCenter.z);
+                  }
+                }
                 const dFrameLines = new THREE.LineSegments(
-                  new THREE.EdgesGeometry(clonedGeo, 18),
-                  new THREE.LineBasicMaterial({ color: 0x1d4ed8, linewidth: 2 })
+                  selEdgesGeo,
+                  new THREE.LineBasicMaterial({
+                    color: 0x38bdf8,
+                    transparent: true,
+                    opacity: 0.96,
+                    depthTest: false,
+                  })
                 );
                 dFrameLines.raycast = () => {};
                 const dFrameFill = new THREE.Mesh(
