@@ -15,6 +15,7 @@ const nextConfig = {
     NEXT_PUBLIC_APP_BUILD_ID: APP_BUILD_ID,
   },
   reactStrictMode: true,
+  serverExternalPackages: ["undici"],
   distDir: process.env.BIRIM_AUDIT_BUILD === "1" ? ".next-v41" : ".next",
   onDemandEntries: {
     maxInactiveAge: 60 * 60 * 1000,

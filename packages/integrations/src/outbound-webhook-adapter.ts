@@ -348,7 +348,8 @@ export class OutboundWebhookErpAdapter {
         let pinnedDispatcher: { close?: () => Promise<void> } | undefined;
         if (pinnedDns && typeof process !== "undefined" && process.env?.NODE_ENV === "production") {
           try {
-            const undiciMod = require("undici") as {
+            const undiciPkg: string = "undici";
+            const undiciMod = (await import(/* webpackIgnore: true */ undiciPkg)) as {
               Agent?: new (opts: unknown) => { close?: () => Promise<void> };
             };
             if (undiciMod?.Agent) {
