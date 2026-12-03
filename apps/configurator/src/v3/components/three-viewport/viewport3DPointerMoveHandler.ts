@@ -14,7 +14,7 @@ import { getV3PbrMaterial } from "../../materials/pbrMaterialSystem";
 import { disposeObject3DTree } from "../../materials/webglResourceGuard";
 import { useConfiguratorStore } from "../../../store/useConfiguratorStore";
 import { resolveSmartPaintScopeForClickedRole } from "../../../v11/quickMaterialAndMoodboardEngine";
-import { snapSlotActiveRodMat, snapSlotIdleRodMat } from "./viewport3DSharedAssets";
+import { snapSlotActiveRodMat, snapSlotIdleRodMat, getResizeHandleSpriteTexture, type ResizeHandleVisualState } from "./viewport3DSharedAssets";
 import { add3DRod } from "./viewport3DSceneHelpers";
 
 import type { CreateViewport3DPointerMoveHandlerCtx } from "./viewport3DTypes";
@@ -23,6 +23,60 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
   const { getActiveDrag3D, activeModFrameGroupRef, activeTouchPointerIds, canvasRectRef, controlsRef, dimGroupRef, engineeringBeaconGroupRef, getCachedSolidMeshes, getHoverEdgesForGeometry, ghostSnapGroupRef, hoverBadgeDomRef, hoverBadgeTextRef, hoverFillMat, hoverFillMesh, hoverOutlineMat, hoverOutlineSegments, hoverOverlayGroup, interiorPropsGroupRef, isOrbitingRef, latestStateRef, liveDimDeltaRef, meshGroupRef, needsRenderRef, paintTool3DRef, perspCamRef, pointer, previewOriginalMatsRef, raycaster, rendererRef, restoreHoverPreviewMaterials, roomArchGroupRef, sceneObjectsGroupRef, selectionFrameGroupRef, setActive3DSnap, setSnapBannerDedup, touchLongPress } = ctx;
       let lastHoverCheckTime = 0;
       let currentHoveredMesh: THREE.Mesh | null = null;
+      let currentHoveredResizeAxis: string | null = null;
+      let lastResizeShadowSyncMs = 0;
+      let lastLiveTopologyCommitMs = 0;
+      const syncShadowThrottledDuringResize = (r: THREE.WebGLRenderer | null) => {
+        if (!r || !r.shadowMap.enabled || useConfiguratorStore.getState().viewportRenderStyle === "wireframe") return;
+        const nowTs = performance.now();
+        if (nowTs - lastResizeShadowSyncMs >= 60) {
+          lastResizeShadowSyncMs = nowTs;
+          r.shadowMap.needsUpdate = true;
+        }
+      };
+      let currentResizeVisualMode: ResizeHandleVisualState = "idle";
+      const applyResizeHoverVisuals = (
+        axis: string | null,
+        mode: ResizeHandleVisualState = axis ? "hover" : "idle"
+      ) => {
+        // When dragging, activeModFrameGroupRef may be rebuilt mid-drag on bay/door topology changes;
+        // verify the live sprite still has the target visualState before early-returning!
+        if (axis === currentHoveredResizeAxis && mode === currentResizeVisualMode) {
+          let isSynced = true;
+          if (mode === "dragging" && axis && activeModFrameGroupRef.current) {
+            activeModFrameGroupRef.current.traverse((obj) => {
+              if (obj instanceof THREE.Sprite && obj.userData?.isResizeSprite && obj.userData.resizeAxis === axis) {
+                if (obj.userData.visualState !== "dragging") isSynced = false;
+              }
+            });
+          }
+          if (isSynced) return;
+        }
+        currentHoveredResizeAxis = axis;
+        currentResizeVisualMode = mode;
+        const actGrp = activeModFrameGroupRef.current;
+        if (actGrp) {
+          actGrp.traverse((obj) => {
+            if (obj.userData?.isResizeEdgeGuide) {
+              obj.visible = Boolean(axis && obj.userData.resizeAxis === axis);
+            } else if (obj instanceof THREE.Sprite && obj.userData?.isResizeSprite) {
+              const isMatch = Boolean(axis && obj.userData.resizeAxis === axis);
+              const nextState: ResizeHandleVisualState = isMatch ? mode : "idle";
+              obj.userData.isHovered = isMatch;
+              obj.userData.visualState = nextState;
+              const kind = (obj.userData.resizeKind as "width" | "height" | "depth") || "width";
+              const isLt = Boolean(obj.userData.isLightTheme);
+              const nextTex = getResizeHandleSpriteTexture(kind, isLt, nextState);
+              if (nextTex && obj.material.map !== nextTex) {
+                obj.material.map = nextTex;
+                obj.material.needsUpdate = true;
+              }
+              obj.material.opacity = isMatch ? 1.0 : 0.88;
+            }
+          });
+        }
+        needsRenderRef.current = true;
+      };
       const setHoverBadgeDirect = (label: string | null) => {
         const badgeEl = hoverBadgeDomRef.current;
         const textEl = hoverBadgeTextRef.current;
@@ -96,6 +150,50 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
           }
 
           const st = latestStateRef.current;
+
+          // Hybrid Resize Handle & Edge-Hover detection (illuminates edge guide + scales 34px glass handle)
+          if (
+            paintTool3DRef.current.mode === "none" &&
+            activeModFrameGroupRef.current &&
+            activeModFrameGroupRef.current.visible &&
+            activeModFrameGroupRef.current.children.length > 0
+          ) {
+            const rHover = raycaster
+              .intersectObjects(activeModFrameGroupRef.current.children, true)
+              .find((rh) => rh.object?.visible && rh.object?.userData?.isResizeHandle3D);
+            if (rHover) {
+              const rAxis = String(rHover.object.userData.resizeAxis || "");
+              const rModIdx =
+                typeof rHover.object.userData.modIdx === "number"
+                  ? rHover.object.userData.modIdx
+                  : st.activeModuleIndex;
+              const rMod = st.project.modules[rModIdx];
+              applyResizeHoverVisuals(rAxis || null);
+              hoverOverlayGroup.visible = false;
+              currentHoveredMesh = null;
+              const cursorMap: Record<string, string> = {
+                width_left: "ew-resize",
+                width_right: "ew-resize",
+                height_top: "ns-resize",
+                depth_front: "nesw-resize",
+              };
+              curRenderer.domElement.style.cursor = cursorMap[rAxis] || "grab";
+              if (rMod) {
+                const dimText =
+                  rAxis === "height_top"
+                    ? `↕ Yükseklik • ${Math.round(rMod.dimensions.height)} mm (sürükleyin)`
+                    : rAxis === "depth_front"
+                    ? `⤢ Derinlik • ${Math.round(rMod.dimensions.depth)} mm (sürükleyin)`
+                    : `↔ Genişlik • ${Math.round(rMod.dimensions.width)} mm (sürükleyin)`;
+                setHoverBadgeDirect(dimText);
+              }
+              return;
+            }
+          }
+          if (currentHoveredResizeAxis !== null) {
+            applyResizeHoverVisuals(null);
+          }
+
           const anyDoorsOpen =
             st.doorsHiddenIn3D ||
             st.doorOpenAngleDeg > 5 ||
@@ -717,8 +815,24 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
                 nextH = Math.max(300, Math.min(2800, oTop - rMod.position.y));
               }
             });
-            if (nextH !== rMod.dimensions.height) {
-              state.resizeModuleParametric(activeDrag3D.modIdx, rMod.dimensions.width, undefined, undefined, nextH);
+            activeDrag3D.liveResizeH = nextH;
+            const modObjH = meshGroupRef.current?.children.find((ch) => ch.userData?.moduleIndex === activeDrag3D?.modIdx);
+            const sy = Math.max(0.15, nextH / Math.max(1, rMod.dimensions.height));
+            if (modObjH) {
+              modObjH.scale.set(1, sy, 1);
+              const propObjH = interiorPropsGroupRef.current?.children.find((ch) => ch.userData?.moduleId === rMod.id || ch.userData?.moduleIndex === activeDrag3D?.modIdx);
+              if (propObjH) propObjH.scale.set(1, sy, 1);
+              const dimObjH = dimGroupRef.current?.children.find((ch) => ch.userData?.isActiveModuleDim);
+              if (dimObjH) dimObjH.scale.set(1, sy, 1);
+              if (activeModFrameGroupRef.current) {
+                activeModFrameGroupRef.current.visible = true;
+                const ancH = activeModFrameGroupRef.current.children[0];
+                if (ancH) ancH.scale.set(1, sy, 1);
+                applyResizeHoverVisuals("height_top", "dragging");
+              }
+              if (selectionFrameGroupRef.current) selectionFrameGroupRef.current.visible = false;
+              syncShadowThrottledDuringResize(curRenderer);
+              needsRenderRef.current = true;
             }
             setSnapBannerDedup(`↕ Yükseklik: ${nextH} mm`);
           } else if (rAxis === "depth_front") {
@@ -742,8 +856,24 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
                 }
               });
             }
-            if (nextD !== rMod.dimensions.depth) {
-              state.resizeModuleParametric(activeDrag3D.modIdx, rMod.dimensions.width, undefined, nextD);
+            activeDrag3D.liveResizeD = nextD;
+            const modObjD = meshGroupRef.current?.children.find((ch) => ch.userData?.moduleIndex === activeDrag3D?.modIdx);
+            const sz = Math.max(0.2, nextD / Math.max(1, rMod.dimensions.depth));
+            if (modObjD) {
+              modObjD.scale.set(1, 1, sz);
+              const propObjD = interiorPropsGroupRef.current?.children.find((ch) => ch.userData?.moduleId === rMod.id || ch.userData?.moduleIndex === activeDrag3D?.modIdx);
+              if (propObjD) propObjD.scale.set(1, 1, sz);
+              const dimObjD = dimGroupRef.current?.children.find((ch) => ch.userData?.isActiveModuleDim);
+              if (dimObjD) dimObjD.scale.set(1, 1, sz);
+              if (activeModFrameGroupRef.current) {
+                activeModFrameGroupRef.current.visible = true;
+                const ancD = activeModFrameGroupRef.current.children[0];
+                if (ancD) ancD.scale.set(1, 1, sz);
+                applyResizeHoverVisuals("depth_front", "dragging");
+              }
+              if (selectionFrameGroupRef.current) selectionFrameGroupRef.current.visible = false;
+              syncShadowThrottledDuringResize(curRenderer);
+              needsRenderRef.current = true;
             }
             setSnapBannerDedup(
               snappedDepthName
@@ -795,22 +925,77 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
               });
               needsRenderRef.current = true;
             }
-            if (nextW !== rMod.dimensions.width || (rAxis === "width_left" && nextX !== rMod.position.x)) {
-              const resP =
+            activeDrag3D.liveResizeW = nextW;
+            if (rAxis === "width_left") activeDrag3D.liveResizeX = nextX;
+            const modObjW = meshGroupRef.current?.children.find((ch) => ch.userData?.moduleIndex === activeDrag3D?.modIdx);
+            const propObjW = interiorPropsGroupRef.current?.children.find((ch) => ch.userData?.moduleId === rMod.id || ch.userData?.moduleIndex === activeDrag3D?.modIdx);
+            const dimObjW = dimGroupRef.current?.children.find((ch) => ch.userData?.isActiveModuleDim);
+
+            // Live parametric topology checkpoint: when width crosses a bay/door leaf threshold (or >= 180mm delta),
+            // commit parametrically right away so new bays, dividers & doors appear LIVE during the drag, while all
+            // intermediate frames stay at pure 60 FPS GPU scale!
+            const estTargetBays = Math.max(1, Math.min(6, Math.round(nextW / 560)));
+            const nowTopoMs = performance.now();
+            const crossedTopologyBoundary =
+              estTargetBays !== rMod.bays.length &&
+              Math.abs(nextW - rMod.dimensions.width) >= 50 &&
+              nowTopoMs - lastLiveTopologyCommitMs >= 220;
+
+            if (crossedTopologyBoundary) {
+              lastLiveTopologyCommitMs = nowTopoMs;
+              if (modObjW) modObjW.scale.set(1, 1, 1);
+              if (propObjW) propObjW.scale.set(1, 1, 1);
+              if (dimObjW) dimObjW.scale.set(1, 1, 1);
+              const ancReset = activeModFrameGroupRef.current?.children[0];
+              if (ancReset) ancReset.scale.set(1, 1, 1);
+              const resLive =
                 rAxis === "width_left"
                   ? state.resizeModuleParametric(activeDrag3D.modIdx, nextW, nextX)
                   : state.resizeModuleParametric(activeDrag3D.modIdx, nextW);
+              if (activeModFrameGroupRef.current) {
+                activeModFrameGroupRef.current.visible = true;
+                applyResizeHoverVisuals(rAxis, "dragging");
+              }
               if (widthSnap.snapBanner) {
                 setSnapBannerDedup(widthSnap.snapBanner);
-              } else if (resP) {
+              } else if (resLive) {
                 setSnapBannerDedup(
-                  `📐 Parametrik Genişlik: ${nextW} mm → ${resP.bayCount} Bölme (${Math.max(0, resP.bayCount - 1)} Dikme) • ${resP.totalLeafCount} Kapak`
+                  `📐 Parametrik Genişlik: ${nextW} mm → ${resLive.bayCount} Bölme (${Math.max(0, resLive.bayCount - 1)} Dikme) • ${resLive.totalLeafCount} Kapak`
                 );
               } else {
                 setSnapBannerDedup(`↔ Genişlik: ${nextW} mm`);
               }
-            } else if (widthSnap.snapBanner) {
-              setSnapBannerDedup(widthSnap.snapBanner);
+            } else if (modObjW) {
+              const sx = Math.max(0.15, nextW / Math.max(1, rMod.dimensions.width));
+              const baseOriginW = calculateModulePlacement(rMod).origin;
+              const dxShift = rAxis === "width_left" ? nextX - rMod.position.x : 0;
+              modObjW.scale.set(sx, 1, 1);
+              modObjW.position.set(
+                baseOriginW.x + Math.cos(rotRad) * dxShift,
+                baseOriginW.y,
+                baseOriginW.z - Math.sin(rotRad) * dxShift
+              );
+              if (propObjW) {
+                propObjW.scale.set(sx, 1, 1);
+                propObjW.position.copy(modObjW.position);
+              }
+              if (dimObjW) {
+                dimObjW.scale.set(sx, 1, 1);
+                dimObjW.position.copy(modObjW.position);
+              }
+              if (activeModFrameGroupRef.current) {
+                activeModFrameGroupRef.current.visible = true;
+                const ancW = activeModFrameGroupRef.current.children[0];
+                if (ancW) {
+                  ancW.scale.set(sx, 1, 1);
+                  ancW.position.copy(modObjW.position);
+                }
+                applyResizeHoverVisuals(rAxis, "dragging");
+              }
+              if (selectionFrameGroupRef.current) selectionFrameGroupRef.current.visible = false;
+              syncShadowThrottledDuringResize(curRenderer);
+              needsRenderRef.current = true;
+              setSnapBannerDedup(widthSnap.snapBanner || `↔ Genişlik: ${nextW} mm`);
             }
           }
           return;

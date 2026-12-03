@@ -760,17 +760,32 @@ const emptyFallbackModule = useMemo(
               : 0;
           const usableShelfZoneH = Math.max(120, newNetH - maxDrawerTop);
 
-          // If bay has hanging rails, keep top rail near top of cabinet and scale lower rails
+          // Snapshot overhead shelf clearances for each hanging rail BEFORE shelves are rescaled
+          const railShelfLinks = (b.hangingRails || []).map((r) => {
+            const overheadShelves = (b.shelves || [])
+              .filter((s) => !s.isHidden && s.elevationY > r.elevationY && s.elevationY - r.elevationY <= 220)
+              .sort((a, c) => a.elevationY - c.elevationY);
+            const closest = overheadShelves[0];
+            return closest ? { shelfId: closest.id, gapMm: Math.max(45, Math.min(140, closest.elevationY - r.elevationY)) } : null;
+          });
+          // Scale hanging rails proportionally (or keep anchored below their overhead shelf) — NEVER slam into ceiling!
           if (b.hangingRails && b.hangingRails.length > 0) {
+            const minRailY = Math.max(250, maxDrawerTop + 120);
+            const maxRailY = Math.max(minRailY, newNetH - 70);
             b.hangingRails.forEach((r, rIdx) => {
-              if (rIdx === b.hangingRails.length - 1) {
-                r.elevationY = Math.max(300, Math.min(newNetH - 60, newNetH - 90));
-              } else {
-                r.elevationY = Math.max(
-                  250,
-                  Math.min(newNetH - 120, Math.round((r.elevationY * hRatio) / 10) * 10)
-                );
+              const link = railShelfLinks[rIdx];
+              if (link) {
+                const linkedShelf = (b.shelves || []).find((s) => s.id === link.shelfId);
+                if (linkedShelf) {
+                  const nextShelfY = Math.max(60, Math.min(newNetH - 60, Math.round((linkedShelf.elevationY * hRatio) / 10) * 10));
+                  r.elevationY = Math.max(minRailY, Math.min(maxRailY, Math.round((nextShelfY - link.gapMm) / 10) * 10));
+                  return;
+                }
               }
+              r.elevationY = Math.max(
+                minRailY,
+                Math.min(maxRailY, Math.round((r.elevationY * hRatio) / 10) * 10)
+              );
             });
           }
 

@@ -186,8 +186,12 @@ export function useViewport3DRoomXrayAndDropEffects(ctx: UseViewport3DRoomXrayAn
           const isStrongWallFocus = isSelectedTargetWall && wallFocusHighlight && !hasActiveCabinetSelection;
           const segWallMat = isSelectedTargetWall
             ? (() => {
+                const selectedWallColor = wallMat.color
+                  .clone()
+                  .multiplyScalar(0.74)
+                  .lerp(new THREE.Color(0x334155), 0.28);
                 const mat = new THREE.MeshStandardMaterial({
-                  color: wallMat.color.clone(),
+                  color: selectedWallColor,
                   map: wallTex || null,
                   normalMap: wallNorm || null,
                   normalScale: new THREE.Vector2(0.28, 0.28),
@@ -1049,7 +1053,7 @@ export function useViewport3DRoomXrayAndDropEffects(ctx: UseViewport3DRoomXrayAn
         return;
       }
 
-      const modDimContainer = createModuleGroup(mod);
+      const modDimContainer = createModuleGroup(mod, { includeContactShadow: false });
       modDimContainer.userData.isActiveModuleDim = true;
       modDimContainer.userData.baseOrigin = modDimContainer.position.clone();
       const { width: W, height: H, depth: D } = mod.dimensions;
@@ -1147,12 +1151,13 @@ export function useViewport3DRoomXrayAndDropEffects(ctx: UseViewport3DRoomXrayAn
               new THREE.Vector3(curBayX, H, D * 0.94),
               new THREE.Vector3(curBayX + bw, H, D * 0.94),
               new THREE.Vector3(0, 1, 0),
-              54,
+              isSelBay ? 78 : 54,
               `${bIdx + 1}. Bölme`,
               fmt3DDim(bw),
-              isSelBay ? activeBayDimColor : subDimColor,
-              isSelBay ? "#93C5FD" : "#D6D0C4",
-              isSelBay ? "#1D4ED8" : "#78716C"
+              isSelBay ? (isDarkStudioBg ? 0x0ea5e9 : 0x1d4ed8) : subDimColor,
+              isSelBay ? "#38BDF8" : "#D6D0C4",
+              isSelBay ? "#0284C7" : "#78716C",
+              isSelBay
             );
           }
           curBayX += bw + T;
@@ -1173,7 +1178,7 @@ export function useViewport3DRoomXrayAndDropEffects(ctx: UseViewport3DRoomXrayAn
       // Build 3D Dimension Rods & Anchors for ALL other modules in the scene
       project.modules.forEach((otherMod, mIdx) => {
         if (mIdx === activeModuleIndex || otherMod.category === "complementary") return;
-        const otherDimContainer = createModuleGroup(otherMod);
+        const otherDimContainer = createModuleGroup(otherMod, { includeContactShadow: false });
         const oW = otherMod.dimensions.width;
         const oH = otherMod.dimensions.height;
         const oD = otherMod.dimensions.depth;
@@ -1259,7 +1264,7 @@ export function useViewport3DRoomXrayAndDropEffects(ctx: UseViewport3DRoomXrayAn
         hwWorldAnchorsRef.current = [];
         return;
       }
-      const modContainer = createModuleGroup(mod);
+      const modContainer = createModuleGroup(mod, { includeContactShadow: false });
       modContainer.updateMatrixWorld(true);
       hwWorldAnchorsRef.current = hwCallouts.map((hc) => ({
         id: hc.id,

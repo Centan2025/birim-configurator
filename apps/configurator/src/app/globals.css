@@ -1611,7 +1611,13 @@ span svg.lucide[class~="w-3"] {
 main svg:not(.lucide) text {
   transform-box: fill-box;
   transform-origin: center center;
-  /* scaled proportionally via elevLabelScale */
+  /* pill-enclosed texts stay inside their pill rects; pill-less technical dims scale below */
+}
+
+[data-testid="elev-technical-dim-chains"] text {
+  transform-box: fill-box;
+  transform-origin: center center;
+  scale: var(--birim-canvas-label-scale, 1);
 }
 
 /* Keep small UI sidebar/header/modal SVG labels unscaled (only scale canvas views!) */

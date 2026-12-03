@@ -37,9 +37,10 @@ export const SHARED_BAY_HIT_MAT = markSharedMaterial(
   new THREE.MeshBasicMaterial({
     color: 0x94a3b8,
     transparent: true,
-    opacity: 0.012,
+    opacity: 0,
     side: THREE.DoubleSide,
     depthWrite: false,
+    colorWrite: false,
   })
 );
 export const creviceAoMatCache: {
@@ -568,4 +569,301 @@ export function getCachedEdgeMaterial(
     v3EdgeCache.set(key, m);
   }
   return m;
+}
+
+
+const cachedResizeSpriteTextures = new Map<string, THREE.CanvasTexture>();
+
+export type ResizeHandleVisualState = "idle" | "hover" | "dragging";
+
+export function getResizeHandleSpriteTexture(
+  kind: "width" | "height" | "depth",
+  isLight: boolean,
+  visualState: ResizeHandleVisualState = "idle"
+): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const key = `${kind}_${isLight ? "L" : "D"}_${visualState}_capsule_v2`;
+  const existing = cachedResizeSpriteTextures.get(key);
+  if (existing) return existing;
+
+  const size = 160;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  const cx = size / 2;
+  const cy = size / 2;
+  const accent =
+    kind === "width"
+      ? (isLight ? "#10b981" : "#34d399")
+      : kind === "height"
+      ? (isLight ? "#0ea5e9" : "#38bdf8")
+      : (isLight ? "#f59e0b" : "#fbbf24");
+
+  const drawRoundedPill = (w: number, h: number) => {
+    const x = cx - w / 2;
+    const y = cy - h / 2;
+    const r = h / 2;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+  };
+
+  ctx.clearRect(0, 0, size, size);
+
+  if (visualState === "idle") {
+    // Sleek minimal frosted-glass capsule (no arrows until hover)
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 3;
+    drawRoundedPill(120, 54);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
+    ctx.fill();
+    ctx.restore();
+
+    // Subtle glass top highlight
+    const sheen = ctx.createLinearGradient(cx, cy - 27, cx, cy + 27);
+    sheen.addColorStop(0, "rgba(255, 255, 255, 0.24)");
+    sheen.addColorStop(0.5, "rgba(255, 255, 255, 0.04)");
+    sheen.addColorStop(1, "rgba(0, 0, 0, 0.12)");
+    drawRoundedPill(116, 50);
+    ctx.fillStyle = sheen;
+    ctx.fill();
+
+    // Crisp accent border
+    drawRoundedPill(116, 50);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 4.5;
+    ctx.stroke();
+
+    // 3 subtle tactile grip dots inside the capsule
+    ctx.fillStyle = accent;
+    [-20, 0, 20].forEach((dx) => {
+      ctx.beginPath();
+      ctx.arc(cx + dx, cy, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (visualState === "hover") {
+    // Hover state: expanded glowing capsule + crisp directional arrows on both sides
+    ctx.save();
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 14;
+    drawRoundedPill(82, 48);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+    ctx.fill();
+    ctx.restore();
+
+    drawRoundedPill(78, 44);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Inner bright grip bar
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx - 18, cy);
+    ctx.lineTo(cx + 18, cy);
+    ctx.stroke();
+
+    // Crisp outward directional arrows on both ends of the capsule
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+    ctx.shadowBlur = 6;
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 6;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    // Left arrow
+    ctx.beginPath();
+    ctx.moveTo(cx - 52, cy - 15);
+    ctx.lineTo(cx - 68, cy);
+    ctx.lineTo(cx - 52, cy + 15);
+    // Right arrow
+    ctx.moveTo(cx + 52, cy - 15);
+    ctx.lineTo(cx + 68, cy);
+    ctx.lineTo(cx + 52, cy + 15);
+    ctx.stroke();
+    ctx.restore();
+  } else {
+    // Dragging state: solid glowing active accent pill + bold double stretch chevrons (« ━ »)
+    ctx.save();
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 22;
+    drawRoundedPill(146, 54);
+    ctx.fillStyle = accent;
+    ctx.fill();
+    ctx.restore();
+
+    // Crisp outer white rim
+    drawRoundedPill(142, 50);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // High-contrast dark arrows + active stretch bar inside solid pill
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 5.5;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx - 48, cy);
+    ctx.lineTo(cx + 48, cy);
+    // Left chevron
+    ctx.moveTo(cx - 34, cy - 11);
+    ctx.lineTo(cx - 48, cy);
+    ctx.lineTo(cx - 34, cy + 11);
+    // Right chevron
+    ctx.moveTo(cx + 34, cy - 11);
+    ctx.lineTo(cx + 48, cy);
+    ctx.lineTo(cx + 34, cy + 11);
+    ctx.stroke();
+  }
+
+  const tex = markSharedTexture(new THREE.CanvasTexture(canvas));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  cachedResizeSpriteTextures.set(key, tex);
+  return tex;
+}
+
+const _rhWorldPos = new THREE.Vector3();
+const _rhWorldAxisEnd = new THREE.Vector3();
+const _rhNdc0 = new THREE.Vector3();
+const _rhNdc1 = new THREE.Vector3();
+const _rhWorldQuat = new THREE.Quaternion();
+const _rhParentScale = new THREE.Vector3();
+const _rhFaceNormal = new THREE.Vector3();
+const _rhAxisVec = new THREE.Vector3();
+const _rhToCam = new THREE.Vector3();
+const _rhCamDir = new THREE.Vector3();
+
+export function syncResizeHandleScreenScales(
+  actModGroup: THREE.Object3D | null,
+  cam: THREE.Camera | null,
+  viewportHeightPx: number,
+  viewportWidthPx?: number
+): void {
+  if (!actModGroup || !actModGroup.visible || !cam || viewportHeightPx <= 0) return;
+  actModGroup.updateMatrixWorld(false);
+  const isPersp = (cam as THREE.PerspectiveCamera).isPerspectiveCamera;
+  const isOrtho = (cam as THREE.OrthographicCamera).isOrthographicCamera;
+  if (!isPersp && !isOrtho) return;
+
+  const vpW = viewportWidthPx && viewportWidthPx > 0 ? viewportWidthPx : viewportHeightPx * 1.5;
+  const perspTan = isPersp
+    ? Math.tan(((cam as THREE.PerspectiveCamera).fov * Math.PI) / 360)
+    : 0;
+  const orthoSpan = isOrtho
+    ? ((cam as THREE.OrthographicCamera).top - (cam as THREE.OrthographicCamera).bottom) /
+      Math.max(0.01, (cam as THREE.OrthographicCamera).zoom)
+    : 0;
+
+  if (isOrtho) {
+    cam.getWorldDirection(_rhCamDir);
+  }
+
+  const visibleAxisMap = new Map<string, boolean>();
+  let draggingAxis: string | null = null;
+  actModGroup.traverse((obj) => {
+    if (obj instanceof THREE.Sprite && obj.userData?.isResizeSprite && obj.userData.visualState === "dragging") {
+      draggingAxis = String(obj.userData.resizeAxis || "");
+    }
+  });
+
+  actModGroup.traverse((obj) => {
+    if (!(obj instanceof THREE.Sprite) || !obj.userData?.isResizeSprite) return;
+    const axisKey = String(obj.userData.resizeAxis || "");
+    if (draggingAxis && axisKey !== draggingAxis) {
+      obj.visible = false;
+      visibleAxisMap.set(axisKey, false);
+      return;
+    }
+
+    obj.getWorldPosition(_rhWorldPos);
+    const parentObj = obj.parent;
+    if (parentObj) {
+      parentObj.getWorldQuaternion(_rhWorldQuat);
+      parentObj.getWorldScale(_rhParentScale);
+    } else {
+      _rhWorldQuat.identity();
+      _rhParentScale.set(1, 1, 1);
+    }
+
+    // 1. Back-face culling (always keep visible while actively dragging that axis)
+    const fn = obj.userData.localFaceNormal as [number, number, number] | undefined;
+    let isFacingCam = true;
+    if (fn && !draggingAxis) {
+      _rhFaceNormal.set(fn[0], fn[1], fn[2]).applyQuaternion(_rhWorldQuat).normalize();
+      if (isPersp) {
+        _rhToCam.subVectors(cam.position, _rhWorldPos).normalize();
+      } else {
+        _rhToCam.copy(_rhCamDir).negate().normalize();
+      }
+      isFacingCam = _rhFaceNormal.dot(_rhToCam) > -0.10;
+    }
+    if (axisKey) visibleAxisMap.set(axisKey, isFacingCam);
+    obj.visible = isFacingCam;
+    if (!isFacingCam) return;
+
+    // 2. Dynamic 3D-to-2D projected axis rotation so capsule & arrows ALWAYS align with true 3D stretch direction!
+    const ax = obj.userData.localAxisDir as [number, number, number] | undefined;
+    if (ax) {
+      _rhAxisVec.set(ax[0], ax[1], ax[2]).applyQuaternion(_rhWorldQuat).normalize();
+      _rhWorldAxisEnd.copy(_rhWorldPos).addScaledVector(_rhAxisVec, 120);
+      _rhNdc0.copy(_rhWorldPos).project(cam);
+      _rhNdc1.copy(_rhWorldAxisEnd).project(cam);
+      const dxPx = (_rhNdc1.x - _rhNdc0.x) * (vpW * 0.5);
+      const dyPx = (_rhNdc1.y - _rhNdc0.y) * (viewportHeightPx * 0.5);
+      if (Math.hypot(dxPx, dyPx) > 1.5) {
+        obj.material.rotation = Math.atan2(dyPx, dxPx);
+      }
+    }
+
+    // 3. Constant screen-space size (idle: 44px canvas -> ~20px capsule, hover: 58px with arrows, dragging: 64px active pill)
+    // Compensate for parent scale so stretching modAnchor during live drag never distorts the sprite!
+    const vState = (obj.userData.visualState as ResizeHandleVisualState) || (obj.userData.isHovered ? "hover" : "idle");
+    const targetPx =
+      vState === "dragging"
+        ? (Number(obj.userData.dragPx) || 76)
+        : vState === "hover"
+        ? (Number(obj.userData.hoverPx) || 72)
+        : (Number(obj.userData.basePx) || 58);
+    let worldSize = 56;
+    if (isPersp) {
+      const dist = Math.max(80, cam.position.distanceTo(_rhWorldPos));
+      worldSize = (targetPx / viewportHeightPx) * 2 * dist * perspTan;
+    } else if (isOrtho) {
+      worldSize = (targetPx / viewportHeightPx) * orthoSpan;
+    }
+    const sxComp = Math.max(0.15, Math.abs(_rhParentScale.x));
+    const syComp = Math.max(0.15, Math.abs(_rhParentScale.y));
+    obj.scale.set(worldSize / sxComp, worldSize / syComp, 1);
+  });
+
+  if (visibleAxisMap.size > 0) {
+    actModGroup.traverse((obj) => {
+      if (obj.userData?.isResizeHitVolume) {
+        const axKey = String(obj.userData.resizeAxis || "");
+        if (visibleAxisMap.has(axKey)) {
+          obj.visible = Boolean(visibleAxisMap.get(axKey));
+        }
+      } else if (obj.userData?.isResizeEdgeGuide) {
+        const axKey = String(obj.userData.resizeAxis || "");
+        if (visibleAxisMap.has(axKey) && !visibleAxisMap.get(axKey)) {
+          obj.visible = false;
+        }
+      }
+    });
+  }
 }

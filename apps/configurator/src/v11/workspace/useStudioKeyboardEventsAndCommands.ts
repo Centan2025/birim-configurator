@@ -187,18 +187,22 @@ export function useStudioKeyboardEventsAndCommands(ctx: StudioKeyboardEventsAndC
         e.preventDefault();
         setCommandSearchOpen((v) => !v);
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
+        if (e.defaultPrevented) return;
         const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
         if (tag !== "input" && tag !== "textarea") {
           e.preventDefault();
+          e.stopImmediatePropagation();
           undo();
         }
       } else if (
         (e.ctrlKey || e.metaKey) &&
         (e.key.toLowerCase() === "y" || (e.shiftKey && e.key.toLowerCase() === "z"))
       ) {
+        if (e.defaultPrevented) return;
         const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
         if (tag !== "input" && tag !== "textarea") {
           e.preventDefault();
+          e.stopImmediatePropagation();
           redo();
         }
       } else if (!e.ctrlKey && !e.metaKey && !e.altKey) {

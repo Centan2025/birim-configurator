@@ -266,29 +266,35 @@ export const ElevationCeilingSectionSvg: React.FC<{
       })()}
 
       {/* Tavan Tipi & Net Alt Kot Bilgi Rozeti */}
-      <g>
-        <rect
-          x={wallLeftSvgX + 24}
-          y={ceilingTopSvgY - slabH + 18}
-          width={640}
-          height={50}
-          rx={12}
-          fill="#0F172A"
-          opacity={0.94}
-        />
-        <text
-          x={wallLeftSvgX + 44}
-          y={ceilingTopSvgY - slabH + 51}
-          fill="#F8FAFC"
-          fontSize="23"
-          fontWeight="800"
-          fontFamily="monospace"
-        >
-          {`▽ TAVAN: ${
-            CEILING_TYPE_CATALOG.find((c) => c.id === cfg.ceilingType)?.shortLabel || "Düz"
-          } • Net Alt Kot: +${Math.round(modClear.minClearHeightMm)}mm`}
-        </text>
-      </g>
+      {(() => {
+        const ceilingBadgeText = `▽ TAVAN: ${
+          CEILING_TYPE_CATALOG.find((c) => c.id === cfg.ceilingType)?.shortLabel || "Düz"
+        } • Net Alt Kot: +${Math.round(modClear.minClearHeightMm)}mm`;
+        const ceilingBadgeW = Math.max(660, Math.round(ceilingBadgeText.length * 15.2 + 52));
+        return (
+          <g>
+            <rect
+              x={wallLeftSvgX + 24}
+              y={ceilingTopSvgY - slabH + 18}
+              width={ceilingBadgeW}
+              height={50}
+              rx={12}
+              fill="#0F172A"
+              opacity={0.94}
+            />
+            <text
+              x={wallLeftSvgX + 44}
+              y={ceilingTopSvgY - slabH + 51}
+              fill="#F8FAFC"
+              fontSize="23"
+              fontWeight="800"
+              fontFamily="monospace"
+            >
+              {ceilingBadgeText}
+            </text>
+          </g>
+        );
+      })()}
 
       {/* Aktif Modül Üstü Tavan Boşluğu veya Çakışma Ölçü Oku */}
       <g>

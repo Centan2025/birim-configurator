@@ -127,6 +127,7 @@ export function drillDoorOrDrawerPart(ctx: PartDrillingContext): boolean {
         spacingCcMm: part.handleSpacingMm,
       };
 
+      const doorHandleDir: "face_front" | "face_back" = holes.some((hh) => hh.direction === "face_back") ? "face_back" : "face_front";
       if (hSpec.spacingCcMm === 1) {
         holes.push({
           id: `H_${part.id}_handle_knob`,
@@ -135,7 +136,7 @@ export function drillDoorOrDrawerPart(ctx: PartDrillingContext): boolean {
           x: roundMm(hSpec.centerXMm, 2),
           y: roundMm(hSpec.centerYMm, 2),
           z: 0,
-          direction: "face_front",
+          direction: doorHandleDir,
           purpose: "handle",
         });
       } else {
@@ -157,7 +158,7 @@ export function drillDoorOrDrawerPart(ctx: PartDrillingContext): boolean {
             x: holeA.x,
             y: holeA.y,
             z: 0,
-            direction: "face_front",
+            direction: doorHandleDir,
             purpose: "handle",
           },
           {
@@ -167,7 +168,7 @@ export function drillDoorOrDrawerPart(ctx: PartDrillingContext): boolean {
             x: holeB.x,
             y: holeB.y,
             z: 0,
-            direction: "face_front",
+            direction: doorHandleDir,
             purpose: "handle",
           }
         );
@@ -178,7 +179,14 @@ export function drillDoorOrDrawerPart(ctx: PartDrillingContext): boolean {
   // 5. Drawer Fronts (`drawer_front`): ZSF / EXPANDO Front-Fixing Boss Holes (face_back) + Handle Through-Holes (face_front)
   else if (part.role === "drawer_front" && width >= 80 && height >= 200) {
     // Note: in CutPiece local coords for drawer_front, `height` = horizontal span (Boy), `width` = vertical front height (En)
-    const bracketBottomY = Math.min(roundMm(width * 0.42, 2), 42);
+    // Compensate for bottom-overlay drawers where the front extends down over the carcass bottom panel while the box sits above it
+    const baseBoxClearanceMm = part.isWoodenDrawerBox ? 14 : 16;
+    const extraBottomOverlayMm =
+      typeof part.drawerBoxBaseOffsetMm === "number"
+        ? Math.max(0, roundMm(part.drawerBoxBaseOffsetMm - baseBoxClearanceMm, 2))
+        : 0;
+    const baseBracketBottomY = Math.min(roundMm(width * 0.42, 2), 42);
+    const bracketBottomY = Math.min(roundMm(width - 46, 2), roundMm(baseBracketBottomY + extraBottomOverlayMm, 2));
     const leftBrkY = 32.5;
     const rightBrkY = Math.max(leftBrkY + 60, roundMm(height - 32.5, 2));
 
@@ -224,7 +232,7 @@ export function drillDoorOrDrawerPart(ctx: PartDrillingContext): boolean {
           x: handleVertX,
           y: midSpanY,
           z: 0,
-          direction: "face_front",
+          direction: "face_back",
           purpose: "handle",
         });
       } else {
@@ -238,7 +246,7 @@ export function drillDoorOrDrawerPart(ctx: PartDrillingContext): boolean {
             x: handleVertX,
             y: roundMm(midSpanY - halfCc, 2),
             z: 0,
-            direction: "face_front",
+            direction: "face_back",
             purpose: "handle",
           },
           {
@@ -248,7 +256,7 @@ export function drillDoorOrDrawerPart(ctx: PartDrillingContext): boolean {
             x: handleVertX,
             y: roundMm(midSpanY + halfCc, 2),
             z: 0,
-            direction: "face_front",
+            direction: "face_back",
             purpose: "handle",
           }
         );

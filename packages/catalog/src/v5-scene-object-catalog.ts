@@ -1383,7 +1383,7 @@ export const V5_SPECIALIZED_MODULE_TEMPLATES: V4ModuleTemplateDefinition[] = [
         bodyMaterialId: "mat_veneer_walnut",
         doorMaterialId: "mat_veneer_walnut",
         countertopMaterialId: "mat_quartz_calacatta",
-        plinthMaterialId: "mat_metal_brass",
+        plinthMaterialId: "mat_handle_brass",
         crossSectionProfile: "fluted_ribbed",
         jointType: "minifix_dowel",
         ledLightingEnabled: true,

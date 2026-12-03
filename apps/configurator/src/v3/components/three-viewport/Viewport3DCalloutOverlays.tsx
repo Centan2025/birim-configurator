@@ -120,7 +120,7 @@ export const Viewport3DCalloutOverlays: React.FC<Viewport3DCalloutOverlaysProps>
                     item.id.startsWith("dim_SHELF_GAP_")
                       ? "bg-[#15283E]/94 text-white border-[#38BDF8]/80 pointer-events-none"
                       : isActiveBayBadge
-                      ? "bg-[#15283E]/96 text-white border-[#38BDF8] ring-1 ring-[#38BDF8]/40 pointer-events-auto cursor-pointer"
+                      ? "bg-[#0C4A6E] text-white border-2 border-[#38BDF8] ring-2 ring-[#38BDF8]/35 shadow-[0_8px_22px_rgba(2,132,199,0.55)] pointer-events-auto cursor-pointer"
                       : isBayBadge
                       ? "bg-[#232935]/90 hover:bg-[#2C3444]/96 text-slate-100 border-white/25 hover:border-[#38BDF8]/70 pointer-events-auto cursor-pointer"
                       : isEditingThis
@@ -133,7 +133,7 @@ export const Viewport3DCalloutOverlays: React.FC<Viewport3DCalloutOverlaysProps>
                   <span
                     className={`text-[10.5px] font-semibold leading-none ${
                       isActiveBayBadge || item.id.startsWith("dim_SHELF_GAP_")
-                        ? "text-[#7DD3FC]"
+                        ? "text-[#E0F2FE] font-bold"
                         : "text-slate-300"
                     }`}
                   >

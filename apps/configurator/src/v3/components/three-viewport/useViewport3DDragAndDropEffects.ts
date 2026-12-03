@@ -1230,7 +1230,7 @@ const clear3DGhostPreview = useCallback(() => {
           drawerOpenMm: 0,
           explodedFactor: 0,
         });
-        const ghostModContainer = createModuleGroup(preview.previewModule);
+        const ghostModContainer = createModuleGroup(preview.previewModule, { includeContactShadow: false });
         const fillMat = preview.isSnappedToSlot ? ghostLockedMat : ghostFreeMat;
         const lineMat = preview.isSnappedToSlot ? ghostLockedEdgeMat : ghostFreeEdgeMat;
 

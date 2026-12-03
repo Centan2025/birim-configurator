@@ -8,7 +8,7 @@ import { selectModuleBayComponentSafe } from "../../../store/useConfiguratorStor
 
 import type { CadElevationAndSectionSvgCanvasProps } from "./cad2dTypes";
 
-export const CadElevationActiveModuleGroupSvg: React.FC<CadElevationAndSectionSvgCanvasProps> = (props) => {
+export const CadElevationActiveModuleGroupSvg: React.FC<CadElevationAndSectionSvgCanvasProps> = React.memo((props) => {
   const { activeElevSnap, activeModGroupRef, activeModTransform, activeModule, activeModuleIndex, beginHistoryTransaction, breakdown, data, effectiveInteriorMoveMode, effectiveShowAllDims, elevCoordMode, elevDetailLevel, elevDisplayUnit, elevInteriorLiveRef, elevPanMode, elevResizingMod, findInteriorDragTarget, getElevScaleMmPerPx, grainContinuityMap2D, hasSceneModules, hoveredElevationItem, hoveredHeightHandle, interiorDrag, lastDividerCommitValRef, lastInteriorCommitRef, mode, openElevationContextMenu, railComponents, sectionDirection2D, selectedComponentId, setActiveBayIndex, setElevDraggingMod, setElevResizingMod, setHoveredElevationItem, setHoveredHeightHandle, setInteriorDrag, setSelectedComponentId, vb, visibleElements } = props;
   return (
           <g ref={activeModGroupRef} transform={activeModTransform || ""}>
@@ -1171,8 +1171,10 @@ export const CadElevationActiveModuleGroupSvg: React.FC<CadElevationAndSectionSv
                       {rw > 140 && (
                         <g
                           className={`pointer-events-none transition-opacity duration-75 ${
-                            effectiveShowAllDims || isRailDragging || isRailSelected || hoveredElevationItem?.id === rail.id
+                            isRailDragging || isRailSelected || hoveredElevationItem?.id === rail.id
                               ? "opacity-100"
+                              : effectiveShowAllDims
+                              ? "opacity-0 group-hover/el:opacity-100"
                               : elevDetailLevel === "clean"
                               ? "opacity-0 group-hover/el:opacity-100"
                               : "opacity-35 group-hover/el:opacity-100"
@@ -1323,6 +1325,404 @@ export const CadElevationActiveModuleGroupSvg: React.FC<CadElevationAndSectionSv
               ))}
 
           {/* Cross-Module & Cross-Bay Elevation Snap Alignment Line in 2D Front View */}
+          {/* DIN/ISO Architectural Millwork Technical Dimension Chains — toggled by Teknik Ölçü [T] */}
+          {mode === "elevation" && hasSceneModules && effectiveShowAllDims && activeModule && (() => {
+            const W = Math.round(breakdown.overall.width);
+            const H = Math.round(breakdown.overall.height);
+            const T = Math.round(activeModule.carcass.panelThickness || 18);
+            const plH = Math.round(activeModule.carcass.plinthHeight ?? 100);
+            const bayWs =
+              breakdown.bayWidths && breakdown.bayWidths.length > 0
+                ? breakdown.bayWidths
+                : activeModule.bays.map(() =>
+                    Math.round(
+                      (W - (activeModule.bays.length + 1) * T) /
+                        Math.max(1, activeModule.bays.length)
+                    )
+                  );
+
+            const redLine = "#991B1B";
+            const redExt = "#DC2626";
+            const blueRail = "#1D4ED8";
+            const monoFont = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
+            const tickSz = 13;
+
+            const fmtVal = (v: number) =>
+              elevDisplayUnit === "mm" ? String(Math.round(v)) : formatElevationValue(v, elevDisplayUnit);
+
+            // Build exact vertical breakdown segments for a specific bay (plinth + bottom board + drawers/shelves/boards + top board)
+            const buildBayVerticalSegs = (bay: (typeof activeModule.bays)[number]) => {
+              const pts: number[] = [0];
+              if (plH > 0) pts.push(plH);
+              const innerFloor = plH + T;
+              const innerCeil = H - T;
+              pts.push(innerFloor);
+
+              (bay.shelves || []).forEach((s) => {
+                if (s.isHidden) return;
+                const sy = Math.round(innerFloor + (s.elevationY || 0));
+                const st = Math.round(s.thickness || T);
+                if (sy >= innerFloor + 8 && sy + st <= innerCeil - 8) {
+                  pts.push(sy, sy + st);
+                }
+              });
+
+              (bay.drawers || []).forEach((d) => {
+                if (d.isHidden) return;
+                const dBot = Math.round(innerFloor + (d.elevationY || 0));
+                const dTop = Math.round(dBot + (d.height || 180));
+                if (dBot > innerFloor + 8 && dBot < innerCeil - 8) pts.push(dBot);
+                if (dTop > innerFloor + 8 && dTop < innerCeil - 8) pts.push(dTop);
+              });
+
+              pts.push(innerCeil, H);
+              pts.sort((a, b) => a - b);
+
+              const cleanPts: number[] = [];
+              for (const p of pts) {
+                if (cleanPts.length === 0 || p - cleanPts[cleanPts.length - 1] >= 8) {
+                  cleanPts.push(p);
+                }
+              }
+
+              const segs: Array<{ yBot: number; yTop: number; val: number; isPlinth: boolean; isThin: boolean }> = [];
+              for (let i = 0; i < cleanPts.length - 1; i++) {
+                const yBot = cleanPts[i];
+                const yTop = cleanPts[i + 1];
+                const val = Math.round(yTop - yBot);
+                if (val >= 8) {
+                  segs.push({
+                    yBot,
+                    yTop,
+                    val,
+                    isPlinth: plH > 0 && yBot === 0 && yTop === plH,
+                    isThin: val <= 32,
+                  });
+                }
+              }
+              return { pts: cleanPts, segs };
+            };
+
+            const leftBay = activeModule.bays[0];
+            const rightBay = activeModule.bays.length > 1 ? activeModule.bays[activeModule.bays.length - 1] : null;
+            const leftChain = leftBay ? buildBayVerticalSegs(leftBay) : null;
+            const rightChain = rightBay ? buildBayVerticalSegs(rightBay) : null;
+
+            const innerLeftX = -92;
+            const outerLeftX = -204;
+            const rightX = W + 92;
+            const innerBotY = H + 88;
+            const outerBotY = H + 190;
+
+            // Build bottom horizontal chain: alternating board thicknesses (T) and net clear bay widths
+            const botSegs: Array<{ x0: number; x1: number; val: number; isBoard: boolean; isInteriorDivider: boolean }> = [];
+            let bx = 0;
+            botSegs.push({ x0: 0, x1: T, val: T, isBoard: true, isInteriorDivider: false });
+            bx = T;
+            bayWs.forEach((bw, idx) => {
+              const wRound = Math.round(bw);
+              botSegs.push({ x0: bx, x1: bx + wRound, val: wRound, isBoard: false, isInteriorDivider: false });
+              bx += wRound;
+              const isLast = idx === bayWs.length - 1;
+              const boardEnd = isLast ? W : bx + T;
+              botSegs.push({
+                x0: bx,
+                x1: boardEnd,
+                val: Math.round(boardEnd - bx),
+                isBoard: true,
+                isInteriorDivider: !isLast,
+              });
+              bx = boardEnd;
+            });
+
+            const botTickXs = Array.from(new Set(botSegs.flatMap((s) => [s.x0, s.x1]))).sort((a, b) => a - b);
+
+            return (
+              <g data-testid="elev-technical-dim-chains" className="pointer-events-none">
+                {/* Light drafting-paper backdrop for Left vertical dimension band (crisp contrast over dark margins) */}
+                <rect
+                  x={outerLeftX - 84}
+                  y={-28}
+                  width={Math.abs(outerLeftX) + 74}
+                  height={H + 56}
+                  rx={8}
+                  fill="#F8FAFC"
+                  fillOpacity={0.93}
+                />
+
+                {/* 1. OUTER LEFT: Overall Height */}
+                <line x1={outerLeftX} y1={0} x2={outerLeftX} y2={H} stroke={redLine} strokeWidth="2" />
+                <line x1={-12} y1={0} x2={outerLeftX - 16} y2={0} stroke={redExt} strokeOpacity={0.45} strokeWidth="1.3" />
+                <line x1={-12} y1={H} x2={outerLeftX - 16} y2={H} stroke={redExt} strokeOpacity={0.45} strokeWidth="1.3" />
+                <line x1={outerLeftX - tickSz} y1={tickSz} x2={outerLeftX + tickSz} y2={-tickSz} stroke={redLine} strokeWidth="2.8" />
+                <line x1={outerLeftX - tickSz} y1={H + tickSz} x2={outerLeftX + tickSz} y2={H - tickSz} stroke={redLine} strokeWidth="2.8" />
+                <g transform={`translate(${outerLeftX - 30}, ${H / 2}) rotate(-90)`}>
+                  <text
+                    x={0}
+                    y={0}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill={redLine}
+                    fontSize="38"
+                    fontWeight="700"
+                    fontFamily={monoFont}
+                  >
+                    {fmtVal(H)}
+                  </text>
+                </g>
+
+                {/* 2. INNER LEFT: Left-most Bay Exact Vertical Breakdown */}
+                {leftChain && (
+                  <g data-testid="elev-tech-dim-left-bay">
+                    <line x1={innerLeftX} y1={0} x2={innerLeftX} y2={H} stroke={redLine} strokeWidth="1.8" />
+                    {leftChain.pts.map((yv, idx) => {
+                      const sy = H - yv;
+                      return (
+                        <g key={`lpt_${idx}`}>
+                          <line x1={-10} y1={sy} x2={innerLeftX - 14} y2={sy} stroke={redExt} strokeOpacity={0.45} strokeWidth="1.2" />
+                          <line x1={innerLeftX - tickSz} y1={sy + tickSz} x2={innerLeftX + tickSz} y2={sy - tickSz} stroke={redLine} strokeWidth="2.6" />
+                        </g>
+                      );
+                    })}
+                    {leftChain.segs.map((seg, idx) => {
+                      const syTop = H - seg.yTop;
+                      const syBot = H - seg.yBot;
+                      const my = (syTop + syBot) / 2;
+                      if (seg.isPlinth) {
+                        return (
+                          <text
+                            key={`lseg_${idx}`}
+                            x={outerLeftX - 28}
+                            y={my}
+                            textAnchor="end"
+                            dominantBaseline="central"
+                            fill={redLine}
+                            fontSize="34"
+                            fontWeight="700"
+                            fontFamily={monoFont}
+                          >
+                            {fmtVal(seg.val)}
+                          </text>
+                        );
+                      }
+                      if (seg.isThin) {
+                        return (
+                          <text
+                            key={`lseg_${idx}`}
+                            x={innerLeftX - 26}
+                            y={my}
+                            textAnchor="end"
+                            dominantBaseline="central"
+                            fill={redLine}
+                            fontSize="30"
+                            fontWeight="700"
+                            fontFamily={monoFont}
+                          >
+                            {fmtVal(seg.val)}
+                          </text>
+                        );
+                      }
+                      return (
+                        <g key={`lseg_${idx}`} transform={`translate(${innerLeftX - 30}, ${my}) rotate(-90)`}>
+                          <text
+                            x={0}
+                            y={0}
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            fill={redLine}
+                            fontSize="36"
+                            fontWeight="700"
+                            fontFamily={monoFont}
+                          >
+                            {fmtVal(seg.val)}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </g>
+                )}
+
+                {/* 3. RIGHT SIDE: Right-most Bay Exact Vertical Breakdown (when >1 bay) */}
+                {rightChain && (
+                  <g data-testid="elev-tech-dim-right-bay">
+                    <rect
+                      x={W + 10}
+                      y={-28}
+                      width={195}
+                      height={H + 56}
+                      rx={8}
+                      fill="#F8FAFC"
+                      fillOpacity={0.93}
+                    />
+                    <line x1={rightX} y1={0} x2={rightX} y2={H} stroke={redLine} strokeWidth="1.8" />
+                    {rightChain.pts.map((yv, idx) => {
+                      const sy = H - yv;
+                      return (
+                        <g key={`rpt_${idx}`}>
+                          <line x1={W + 10} y1={sy} x2={rightX + 14} y2={sy} stroke={redExt} strokeOpacity={0.45} strokeWidth="1.2" />
+                          <line x1={rightX - tickSz} y1={sy + tickSz} x2={rightX + tickSz} y2={sy - tickSz} stroke={redLine} strokeWidth="2.6" />
+                        </g>
+                      );
+                    })}
+                    {rightChain.segs.map((seg, idx) => {
+                      const syTop = H - seg.yTop;
+                      const syBot = H - seg.yBot;
+                      const my = (syTop + syBot) / 2;
+                      if (seg.isPlinth) {
+                        return (
+                          <text
+                            key={`rseg_${idx}`}
+                            x={rightX + 86}
+                            y={my}
+                            textAnchor="start"
+                            dominantBaseline="central"
+                            fill={redLine}
+                            fontSize="34"
+                            fontWeight="700"
+                            fontFamily={monoFont}
+                          >
+                            {fmtVal(seg.val)}
+                          </text>
+                        );
+                      }
+                      if (seg.isThin) {
+                        return (
+                          <text
+                            key={`rseg_${idx}`}
+                            x={rightX + 28}
+                            y={my}
+                            textAnchor="start"
+                            dominantBaseline="central"
+                            fill={redLine}
+                            fontSize="30"
+                            fontWeight="700"
+                            fontFamily={monoFont}
+                          >
+                            {fmtVal(seg.val)}
+                          </text>
+                        );
+                      }
+                      return (
+                        <g key={`rseg_${idx}`} transform={`translate(${rightX + 34}, ${my}) rotate(-90)`}>
+                          <text
+                            x={0}
+                            y={0}
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            fill={redLine}
+                            fontSize="36"
+                            fontWeight="700"
+                            fontFamily={monoFont}
+                          >
+                            {fmtVal(seg.val)}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </g>
+                )}
+
+                {/* 4. INNER BOTTOM: Panel Thicknesses (18) + Clear Bay Widths */}
+                <rect
+                  x={-36}
+                  y={H + 8}
+                  width={W + 72}
+                  height={214}
+                  rx={8}
+                  fill="#F8FAFC"
+                  fillOpacity={0.92}
+                />
+                <g data-testid="elev-tech-dim-bottom-bays">
+                  <line x1={0} y1={innerBotY} x2={W} y2={innerBotY} stroke={redLine} strokeWidth="1.8" />
+                  {botTickXs.map((tx, idx) => (
+                    <g key={`btick_${idx}`}>
+                      <line x1={tx} y1={H + 10} x2={tx} y2={innerBotY + 14} stroke={redExt} strokeOpacity={0.45} strokeWidth="1.2" />
+                      <line x1={tx - tickSz} y1={innerBotY + tickSz} x2={tx + tickSz} y2={innerBotY - tickSz} stroke={redLine} strokeWidth="2.6" />
+                    </g>
+                  ))}
+                  {botSegs.map((seg, idx) => {
+                    const mx = (seg.x0 + seg.x1) / 2;
+                    if (seg.isBoard) {
+                      return (
+                        <text
+                          key={`bseg_${idx}`}
+                          x={mx}
+                          y={seg.isInteriorDivider ? innerBotY + 62 : innerBotY + 42}
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          fill={redLine}
+                          fontSize="30"
+                          fontWeight="700"
+                          fontFamily={monoFont}
+                        >
+                          {fmtVal(seg.val)}
+                        </text>
+                      );
+                    }
+                    return (
+                      <text
+                        key={`bseg_${idx}`}
+                        x={mx}
+                        y={innerBotY - 28}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fill={redLine}
+                        fontSize="36"
+                        fontWeight="700"
+                        fontFamily={monoFont}
+                      >
+                        {fmtVal(seg.val)}
+                      </text>
+                    );
+                  })}
+                </g>
+
+                {/* 5. OUTER BOTTOM: Total Overall Width */}
+                <g data-testid="elev-tech-dim-bottom-total">
+                  <line x1={0} y1={outerBotY} x2={W} y2={outerBotY} stroke={redLine} strokeWidth="2" />
+                  <line x1={0} y1={innerBotY + 14} x2={0} y2={outerBotY + 16} stroke={redExt} strokeOpacity={0.45} strokeWidth="1.3" />
+                  <line x1={W} y1={innerBotY + 14} x2={W} y2={outerBotY + 16} stroke={redExt} strokeOpacity={0.45} strokeWidth="1.3" />
+                  <line x1={-tickSz} y1={outerBotY + tickSz} x2={tickSz} y2={outerBotY - tickSz} stroke={redLine} strokeWidth="2.8" />
+                  <line x1={W - tickSz} y1={outerBotY + tickSz} x2={W + tickSz} y2={outerBotY - tickSz} stroke={redLine} strokeWidth="2.8" />
+                  <text
+                    x={W / 2}
+                    y={outerBotY - 28}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill={redLine}
+                    fontSize="38"
+                    fontWeight="700"
+                    fontFamily={monoFont}
+                  >
+                    {fmtVal(W)}
+                  </text>
+                </g>
+
+                {/* 6. INSIDE BAYS: Architectural Blue Hanging Rail Elevation Callouts (Askı +XXXX) */}
+                {railComponents.map((rail) => {
+                  const globalElev = Math.round(rail.position.y);
+                  const railSvgY = H - (rail.position.y + rail.dimensions.height);
+                  const cx = rail.position.x + rail.dimensions.width / 2;
+                  return (
+                    <text
+                      key={`tech_rail_${rail.id}`}
+                      x={cx}
+                      y={railSvgY + 58}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill={blueRail}
+                      fontSize="34"
+                      fontWeight="700"
+                      fontFamily={monoFont}
+                    >
+                      {`Askı +${globalElev}`}
+                    </text>
+                  );
+                })}
+              </g>
+            );
+          })()}
+
           {mode === "elevation" &&
             activeElevSnap &&
             (() => {
@@ -1374,7 +1774,7 @@ export const CadElevationActiveModuleGroupSvg: React.FC<CadElevationAndSectionSv
             })()}
 
           {/* High-Contrast, Large Architectural Dimension Callouts with Pill Backgrounds */}
-          {(hasSceneModules && (mode !== "elevation" || elevDetailLevel !== "clean") ? data.dimensionLines : []).map((dim) => {
+          {(hasSceneModules && (mode !== "elevation" || (elevDetailLevel !== "clean" && !effectiveShowAllDims)) ? data.dimensionLines : []).map((dim) => {
             const isH = dim.orientation === "horizontal";
             const midX = (dim.x1 + dim.x2) / 2;
             const midY = (dim.y1 + dim.y2) / 2;
@@ -1782,4 +2182,4 @@ export const CadElevationActiveModuleGroupSvg: React.FC<CadElevationAndSectionSv
           )}
           </g>
   );
-};
+});

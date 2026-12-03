@@ -95,13 +95,13 @@ function getSharedSectionCapAssets() {
   };
   return sharedSectionCapAssets;
 }
-import { computeHeroStudioFraming, xrayIcePanelMat, cadHardwareMat, cadTechnicalMat, cadSelectedMat, getCachedEdgeMaterial } from "./viewport3DSharedAssets";
+import { computeHeroStudioFraming, xrayIcePanelMat, cadHardwareMat, cadTechnicalMat, cadSelectedMat, getCachedEdgeMaterial, getResizeHandleSpriteTexture } from "./viewport3DSharedAssets";
 import { traverseCabinetObjectsOnly } from "./viewport3DSceneHelpers";
 
 import type { UseViewport3DCameraSectionAndFramesCtx } from "./viewport3DTypes";
 
 export function useViewport3DCameraSectionAndFrames(ctx: UseViewport3DCameraSectionAndFramesCtx) {
-  const { activeBayIndex, activeBayWorldAnchorRef, activeDoorWorldAnchorRef, activeModFrameGroupRef, activeModuleIndex, cameraPreset, controlsRef, cutawayActiveBay, doorOpenAngleDeg, doorsHiddenIn3D, floorStyle, gallerySpotLightRef, gridRef, hemiLightRef, isOrthographic, isXrayActive, keyLightRef, latestStateRef, lightingPreset, markShadowsAndRender, meshGroupRef, orthoCamRef, perspCamRef, project, renderEdgeMode, rendererRef, requestRender, rimLightRef, roomArchGroupRef, sceneRef, section3DAxis, section3DRatio, sectionCapGroupRef, selectedComponentId, selectionFrameGroupRef, showGrid, showRoomArchitecture3D, theme, wallTone } = ctx;
+  const { effectiveShowDimensions, activeBayIndex, activeBayWorldAnchorRef, activeDoorWorldAnchorRef, activeModFrameGroupRef, activeModuleIndex, cameraPreset, controlsRef, cutawayActiveBay, doorOpenAngleDeg, doorsHiddenIn3D, floorStyle, gallerySpotLightRef, gridRef, hemiLightRef, isOrthographic, isXrayActive, keyLightRef, latestStateRef, lightingPreset, markShadowsAndRender, meshGroupRef, orthoCamRef, perspCamRef, project, renderEdgeMode, rendererRef, requestRender, rimLightRef, roomArchGroupRef, sceneRef, section3DAxis, section3DRatio, sectionCapGroupRef, selectedComponentId, selectionFrameGroupRef, showGrid, showRoomArchitecture3D, theme, wallTone } = ctx;
     // Update Theme, Lighting Atmosphere Preset & CAD Shadow Fast-Path
     useEffect(() => {
       if (sceneRef.current) {
@@ -543,6 +543,7 @@ export function useViewport3DCameraSectionAndFrames(ctx: UseViewport3DCameraSect
 
       traverseCabinetObjectsOnly(meshGroup, (obj) => {
         if (obj instanceof THREE.Mesh && obj.userData?.componentId) {
+          if (obj.userData.role === "bay_compartment") return;
           const isSel = obj.userData.componentId === selectedComponentId;
           const isActMod = obj.userData.moduleIndex === activeModuleIndex;
           const isLedObj =
@@ -621,7 +622,7 @@ export function useViewport3DCameraSectionAndFrames(ctx: UseViewport3DCameraSect
         const mainModsCount = project.modules.filter((m) => m.category !== "complementary").length;
         const activeMod = project.modules[activeModuleIndex];
         if (activeMod && activeMod.category !== "complementary") {
-          const modAnchor = createModuleGroup(activeMod);
+          const modAnchor = createModuleGroup(activeMod, { includeContactShadow: false });
           if (mainModsCount > 1 || renderEdgeMode === "cad") {
             const selW = activeMod.dimensions.width + 12;
             const selD = activeMod.dimensions.depth + 12;
@@ -645,65 +646,179 @@ export function useViewport3DCameraSectionAndFrames(ctx: UseViewport3DCameraSect
             modAnchor.add(baseOutline);
           }
 
-          // V96: SketchUp-style 3D Live Resize Handles (◀ Left, ▶ Right, ▲ Top) — hidden while 3D Section Cut is active!
-          if (!activeMod.isFixedWidth && !section3DAxis) {
+          // V96: 3D-Axis-Aligned Push/Pull Glass Resize Handles + Translucent Face Highlight (only visible when Ölçüler / Dimensions mode is active!)
+          if (effectiveShowDimensions && !activeMod.isFixedWidth && !section3DAxis) {
             const wM = activeMod.dimensions.width;
             const hM = activeMod.dimensions.height;
             const dM = activeMod.dimensions.depth;
-            const add3DResizePill = (
-              axis: "width_left" | "width_right" | "height_top" | "depth_front",
-              px: number,
-              py: number,
-              pz: number,
-              colorHex: number,
-              isVertical: boolean
-            ) => {
-              const handleGrp = new THREE.Group();
-              handleGrp.position.set(px, py, pz);
-              const pillMat = new THREE.MeshBasicMaterial({
-                color: colorHex,
+            const plM = activeMod.carcass.plinthHeight ?? 100;
+
+            const addPushPullFaceHandle = (opts: {
+              axis: "width_left" | "width_right" | "height_top" | "depth_front";
+              knobPos: [number, number, number];
+              accentHex: number;
+              kind: "width" | "height" | "depth";
+              localAxisDir: [number, number, number];
+              localFaceNormal: [number, number, number];
+              faceCenter: [number, number, number];
+              facePlaneSize: [number, number];
+              faceRot: [number, number, number];
+              hitBoxSize: [number, number, number];
+            }) => {
+              const handleUserData = {
+                isResizeHandle3D: true,
+                resizeAxis: opts.axis,
+                modIdx: activeModuleIndex,
+              };
+
+              // 1. Constant screen-space (32px -> 38px hover) 3D-Axis-Rotated Glass Sprite centered on the true panel face
+              const tex = getResizeHandleSpriteTexture(opts.kind, isLight, "idle");
+              if (tex) {
+                const spriteMat = new THREE.SpriteMaterial({
+                  map: tex,
+                  transparent: true,
+                  opacity: 0.88,
+                  depthTest: false,
+                  depthWrite: false,
+                  toneMapped: false,
+                });
+                const sprite = new THREE.Sprite(spriteMat);
+                sprite.position.set(opts.knobPos[0], opts.knobPos[1], opts.knobPos[2]);
+                sprite.scale.set(80, 80, 1);
+                sprite.renderOrder = 1003;
+                sprite.userData = {
+                  ...handleUserData,
+                  isResizeSprite: true,
+                  resizeKind: opts.kind,
+                  isLightTheme: isLight,
+                  visualState: "idle",
+                  localAxisDir: opts.localAxisDir,
+                  localFaceNormal: opts.localFaceNormal,
+                  basePx: 58,
+                  hoverPx: 72,
+                  dragPx: 76,
+                  isHovered: false,
+                };
+                modAnchor.add(sprite);
+              }
+
+              // 2. Push/Pull Face Highlight Group (translucent face tint + crisp perimeter border, hidden until hover)
+              const faceGuideGroup = new THREE.Group();
+              faceGuideGroup.position.set(opts.faceCenter[0], opts.faceCenter[1], opts.faceCenter[2]);
+              faceGuideGroup.rotation.set(opts.faceRot[0], opts.faceRot[1], opts.faceRot[2]);
+              faceGuideGroup.visible = false;
+              faceGuideGroup.userData = {
+                isResizeEdgeGuide: true,
+                resizeAxis: opts.axis,
+              };
+
+              const faceGeo = new THREE.PlaneGeometry(opts.facePlaneSize[0], opts.facePlaneSize[1]);
+              const faceFillMat = new THREE.MeshBasicMaterial({
+                color: opts.accentHex,
+                transparent: true,
+                opacity: 0.14,
+                side: THREE.DoubleSide,
                 depthTest: false,
                 depthWrite: false,
-                transparent: true,
-                opacity: 0.92,
                 toneMapped: false,
               });
-              const pillGeo = isVertical
-                ? new THREE.CapsuleGeometry(13, 46, 8, 12)
-                : new THREE.CapsuleGeometry(13, 46, 8, 12).rotateZ(Math.PI / 2);
-              const pillMesh = new THREE.Mesh(pillGeo, pillMat);
-              pillMesh.renderOrder = 1002;
-              pillMesh.userData = { isResizeHandle3D: true, resizeAxis: axis, modIdx: activeModuleIndex };
-              handleGrp.add(pillMesh);
+              const faceFill = new THREE.Mesh(faceGeo, faceFillMat);
+              faceFill.renderOrder = 1000;
+              faceFill.raycast = () => {};
+              faceGuideGroup.add(faceFill);
 
-              const rimMat = new THREE.MeshBasicMaterial({
-                color: 0xffffff,
+              const borderEdges = new THREE.EdgesGeometry(faceGeo);
+              const borderMat = new THREE.LineBasicMaterial({
+                color: opts.accentHex,
+                transparent: true,
+                opacity: 0.94,
                 depthTest: false,
                 depthWrite: false,
-                transparent: true,
-                opacity: 0.72,
-                wireframe: true,
               });
-              const rimMesh = new THREE.Mesh(pillGeo, rimMat);
-              rimMesh.scale.setScalar(1.12);
-              rimMesh.renderOrder = 1001;
-              rimMesh.raycast = () => {};
-              handleGrp.add(rimMesh);
+              const borderLines = new THREE.LineSegments(borderEdges, borderMat);
+              borderLines.renderOrder = 1001;
+              borderLines.raycast = () => {};
+              faceGuideGroup.add(borderLines);
+              modAnchor.add(faceGuideGroup);
 
-              // Generous invisible grab sphere for effortless 3D picking
-              const hitMesh = new THREE.Mesh(
-                new THREE.SphereGeometry(52, 8, 8),
+              // 3. Invisible grab sphere around the glass knob (plus narrow face-center strip) synced with back-face culling
+              const knobHit = new THREE.Mesh(
+                new THREE.SphereGeometry(56, 8, 8),
                 new THREE.MeshBasicMaterial({ visible: false })
               );
-              hitMesh.userData = { isResizeHandle3D: true, resizeAxis: axis, modIdx: activeModuleIndex };
-              handleGrp.add(hitMesh);
+              knobHit.position.set(opts.knobPos[0], opts.knobPos[1], opts.knobPos[2]);
+              knobHit.userData = { ...handleUserData, isResizeHitVolume: true };
+              modAnchor.add(knobHit);
 
-              modAnchor.add(handleGrp);
+              const edgeHit = new THREE.Mesh(
+                new THREE.BoxGeometry(opts.hitBoxSize[0], opts.hitBoxSize[1], opts.hitBoxSize[2]),
+                new THREE.MeshBasicMaterial({ visible: false })
+              );
+              edgeHit.position.set(opts.faceCenter[0], opts.faceCenter[1], opts.faceCenter[2]);
+              edgeHit.userData = { ...handleUserData, isResizeHitVolume: true };
+              modAnchor.add(edgeHit);
             };
-            add3DResizePill("width_left", -28, hM * 0.5, dM * 0.85, 0x10b981, true);
-            add3DResizePill("width_right", wM + 28, hM * 0.5, dM * 0.85, 0x10b981, true);
-            add3DResizePill("height_top", wM * 0.5, hM + 30, dM * 0.85, 0x0ea5e9, false);
-            add3DResizePill("depth_front", wM * 0.5, Math.min(hM * 0.5, 420), dM + 34, 0xf59e0b, false);
+
+            const widthColor = isLight ? 0x10b981 : 0x34d399;
+            const heightColor = isLight ? 0x0ea5e9 : 0x38bdf8;
+            const depthColor = isLight ? 0xf59e0b : 0xfbbf24;
+
+            // Left side panel face (centered at z = dM * 0.5, facing -X)
+            addPushPullFaceHandle({
+              axis: "width_left",
+              knobPos: [-32, hM * 0.5, dM * 0.5],
+              accentHex: widthColor,
+              kind: "width",
+              localAxisDir: [1, 0, 0],
+              localFaceNormal: [-1, 0, 0],
+              faceCenter: [-2, hM * 0.5, dM * 0.5],
+              facePlaneSize: [dM, hM],
+              faceRot: [0, -Math.PI / 2, 0],
+              hitBoxSize: [36, Math.max(160, hM * 0.8), Math.max(120, dM * 0.55)],
+            });
+
+            // Right side panel face (centered at z = dM * 0.5, facing +X)
+            addPushPullFaceHandle({
+              axis: "width_right",
+              knobPos: [wM + 32, hM * 0.5, dM * 0.5],
+              accentHex: widthColor,
+              kind: "width",
+              localAxisDir: [1, 0, 0],
+              localFaceNormal: [1, 0, 0],
+              faceCenter: [wM + 2, hM * 0.5, dM * 0.5],
+              facePlaneSize: [dM, hM],
+              faceRot: [0, Math.PI / 2, 0],
+              hitBoxSize: [36, Math.max(160, hM * 0.8), Math.max(120, dM * 0.55)],
+            });
+
+            // Top panel face (centered at z = dM * 0.5 so it never collides with front bay badges, facing +Y)
+            addPushPullFaceHandle({
+              axis: "height_top",
+              knobPos: [wM * 0.5, hM + 34, dM * 0.5],
+              accentHex: heightColor,
+              kind: "height",
+              localAxisDir: [0, 1, 0],
+              localFaceNormal: [0, 1, 0],
+              faceCenter: [wM * 0.5, hM + 2, dM * 0.5],
+              facePlaneSize: [wM, dM],
+              faceRot: [-Math.PI / 2, 0, 0],
+              hitBoxSize: [Math.max(160, wM * 0.72), 36, Math.max(120, dM * 0.55)],
+            });
+
+            // Front depth handle (cleanly at plinth front-bottom center, facing +Z)
+            const depthY = Math.max(30, Math.min(plM * 0.55, 58));
+            addPushPullFaceHandle({
+              axis: "depth_front",
+              knobPos: [wM * 0.5, depthY, dM + 36],
+              accentHex: depthColor,
+              kind: "depth",
+              localAxisDir: [0, 0, 1],
+              localFaceNormal: [0, 0, 1],
+              faceCenter: [wM * 0.5, hM * 0.5, dM + 4],
+              facePlaneSize: [wM, hM],
+              faceRot: [0, 0, 0],
+              hitBoxSize: [Math.max(140, wM * 0.45), Math.max(60, plM), 44],
+            });
           }
 
           // Lightweight Active Bay Highlight Frame in actModGroup (0ms update on bay/module click!)
@@ -1014,6 +1129,6 @@ export function useViewport3DCameraSectionAndFrames(ctx: UseViewport3DCameraSect
       }
 
       requestRender();
-    }, [activeModuleIndex, activeBayIndex, cutawayActiveBay, doorsHiddenIn3D, doorOpenAngleDeg, selectedComponentId, section3DAxis, project, theme, renderEdgeMode, isXrayActive, requestRender]);
+    }, [effectiveShowDimensions, activeModuleIndex, activeBayIndex, cutawayActiveBay, doorsHiddenIn3D, doorOpenAngleDeg, selectedComponentId, section3DAxis, project, theme, renderEdgeMode, isXrayActive, requestRender]);
   return { updateSelectionAndActiveFrames };
 }

@@ -1146,12 +1146,23 @@ export function generateScmXcsProgram(piece: CncPieceInput): CncProgramFile {
     if (isHorizontalEdgeOp(op.face)) {
       let edgeX = scmX;
       let edgeY = rawScmY;
-      if (op.face === "edge_bottom") edgeX = 0;
-      else if (op.face === "edge_top") edgeX = L;
-      else if (op.face === "edge_left" || op.face === "left") edgeY = 0;
-      else if (op.face === "edge_right" || op.face === "right") edgeY = B;
+      let scmSideFace = 3; // Maestro XCS edge face: 3=X0(bottom), 4=XL(top), 5=Y0(left), 6=YB(right)
+      if (op.face === "edge_bottom") {
+        edgeX = 0;
+        scmSideFace = 3;
+      } else if (op.face === "edge_top") {
+        edgeX = L;
+        scmSideFace = 4;
+      } else if (op.face === "edge_left" || op.face === "left") {
+        edgeY = 0;
+        scmSideFace = 5;
+      } else if (op.face === "edge_right" || op.face === "right") {
+        edgeY = B;
+        scmSideFace = 6;
+      }
+      const horizDepth = Math.max(6, Math.min(45, op.depth || 22));
       lines.push(
-        `CreateDrill("H_DRILL_${idx + 1}", ${fmtNum(edgeX)}, ${fmtNum(edgeY)}, ${fmtNum(D / 2)}, ${fmtNum(op.diameter)}, "", TypeOfProcess.Drilling, "-1", "-1", 0, -1, -1, "P");`
+        `CreateDrill("H_DRILL_${idx + 1}", ${fmtNum(edgeX)}, ${fmtNum(edgeY)}, ${fmtNum(horizDepth)}, ${fmtNum(op.diameter)}, "", TypeOfProcess.Drilling, "-1", "-1", ${scmSideFace}, ${fmtNum(D / 2)}, -1, "P");`
       );
     } else {
       const isOpp = isOppositeFaceOp(op.face);

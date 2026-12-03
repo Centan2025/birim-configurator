@@ -158,6 +158,27 @@ export function getMemoizedContinuousKitchenLayers(project: DesignProject) {
   return computed;
 }
 
+let deferredAdapterRecomputeTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleDeferredAdapterRecompute(targetVersion: number) {
+  if (deferredAdapterRecomputeTimer) clearTimeout(deferredAdapterRecomputeTimer);
+  deferredAdapterRecomputeTimer = setTimeout(() => {
+    deferredAdapterRecomputeTimer = null;
+    const st = useConfiguratorStore.getState();
+    if (!st.project || st.project.version !== targetVersion || st.batchStartProject !== null) return;
+    const tenantProfile = st.activeTenantProfile || getActiveRuntimeTenantProfile();
+    const sheetConfig = buildActiveTenantSheetConfig(tenantProfile);
+    const pricingParams = buildActiveTenantPricingParams(tenantProfile);
+    const bom = generateBOMForProject(st.project, undefined, { skipSyncNesting: true, sheetConfig });
+    const pricing = calculateProjectPrice(bom, pricingParams, undefined, st.project.sceneObjects || []);
+    const validationIssues = getMemoizedUnifiedEngineering(st.project).findings;
+    if (useConfiguratorStore.getState().project.version !== targetVersion) return;
+    useConfiguratorStore.setState({ bom, pricing, validationIssues });
+    if (bom.cutList.length > 0) {
+      scheduleBackgroundStoreNesting(st.project, bom);
+    }
+  }, 120);
+}
+
 /** One transaction for adapter edits; derived manufacturing state cannot lag geometry. */
 export function commitAdapterState(patch: Partial<ReturnType<typeof useConfiguratorStore.getState>>) {
   const state = useConfiguratorStore.getState();
@@ -180,6 +201,20 @@ export function commitAdapterState(patch: Partial<ReturnType<typeof useConfigura
     return;
   }
   const isBrowser = typeof window !== "undefined";
+  const active = project.modules[patch.activeModuleIndex ?? state.activeModuleIndex] ?? project.modules[0] ?? createDefaultWardrobeModule("empty_fallback");
+  // Non-blocking browser fast-path: commit 3D visual project immediately (<16ms) and defer heavy BOM/CNC/pricing/engineering by 120ms
+  if (isBrowser && !patch.bom && !patch.pricing && !patch.validationIssues) {
+    useConfiguratorStore.setState({
+      ...patch,
+      project,
+      smartAdvice: analyzeAndAdviseSpan(active.dimensions.width, active.dimensions.height),
+      autoSaveStatus: "unsaved",
+      history: patch.history ?? [...state.history.slice(-50), state.project],
+      future: patch.future ?? [],
+    });
+    scheduleDeferredAdapterRecompute(project.version);
+    return;
+  }
   const tenantProfile = state.activeTenantProfile || getActiveRuntimeTenantProfile();
   const sheetConfig = buildActiveTenantSheetConfig(tenantProfile);
   const pricingParams = buildActiveTenantPricingParams(tenantProfile);
@@ -188,7 +223,6 @@ export function commitAdapterState(patch: Partial<ReturnType<typeof useConfigura
   const pricing = patch.pricing ?? calculateProjectPrice(bom, pricingParams, undefined, project.sceneObjects || []);
   const validationIssues =
     patch.validationIssues ?? getMemoizedUnifiedEngineering(project).findings;
-  const active = project.modules[patch.activeModuleIndex ?? state.activeModuleIndex] ?? project.modules[0] ?? createDefaultWardrobeModule("empty_fallback");
   useConfiguratorStore.setState({
     ...patch,
     project,

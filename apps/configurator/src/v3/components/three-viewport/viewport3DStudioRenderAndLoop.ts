@@ -11,7 +11,7 @@ import {
   computeRaniPartPose,
 } from "../../../v11/engines/assemblyVideoExporter";
 import { renderSceneWithBlenderCycles } from "../../engine/blenderRenderClient";
-import { computeHeroStudioFraming } from "./viewport3DSharedAssets";
+import { computeHeroStudioFraming, syncResizeHandleScreenScales } from "./viewport3DSharedAssets";
 
 import type { AttachViewport3DStudioRenderAndLoopCtx } from "./viewport3DTypes";
 
@@ -1634,10 +1634,14 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
                   (Math.abs(ph.position.x - liveMod.position.x) > 0.05 ||
                     Math.abs(ph.position.y - liveMod.position.y) > 0.05 ||
                     Math.abs(ph.position.z - liveMod.position.z) > 0.05 ||
-                    Math.abs(ph.rotation.y - liveMod.rotation.y) > 0.0005)
+                    Math.abs(ph.rotation.y - liveMod.rotation.y) > 0.0005 ||
+                    Math.abs(ph.scale.x - liveMod.scale.x) > 0.001 ||
+                    Math.abs(ph.scale.y - liveMod.scale.y) > 0.001 ||
+                    Math.abs(ph.scale.z - liveMod.scale.z) > 0.001)
                 ) {
                   ph.position.copy(liveMod.position);
                   ph.rotation.copy(liveMod.rotation);
+                  ph.scale.copy(liveMod.scale);
                   ph.updateMatrix();
                   ph.updateMatrixWorld(true);
                 }
@@ -1656,6 +1660,7 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
                 }
               }
             }
+            syncResizeHandleScreenScales(activeModFrameGroupRef.current, cam, curRenderer.domElement.clientHeight || 800, curRenderer.domElement.clientWidth || 1200);
             curRenderer.render(curScene, cam);
             if (!isOrbitingRef.current || t0 - lastDimSyncMs >= 24) {
               lastDimSyncMs = t0;

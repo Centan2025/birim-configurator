@@ -138,7 +138,7 @@ function buildWorldStandardTemplate(seed: WorldStandardTemplateSeed): V4ModuleTe
             hasSiphonCutout: Boolean(seed.hasSiphonCutout && dIdx === drawersHeights.length - 1),
             siphonCutoutWidthMm: seed.hasSiphonCutout ? 150 : undefined,
             siphonCutoutDepthMm: seed.hasSiphonCutout ? 200 : undefined,
-            hardwareProductId: "hw_blum_legrabox_m",
+            hardwareProductId: safeDh >= 200 ? "hw_blum_legrabox_c40" : "hw_blum_legrabox_m40",
           };
         });
 

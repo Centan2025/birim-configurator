@@ -108,23 +108,38 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
     const [moveMode3D, setMoveMode3D] = useState(false);
     const [humanScaleVisible, setHumanScaleVisible] = useState(false);
     const [soloModuleMode, setSoloModuleMode] = useState(false);
+    const [emptySpaceShowAll, setEmptySpaceShowAll] = useState(false);
 
     useEffect(() => {
       if (typeof window === "undefined") return;
       const onSoloSync = (ev: Event) => {
-        const d = (ev as CustomEvent<{ enabled?: boolean }>).detail;
+        const d = (ev as CustomEvent<{ enabled?: boolean; showAll?: boolean }>).detail;
         if (typeof d?.enabled === "boolean") setSoloModuleMode(d.enabled);
+        if (typeof d?.showAll === "boolean") setEmptySpaceShowAll(d.showAll);
       };
       window.addEventListener("birim:solo-module-state-changed", onSoloSync);
       return () => window.removeEventListener("birim:solo-module-state-changed", onSoloSync);
     }, []);
 
     const toggleSoloModule = () => {
-      const next = !soloModuleMode;
-      setSoloModuleMode(next);
+      // 3-way cycle: Oda -> Boş Uzay (Tümü) -> Boş Uzay (Tekil) -> Oda
+      let nextEnabled = false;
+      let nextShowAll = false;
+      if (!soloModuleMode) {
+        nextEnabled = true;
+        nextShowAll = true;
+      } else if (emptySpaceShowAll) {
+        nextEnabled = true;
+        nextShowAll = false;
+      } else {
+        nextEnabled = false;
+        nextShowAll = false;
+      }
+      setSoloModuleMode(nextEnabled);
+      setEmptySpaceShowAll(nextShowAll);
       if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("birim:set-solo-module", { detail: { enabled: next } }));
-        if (next) {
+        window.dispatchEvent(new CustomEvent("birim:set-solo-module", { detail: { enabled: nextEnabled, showAll: nextShowAll } }));
+        if (nextEnabled && !nextShowAll) {
           setActiveCam("focus_module");
           window.dispatchEvent(new CustomEvent("birim:fit-camera-3d", { detail: "focus_module" }));
         }
@@ -716,7 +731,7 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
                 }`}
               >
                 <Focus className="w-4 h-4" />
-                <span>{soloModuleMode ? "Tüm Sahne" : "Tekil Odak"}</span>
+                <span>{!soloModuleMode ? "Boş Uzay" : emptySpaceShowAll ? "Uzay: Tümü" : "Uzay: Tekil"}</span>
               </button>
               <button
                 type="button"
@@ -1158,7 +1173,7 @@ export const BottomSceneDock: React.FC<BottomSceneDockProps> = React.memo(
                 }`}
               >
                 <Focus className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden xl:inline whitespace-nowrap">{soloModuleMode ? "Tüm Sahne" : "Tekil Odak"}</span>
+                <span className="hidden xl:inline whitespace-nowrap">{!soloModuleMode ? "Boş Uzay" : emptySpaceShowAll ? "Uzay: Tümü" : "Uzay: Tekil"}</span>
               </button>
 
               <button

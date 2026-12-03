@@ -6,6 +6,7 @@ import { getEffectiveSpaceWalls } from "../../engine/kitchenSpatialEngine";
 import { DEFAULT_MATERIALS } from "../../adapter/useV3Adapter";
 import { calculateBayWidths, type MaterialDefinition } from "@birim/core";
 import { disposeObject3DTree } from "../../materials/webglResourceGuard";
+import { getResizeHandleSpriteTexture } from "./viewport3DSharedAssets";
 import { useConfiguratorStore, selectModuleBayComponentSafe } from "../../../store/useConfiguratorStore";
 import { applyZoneMaterialToProjectDraft, replaceExistingMaterialAcrossProjectDraft, resolveSmartPaintScopeForClickedRole, type PaintTool3DState } from "../../../v11/quickMaterialAndMoodboardEngine";
 
@@ -56,6 +57,10 @@ export function createViewport3DPointerUpAndContextMenu(ctx: CreateViewport3DPoi
           const pendingDestModIdx = activeDrag3D.liveDestModIdx;
           const pendingDestBayIdx = activeDrag3D.liveDestBayIdx;
           const pendingSubDivider = activeDrag3D.liveSubDivider;
+          const pendingResizeW = activeDrag3D.liveResizeW;
+          const pendingResizeH = activeDrag3D.liveResizeH;
+          const pendingResizeD = activeDrag3D.liveResizeD;
+          const pendingResizeX = activeDrag3D.liveResizeX;
           activeDrag3D = null; setActiveDrag3D(null);
           setActive3DSnap(null);
           if (curRenderer) {
@@ -154,9 +159,62 @@ export function createViewport3DPointerUpAndContextMenu(ctx: CreateViewport3DPoi
               state.commitHistoryTransaction();
             }
           } else {
-            if (dragKind === "resize_3d" && ghostSnapGroupRef.current) {
-              disposeObject3DTree(ghostSnapGroupRef.current);
-              ghostSnapGroupRef.current.clear();
+            if (dragKind === "resize_3d") {
+              if (ghostSnapGroupRef.current) {
+                disposeObject3DTree(ghostSnapGroupRef.current);
+                ghostSnapGroupRef.current.clear();
+              }
+              const rModUp = state.project.modules[dragModIdx];
+              const modObjUp = meshGroupRef.current?.children.find((ch) => ch.userData?.moduleIndex === dragModIdx);
+              if (modObjUp) {
+                modObjUp.scale.set(1, 1, 1);
+              }
+              const propObjUp = interiorPropsGroupRef.current?.children.find((ch) => (rModUp && ch.userData?.moduleId === rModUp.id) || ch.userData?.moduleIndex === dragModIdx);
+              if (propObjUp) {
+                propObjUp.scale.set(1, 1, 1);
+              }
+              const dimObjUp = dimGroupRef.current?.children.find((ch) => ch.userData?.isActiveModuleDim);
+              if (dimObjUp) {
+                dimObjUp.scale.set(1, 1, 1);
+                if (dimObjUp.userData?.baseOrigin) {
+                  dimObjUp.position.copy(dimObjUp.userData.baseOrigin);
+                }
+              }
+              if (activeModFrameGroupRef.current) {
+                activeModFrameGroupRef.current.visible = true;
+                const ancUp = activeModFrameGroupRef.current.children[0];
+                if (ancUp) ancUp.scale.set(1, 1, 1);
+                activeModFrameGroupRef.current.traverse((obj) => {
+                  if (obj.userData?.isResizeEdgeGuide) {
+                    obj.visible = false;
+                  } else if (obj instanceof THREE.Sprite && obj.userData?.isResizeSprite) {
+                    obj.userData.isHovered = false;
+                    obj.userData.visualState = "idle";
+                    const kind = (obj.userData.resizeKind as "width" | "height" | "depth") || "width";
+                    const idleTex = getResizeHandleSpriteTexture(kind, Boolean(obj.userData.isLightTheme), "idle");
+                    if (idleTex) {
+                      obj.material.map = idleTex;
+                      obj.material.needsUpdate = true;
+                    }
+                    obj.material.opacity = 0.88;
+                  }
+                });
+              }
+              if (selectionFrameGroupRef.current) selectionFrameGroupRef.current.visible = true;
+              if (rModUp) {
+                const finW = typeof pendingResizeW === "number" ? pendingResizeW : rModUp.dimensions.width;
+                const finX = typeof pendingResizeX === "number" ? pendingResizeX : undefined;
+                const finD = typeof pendingResizeD === "number" ? pendingResizeD : undefined;
+                const finH = typeof pendingResizeH === "number" ? pendingResizeH : undefined;
+                if (
+                  finW !== rModUp.dimensions.width ||
+                  (finX !== undefined && finX !== rModUp.position.x) ||
+                  (finD !== undefined && finD !== rModUp.dimensions.depth) ||
+                  (finH !== undefined && finH !== rModUp.dimensions.height)
+                ) {
+                  state.resizeModuleParametric(dragModIdx, finW, finX, finD, finH);
+                }
+              }
               needsRenderRef.current = true;
             }
             // Clear temporary __dragBaseY markers and commit final snapped elevation once on pointerup!

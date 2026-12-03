@@ -381,6 +381,7 @@ export interface ParametricPart {
   drawerBottomGrooveWidthMm?: UnitLength;
   drawerBottomGrooveDepthMm?: UnitLength;
   isWoodenDrawerBox?: boolean;
+  drawerBoxBaseOffsetMm?: number;
   isWallCabinet?: boolean;
   cutoutCenterXMm?: UnitLength;
   /** Actual door leaf thickness (mm) for dynamic inset setback X = 37 + T_door + reveal */

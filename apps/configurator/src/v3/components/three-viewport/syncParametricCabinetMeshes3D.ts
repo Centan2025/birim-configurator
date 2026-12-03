@@ -929,6 +929,7 @@ export function syncParametricCabinetMeshes3D(ctx: SyncParametricCabinetMeshes3D
                 role: "bay_compartment",
                 moduleIndex: modIdx,
                 bayIndex: bIdx,
+                preserveCustomMaterial: true,
               };
               modContainer.add(bayHitMesh);
               curBayX += bw + T;

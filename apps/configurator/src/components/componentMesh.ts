@@ -49,7 +49,10 @@ export function createComponentMesh(
   return buildPanelAndDoorProfileMesh(ctx);
 }
 
-export function createModuleGroup(module: ModuleInstance) {
+export function createModuleGroup(
+  module: ModuleInstance,
+  options?: { includeContactShadow?: boolean }
+) {
   const placement = calculateModulePlacement(module);
   const group = new THREE.Group();
   group.position.set(placement.origin.x, placement.origin.y, placement.origin.z);
@@ -57,6 +60,7 @@ export function createModuleGroup(module: ModuleInstance) {
 
   // Grounded Baked Floor Contact Shadow (near-zero GPU cost, anchors cabinet to floor)
   const isFloorStanding =
+    options?.includeContactShadow !== false &&
     module.category !== "kitchen_wall" &&
     module.category !== "complementary" &&
     (module.position?.y ?? 0) <= 50;

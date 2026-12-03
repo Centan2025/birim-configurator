@@ -1253,6 +1253,16 @@ export function appendModuleComponentCutPiecesAndHardware(ctx: ModuleComponentCu
         return Boolean(botComp && Math.min(botComp.dimensions.height, botComp.dimensions.depth) <= 10);
       })();
 
+      const drawerBoxBaseOffsetMm = (() => {
+        if (comp.role !== "drawer_front") return undefined;
+        const prefix = comp.id.replace(/_front$/, "");
+        const sideComp = geo.components.find(
+          (gc) => gc.id === `${prefix}_side_right` || gc.id === `${prefix}_side_left`
+        );
+        if (!sideComp) return undefined;
+        return Math.max(0, Math.round((sideComp.position.y - comp.position.y) * 100) / 100);
+      })();
+
       const hasDrawerBottomGroove =
         isWoodenDrawerComponent &&
         (comp.role === "drawer_side_left" ||
@@ -1412,7 +1422,56 @@ export function appendModuleComponentCutPiecesAndHardware(ctx: ModuleComponentCu
         hasSinkOrHobCutout,
         cutoutWidthMm,
         cutoutDepthMm,
-        surfaceMillingZones: comp.surfaceMillingZones,
+        surfaceMillingZones: (() => {
+          if (comp.surfaceMillingZones && comp.surfaceMillingZones.length > 0) {
+            return comp.surfaceMillingZones;
+          }
+          const isFrontPiece =
+            comp.role === "door_left" || comp.role === "door_right" || comp.role === "drawer_front";
+          if (!isFrontPiece) return undefined;
+          const effProf =
+            bay?.door?.crossSectionProfile || module.carcass.crossSectionProfile || "flat_slab";
+          if (effProf === "shaker_frame" && comp.dimensions.width >= 180 && comp.dimensions.height >= 160) {
+            const stileW = Math.min(65, Math.round(Math.min(comp.dimensions.width, comp.dimensions.height) * 0.22));
+            return [
+              {
+                id: `${comp.id}_shaker_pocket`,
+                label: "SHAKER_CENTER_POCKET",
+                kind: "recess_pocket" as const,
+                routerBitId: "bit_flat_d10" as const,
+                xMm: stileW,
+                yMm: stileW,
+                widthMm: Math.max(40, Math.round((comp.dimensions.width - 2 * stileW) * 100) / 100),
+                heightMm: Math.max(40, Math.round((comp.dimensions.height - 2 * stileW) * 100) / 100),
+                depthMm: 6,
+                cornerRadiusMm: 5,
+                clearPocketInterior: true,
+              },
+            ];
+          }
+          if (effProf === "fluted_ribbed" && comp.dimensions.width >= 120 && comp.dimensions.height >= 120) {
+            const pitchMm = 24;
+            const marginMm = 18;
+            const count = Math.max(1, Math.min(60, Math.floor((comp.dimensions.width - 2 * marginMm) / pitchMm) + 1));
+            return [
+              {
+                id: `${comp.id}_fluted_ribs`,
+                label: "FLUTED_VERTICAL_GROOVES",
+                kind: "linear_flute_array" as const,
+                routerBitId: "bit_v90_d16" as const,
+                xMm: marginMm,
+                yMm: 12,
+                widthMm: 6,
+                heightMm: Math.max(60, Math.round((comp.dimensions.height - 24) * 100) / 100),
+                depthMm: 4,
+                repeatCount: count,
+                repeatAxis: "x" as const,
+                pitchMm,
+              },
+            ];
+          }
+          return undefined;
+        })(),
         carcassJoineryTopology: partJoineryTopology,
         connectorSystem: module.carcass.connectorSystem,
         kitchenStretcherMode: partStretcherMode,
@@ -1422,6 +1481,7 @@ export function appendModuleComponentCutPiecesAndHardware(ctx: ModuleComponentCu
         drawerBottomGrooveWidthMm: 8.5,
         drawerBottomGrooveDepthMm: 6,
         isWoodenDrawerBox: isWoodenDrawerComponent,
+        drawerBoxBaseOffsetMm,
         isWallCabinet: isWallCab,
       };
 

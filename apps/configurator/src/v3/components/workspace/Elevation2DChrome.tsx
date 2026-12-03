@@ -310,7 +310,7 @@ export const ElevationTopBar: React.FC<ElevationTopBarProps> = ({
             type="button"
             data-testid="elev-toggle-all-dimensions-btn"
             onClick={onToggleShowAllDimensions}
-            title="Tüm Menteşe ve Raf Kotlarını Göster / Gizle (Kısayol: T)"
+            title="Tüm Bölme, Raf, Çekmece, Baza ve Menteşe Ölçülerini Göster / Gizle (Kısayol: T)"
             className={`h-7 px-2.5 rounded-full text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 border whitespace-nowrap ${
               showAllDimensions
                 ? "bg-sky-600 text-white border-sky-400/60 shadow-[0_0_12px_rgba(2,132,199,0.45)]"
@@ -318,7 +318,7 @@ export const ElevationTopBar: React.FC<ElevationTopBarProps> = ({
             }`}
           >
             <span>📏</span>
-            <span>{showAllDimensions ? "Kotlar Açık" : "Kotlar"}</span>
+            <span>{showAllDimensions ? "Teknik Ölçü Açık" : "Teknik Ölçü"}</span>
             <kbd className="px-1 py-0.2 rounded bg-black/30 text-[9.5px] font-mono opacity-80">T</kbd>
           </button>
         )}

@@ -609,19 +609,32 @@ export const V3CadViewport2D: React.FC<V3CadViewport2DProps> = React.memo(
 
     const isInteractiveRoomPlan = mode === "plan" && interactivePlan;
 
-    const activeModuleBreakdown = useMemo(
-      () =>
-        isInteractiveRoomPlan
-          ? ({
-              moduleId: activeModule.id,
-              overall: activeModule.dimensions,
-              netInnerHeight: Math.max(200, activeModule.dimensions.height - 136),
-              bayWidths: [],
-              components: [],
-            } as unknown as ReturnType<typeof generateModuleGeometry>)
-          : generateModuleGeometry(activeModule, { doorOpenAngleDeg: 0 }),
-      [activeModule, isInteractiveRoomPlan]
-    );
+    const settledBreakdown2DRef = useRef<ReturnType<typeof generateModuleGeometry> | null>(null);
+    const activeModuleBreakdown = useMemo(() => {
+      if (isInteractiveRoomPlan) {
+        return {
+          moduleId: activeModule.id,
+          overall: activeModule.dimensions,
+          netInnerHeight: Math.max(200, activeModule.dimensions.height - 136),
+          bayWidths: [],
+          components: [],
+        } as unknown as ReturnType<typeof generateModuleGeometry>;
+      }
+      const isActive2DEdit = Boolean(elevResizingMod || resizingPlanObject || interiorDrag);
+      const prevBd = settledBreakdown2DRef.current;
+      const sameDimsAsPrev =
+        prevBd !== null &&
+        prevBd.moduleId === activeModule.id &&
+        prevBd.overall.width === activeModule.dimensions.width &&
+        prevBd.overall.height === activeModule.dimensions.height &&
+        prevBd.overall.depth === activeModule.dimensions.depth;
+      if (isStoreBatchDragging && !isActive2DEdit && sameDimsAsPrev && prevBd) {
+        return prevBd;
+      }
+      const nextBd = generateModuleGeometry(activeModule, { doorOpenAngleDeg: 0 });
+      settledBreakdown2DRef.current = nextBd;
+      return nextBd;
+    }, [activeModule, isInteractiveRoomPlan, isStoreBatchDragging, elevResizingMod, resizingPlanObject, interiorDrag]);
 
     const sectionCutCoordMm = useMemo(() => {
       if (isInteractiveRoomPlan) return 0;
@@ -639,10 +652,10 @@ export const V3CadViewport2D: React.FC<V3CadViewport2DProps> = React.memo(
               typeof generateElevation2D
             >)
           : mode === "elevation"
-          ? generateElevation2D(activeModuleBreakdown, selectedComponentId || undefined)
+          ? generateElevation2D(activeModuleBreakdown, undefined)
           : mode === "plan"
-          ? generateTopPlan2D(activeModuleBreakdown, selectedComponentId || undefined)
-          : generateCrossSection2D(activeModuleBreakdown, selectedComponentId || undefined, {
+          ? generateTopPlan2D(activeModuleBreakdown, undefined)
+          : generateCrossSection2D(activeModuleBreakdown, undefined, {
               direction: sectionDirection2D,
               cutCoordMm: sectionCutCoordMm,
             }),
@@ -650,7 +663,6 @@ export const V3CadViewport2D: React.FC<V3CadViewport2DProps> = React.memo(
         isInteractiveRoomPlan,
         mode,
         activeModuleBreakdown,
-        selectedComponentId,
         sectionDirection2D,
         sectionCutCoordMm,
       ]
@@ -1285,7 +1297,9 @@ export const V3CadViewport2D: React.FC<V3CadViewport2DProps> = React.memo(
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
         if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") {
+          if (ev.defaultPrevented) return;
           ev.preventDefault();
+          ev.stopImmediatePropagation();
           if (ev.shiftKey) {
             redo();
           } else {
@@ -1294,7 +1308,9 @@ export const V3CadViewport2D: React.FC<V3CadViewport2DProps> = React.memo(
           return;
         }
         if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "y") {
+          if (ev.defaultPrevented) return;
           ev.preventDefault();
+          ev.stopImmediatePropagation();
           redo();
           return;
         }

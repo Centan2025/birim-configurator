@@ -164,7 +164,8 @@ export function addDimensionSegment(
   valueText: string,
   colorHex: number,
   borderColor: string,
-  badgeBg: string
+  badgeBg: string,
+  emphasized = false
 ) {
   const mat = new THREE.MeshBasicMaterial({
     color: colorHex,
@@ -180,33 +181,46 @@ export function addDimensionSegment(
   const tickOver = 24;
 
   // V90: High-visibility crisp architectural dimension line + 45° slash ticks (never disappears at distance!)
-  add3DRod(group, d1, d2, 2.75, mat);
+  const haloMat = emphasized
+    ? new THREE.MeshBasicMaterial({
+        color: 0x0b1324,
+        depthTest: false,
+        depthWrite: false,
+        transparent: true,
+        opacity: 0.78,
+        toneMapped: false,
+      })
+    : null;
+  if (haloMat) {
+    add3DRod(group, d1, d2, 8.6, haloMat);
+  }
+  add3DRod(group, d1, d2, emphasized ? 5.2 : 2.75, mat);
   const segDir = new THREE.Vector3().subVectors(d2, d1);
   const segLen = segDir.length();
   if (segLen > 45) {
     const unitSeg = segDir.clone().normalize();
     const unitExt = extDir.clone().normalize();
-    const slashHalf = 24;
+    const slashHalf = emphasized ? 28 : 24;
     const slashVec = unitSeg.clone().add(unitExt).normalize().multiplyScalar(slashHalf);
-    add3DRod(group, d1.clone().sub(slashVec), d1.clone().add(slashVec), 3.6, mat);
-    add3DRod(group, d2.clone().sub(slashVec), d2.clone().add(slashVec), 3.6, mat);
+    if (haloMat) {
+      add3DRod(group, d1.clone().sub(slashVec), d1.clone().add(slashVec), 7.4, haloMat);
+      add3DRod(group, d2.clone().sub(slashVec), d2.clone().add(slashVec), 7.4, haloMat);
+    }
+    add3DRod(group, d1.clone().sub(slashVec), d1.clone().add(slashVec), emphasized ? 4.6 : 3.6, mat);
+    add3DRod(group, d2.clone().sub(slashVec), d2.clone().add(slashVec), emphasized ? 4.6 : 3.6, mat);
   }
 
   // Crisp external extension guide lines
-  add3DRod(
-    group,
-    p1.clone().addScaledVector(extDir, 12),
-    d1.clone().addScaledVector(extDir, tickOver),
-    1.85,
-    mat
-  );
-  add3DRod(
-    group,
-    p2.clone().addScaledVector(extDir, 12),
-    d2.clone().addScaledVector(extDir, tickOver),
-    1.85,
-    mat
-  );
+  const extStart1 = p1.clone().addScaledVector(extDir, 12);
+  const extEnd1 = d1.clone().addScaledVector(extDir, tickOver);
+  const extStart2 = p2.clone().addScaledVector(extDir, 12);
+  const extEnd2 = d2.clone().addScaledVector(extDir, tickOver);
+  if (haloMat) {
+    add3DRod(group, extStart1, extEnd1, 5.2, haloMat);
+    add3DRod(group, extStart2, extEnd2, 5.2, haloMat);
+  }
+  add3DRod(group, extStart1, extEnd1, emphasized ? 3.0 : 1.85, mat);
+  add3DRod(group, extStart2, extEnd2, emphasized ? 3.0 : 1.85, mat);
 
   const mid = d1.clone().add(d2).multiplyScalar(0.5).addScaledVector(extDir, 28);
   anchors.push({
