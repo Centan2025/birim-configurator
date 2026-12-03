@@ -14,7 +14,8 @@ import { getV3PbrMaterial } from "../../materials/pbrMaterialSystem";
 import { disposeObject3DTree } from "../../materials/webglResourceGuard";
 import { useConfiguratorStore } from "../../../store/useConfiguratorStore";
 import { resolveSmartPaintScopeForClickedRole } from "../../../v11/quickMaterialAndMoodboardEngine";
-import { snapSlotActiveRodMat, snapSlotIdleRodMat, getResizeHandleSpriteTexture, type ResizeHandleVisualState } from "./viewport3DSharedAssets";
+import { snapSlotActiveRodMat, snapSlotIdleRodMat, getResizeHandleSpriteTexture,
+  getDraggingResizeHandleSpriteTexture, type ResizeHandleVisualState } from "./viewport3DSharedAssets";
 import { add3DRod } from "./viewport3DSceneHelpers";
 
 import type { CreateViewport3DPointerMoveHandlerCtx } from "./viewport3DTypes";
@@ -37,11 +38,12 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
       let currentResizeVisualMode: ResizeHandleVisualState = "idle";
       const applyResizeHoverVisuals = (
         axis: string | null,
-        mode: ResizeHandleVisualState = axis ? "hover" : "idle"
+        mode: ResizeHandleVisualState = axis ? "hover" : "idle",
+        liveDragReadout?: { valueMm: number; deltaMm: number }
       ) => {
-        // When dragging, activeModFrameGroupRef may be rebuilt mid-drag on bay/door topology changes;
-        // verify the live sprite still has the target visualState before early-returning!
-        if (axis === currentHoveredResizeAxis && mode === currentResizeVisualMode) {
+        // When dragging with live readout, always refresh dynamic mm/delta pill texture;
+        // also verify live sprite visualState after mid-drag activeModFrameGroupRef rebuilds!
+        if (axis === currentHoveredResizeAxis && mode === currentResizeVisualMode && !(mode === "dragging" && liveDragReadout)) {
           let isSynced = true;
           if (mode === "dragging" && axis && activeModFrameGroupRef.current) {
             activeModFrameGroupRef.current.traverse((obj) => {
@@ -64,14 +66,13 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
               const nextState: ResizeHandleVisualState = isMatch ? mode : "idle";
               obj.userData.isHovered = isMatch;
               obj.userData.visualState = nextState;
-              const kind = (obj.userData.resizeKind as "width" | "height" | "depth") || "width";
-              const isLt = Boolean(obj.userData.isLightTheme);
-              const nextTex = getResizeHandleSpriteTexture(kind, isLt, nextState);
-              if (nextTex && obj.material.map !== nextTex) {
-                obj.material.map = nextTex;
-                obj.material.needsUpdate = true;
+              if (nextState === "dragging" && typeof obj.userData.animDragT !== "number") {
+                // Mid-drag topology rebuild created a fresh sprite: lock it directly in dragging state (no shrink/pop!)
+                obj.userData.animHoverT = 1;
+                obj.userData.animDragT = 1;
+                obj.userData.hoverTarget = 1;
+                obj.userData.dragTarget = 1;
               }
-              obj.material.opacity = isMatch ? 1.0 : 0.88;
             }
           });
         }
@@ -804,6 +805,363 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
           const localRight = new THREE.Vector3(Math.cos(rotRad), 0, -Math.sin(rotRad));
           const deltaAlongX = worldDelta.dot(localRight);
 
+          // Helper: render high-visibility architectural 3D blueprint wireframe ghost (crisp 3D outer frame + 18mm carcass + bays + drawers + shelves + rails + doors/handles)
+          const renderWireframeResizeGhost = (
+            targetW: number,
+            targetH: number,
+            targetD: number,
+            targetX: number,
+            preserveExistingChildren = false
+          ) => {
+            if (!ghostSnapGroupRef.current) return;
+            const gGroup = ghostSnapGroupRef.current;
+            if (!preserveExistingChildren) {
+              disposeObject3DTree(gGroup);
+              gGroup.clear();
+            }
+            const baseOrigin = calculateModulePlacement(rMod).origin;
+            const dxShiftLocal = targetX - rMod.position.x;
+            const ghostMod = new THREE.Group();
+            ghostMod.position.set(
+              baseOrigin.x + Math.cos(rotRad) * dxShiftLocal,
+              baseOrigin.y,
+              baseOrigin.z - Math.sin(rotRad) * dxShiftLocal
+            );
+            ghostMod.rotation.set(0, rotRad, 0);
+
+            const T = Math.max(12, Math.min(36, rMod.carcass.panelThickness || 18));
+            const plH = Math.min(targetH * 0.25, Math.max(0, rMod.carcass.plinthHeight ?? 100));
+            const innerFloorY = plH + T;
+            const innerCeilY = Math.max(innerFloorY + 60, targetH - T);
+            const origInnerH = Math.max(100, rMod.dimensions.height - plH - T * 2);
+            const curInnerH = Math.max(100, innerCeilY - innerFloorY);
+            const hRatio = curInnerH / origInnerH;
+
+            // 1. Sleek translucent glass volumetric envelope (crisp visibility against both light & dark walls)
+            const boxGeo = new THREE.BoxGeometry(targetW, targetH, targetD);
+            const fillMat = new THREE.MeshBasicMaterial({
+              color: 0x0ea5e9,
+              transparent: true,
+              opacity: 0.13,
+              depthWrite: false,
+              side: THREE.DoubleSide,
+              toneMapped: false,
+            });
+            const fillMesh = new THREE.Mesh(boxGeo, fillMat);
+            fillMesh.position.set(targetW / 2, targetH / 2, targetD / 2);
+            fillMesh.renderOrder = 994;
+            ghostMod.add(fillMesh);
+
+            // 2. Bold 3D Glowing Outer Frame Rods (never faint 1px WebGL lines!)
+            const outerRodMat = new THREE.MeshBasicMaterial({
+              color: 0x38bdf8,
+              transparent: true,
+              opacity: 0.96,
+              depthTest: false,
+              toneMapped: false,
+            });
+            const rOuter = 4.2;
+            const c000 = new THREE.Vector3(0, 0, 0);
+            const c100 = new THREE.Vector3(targetW, 0, 0);
+            const c010 = new THREE.Vector3(0, targetH, 0);
+            const c110 = new THREE.Vector3(targetW, targetH, 0);
+            const c001 = new THREE.Vector3(0, 0, targetD);
+            const c101 = new THREE.Vector3(targetW, 0, targetD);
+            const c011 = new THREE.Vector3(0, targetH, targetD);
+            const c111 = new THREE.Vector3(targetW, targetH, targetD);
+            // Front face 4 edges
+            add3DRod(ghostMod, c001, c101, rOuter, outerRodMat);
+            add3DRod(ghostMod, c011, c111, rOuter, outerRodMat);
+            add3DRod(ghostMod, c001, c011, rOuter, outerRodMat);
+            add3DRod(ghostMod, c101, c111, rOuter, outerRodMat);
+            // Back face 4 edges
+            add3DRod(ghostMod, c000, c100, rOuter * 0.75, outerRodMat);
+            add3DRod(ghostMod, c010, c110, rOuter * 0.75, outerRodMat);
+            add3DRod(ghostMod, c000, c010, rOuter * 0.75, outerRodMat);
+            add3DRod(ghostMod, c100, c110, rOuter * 0.75, outerRodMat);
+            // Depth connecting 4 edges
+            add3DRod(ghostMod, c000, c001, rOuter * 0.85, outerRodMat);
+            add3DRod(ghostMod, c100, c101, rOuter * 0.85, outerRodMat);
+            add3DRod(ghostMod, c010, c011, rOuter * 0.85, outerRodMat);
+            add3DRod(ghostMod, c110, c111, rOuter * 0.85, outerRodMat);
+
+            // 3. Recessed Plinth Band + Carcass Inner Frame + Bays + Drawers + Shelves + Hanging Rails + Doors/Handles
+            const zF = targetD + 2;
+            const detailPts: number[] = [];
+            const accentPts: number[] = [];
+            const pushSeg = (arr: number[], x1: number, y1: number, z1: number, x2: number, y2: number, z2: number) => {
+              arr.push(x1, y1, z1, x2, y2, z2);
+            };
+            const pushFrontRect = (arr: number[], x0: number, y0: number, x1: number, y1: number, z = zF) => {
+              pushSeg(arr, x0, y0, z, x1, y0, z);
+              pushSeg(arr, x1, y0, z, x1, y1, z);
+              pushSeg(arr, x1, y1, z, x0, y1, z);
+              pushSeg(arr, x0, y1, z, x0, y0, z);
+            };
+
+            // Plinth tinted strip
+            if (plH > 0) {
+              const plGeo = new THREE.PlaneGeometry(targetW, plH);
+              const plMat = new THREE.MeshBasicMaterial({
+                color: 0x0284c7,
+                transparent: true,
+                opacity: 0.22,
+                depthWrite: false,
+                depthTest: false,
+                side: THREE.DoubleSide,
+                toneMapped: false,
+              });
+              const plMesh = new THREE.Mesh(plGeo, plMat);
+              plMesh.position.set(targetW / 2, plH / 2, zF - 1);
+              plMesh.renderOrder = 995;
+              ghostMod.add(plMesh);
+              pushSeg(accentPts, 0, plH, zF, targetW, plH, zF);
+            }
+            // Carcass inner perimeter (18mm top, bottom, left, right)
+            pushFrontRect(detailPts, T, innerFloorY, targetW - T, innerCeilY, zF);
+
+            const estBays =
+              rAxis === "width_right" || rAxis === "width_left"
+                ? Math.max(1, Math.min(6, Math.round(targetW / 560)))
+                : Math.max(1, rMod.bays.length);
+            const totalBayClearW = Math.max(120, targetW - (estBays + 1) * T);
+            const bayClearW = totalBayClearW / estBays;
+
+            const drawerFillMat = new THREE.MeshBasicMaterial({
+              color: 0x38bdf8,
+              transparent: true,
+              opacity: 0.20,
+              depthWrite: false,
+              depthTest: false,
+              side: THREE.DoubleSide,
+              toneMapped: false,
+            });
+
+            for (let bi = 0; bi < estBays; bi++) {
+              const bx0 = T + bi * (bayClearW + T);
+              const bx1 = bx0 + bayClearW;
+              const bMidX = (bx0 + bx1) / 2;
+
+              // Double-line 18mm vertical divider between bays (front + top)
+              if (bi > 0) {
+                const divL = bx0 - T;
+                const divR = bx0;
+                pushSeg(accentPts, divL, innerFloorY, zF, divL, innerCeilY, zF);
+                pushSeg(accentPts, divR, innerFloorY, zF, divR, innerCeilY, zF);
+                pushSeg(detailPts, (divL + divR) / 2, targetH, 0, (divL + divR) / 2, targetH, targetD);
+              }
+
+              const srcBay = rMod.bays[Math.min(bi, Math.max(0, rMod.bays.length - 1))];
+              if (!srcBay) continue;
+
+              // A) Drawers (visible front panels with translucent fill + crisp outline + centered pull handle bar!)
+              const visibleDrawers = (srcBay.drawers || []).filter((d) => !d.isHidden);
+              visibleDrawers.forEach((drw) => {
+                const drwH = Math.max(80, Math.min(curInnerH * 0.45, drw.height || 180));
+                const rawBot = innerFloorY + (drw.elevationY || 0);
+                const yBot = Math.max(innerFloorY + 2, Math.min(innerCeilY - drwH - 2, rawBot));
+                const yTop = yBot + drwH;
+                const dx0 = bx0 + 4;
+                const dx1 = bx1 - 4;
+                if (dx1 - dx0 > 40) {
+                  const dPlane = new THREE.Mesh(
+                    new THREE.PlaneGeometry(dx1 - dx0, drwH - 4),
+                    drawerFillMat
+                  );
+                  dPlane.position.set(bMidX, (yBot + yTop) / 2, zF);
+                  dPlane.renderOrder = 996;
+                  ghostMod.add(dPlane);
+
+                  pushFrontRect(accentPts, dx0, yBot + 2, dx1, yTop - 2, zF + 1);
+                  // Crisp drawer pull / handle bar near upper third of drawer front
+                  const handleW = Math.min(150, (dx1 - dx0) * 0.36);
+                  const handleY = yBot + drwH * 0.68;
+                  pushSeg(accentPts, bMidX - handleW / 2, handleY, zF + 2, bMidX + handleW / 2, handleY, zF + 2);
+                  pushSeg(accentPts, bMidX - handleW / 2, handleY - 5, zF + 2, bMidX + handleW / 2, handleY - 5, zF + 2);
+                }
+              });
+
+              // B) Shelves (double-line 18mm horizontal shelf bar across bay)
+              const visibleShelves = (srcBay.shelves || []).filter((s) => !s.isHidden);
+              visibleShelves.forEach((sh) => {
+                const st = Math.max(12, sh.thickness || T);
+                const sy = innerFloorY + Math.round((sh.elevationY || 0) * hRatio);
+                if (sy > innerFloorY + 12 && sy + st < innerCeilY - 12) {
+                  pushSeg(detailPts, bx0, sy, zF, bx1, sy, zF);
+                  pushSeg(detailPts, bx0, sy + st, zF, bx1, sy + st, zF);
+                }
+              });
+
+              // C) Hanging Rails (crisp horizontal rod + hanger hooks inside bay)
+              const visibleRails = (srcBay.hangingRails || []).filter((r) => !r.isHidden);
+              visibleRails.forEach((rl) => {
+                const ry = innerFloorY + Math.round((rl.elevationY || 0) * hRatio);
+                if (ry > innerFloorY + 40 && ry < innerCeilY - 25) {
+                  pushSeg(accentPts, bx0 + 10, ry, zF, bx1 - 10, ry, zF);
+                  pushSeg(detailPts, bx0 + 10, ry - 8, zF, bx0 + 10, ry + 8, zF);
+                  pushSeg(detailPts, bx1 - 10, ry - 8, zF, bx1 - 10, ry + 8, zF);
+                }
+              });
+
+              // D) Front Doors & Architectural Opening Direction / Handle Indicators
+              const doorCfg = srcBay.door;
+              const hasDoor = Boolean(doorCfg && doorCfg.type && doorCfg.type !== "none");
+              if (hasDoor) {
+                const isDoubleLeaf = doorCfg.type === "double" || bayClearW >= 650;
+                const dBotY = plH + 4;
+                const dTopY = targetH - 4;
+                const dMidY = (dBotY + dTopY) / 2;
+                const handleLen = Math.min(260, (dTopY - dBotY) * 0.16);
+                const handleY0 = Math.max(dBotY + 140, Math.min(dTopY - handleLen - 120, 1050));
+                const handleY1 = handleY0 + handleLen;
+
+                if (isDoubleLeaf) {
+                  // Center vertical split between double doors + symmetric pull handles
+                  pushSeg(accentPts, bMidX, dBotY, zF + 2, bMidX, dTopY, zF + 2);
+                  pushSeg(accentPts, bMidX - 24, handleY0, zF + 3, bMidX - 24, handleY1, zF + 3);
+                  pushSeg(accentPts, bMidX + 24, handleY0, zF + 3, bMidX + 24, handleY1, zF + 3);
+                  // Subtle CAD opening direction V-lines
+                  pushSeg(detailPts, bx0 + 6, dBotY + 12, zF + 1, bMidX - 6, dMidY, zF + 1);
+                  pushSeg(detailPts, bx0 + 6, dTopY - 12, zF + 1, bMidX - 6, dMidY, zF + 1);
+                  pushSeg(detailPts, bx1 - 6, dBotY + 12, zF + 1, bMidX + 6, dMidY, zF + 1);
+                  pushSeg(detailPts, bx1 - 6, dTopY - 12, zF + 1, bMidX + 6, dMidY, zF + 1);
+                } else {
+                  const hingeLeft = doorCfg.type !== "single_right";
+                  const hx = hingeLeft ? bx1 - 26 : bx0 + 26;
+                  const hingeX = hingeLeft ? bx0 + 6 : bx1 - 6;
+                  const openX = hingeLeft ? bx1 - 6 : bx0 + 6;
+                  pushSeg(accentPts, hx, handleY0, zF + 3, hx, handleY1, zF + 3);
+                  pushSeg(detailPts, hingeX, dBotY + 12, zF + 1, openX, dMidY, zF + 1);
+                  pushSeg(detailPts, hingeX, dTopY - 12, zF + 1, openX, dMidY, zF + 1);
+                }
+              }
+            }
+
+            if (detailPts.length > 0) {
+              const dGeo = new THREE.BufferGeometry();
+              dGeo.setAttribute("position", new THREE.Float32BufferAttribute(detailPts, 3));
+              const dMat = new THREE.LineBasicMaterial({
+                color: 0x7dd3fc,
+                transparent: true,
+                opacity: 0.72,
+                depthTest: false,
+                toneMapped: false,
+              });
+              const dLines = new THREE.LineSegments(dGeo, dMat);
+              dLines.renderOrder = 997;
+              ghostMod.add(dLines);
+            }
+            if (accentPts.length > 0) {
+              const aGeo = new THREE.BufferGeometry();
+              aGeo.setAttribute("position", new THREE.Float32BufferAttribute(accentPts, 3));
+              const aMat = new THREE.LineBasicMaterial({
+                color: 0xe0f2fe,
+                transparent: true,
+                opacity: 0.94,
+                depthTest: false,
+                toneMapped: false,
+              });
+              const aLines = new THREE.LineSegments(aGeo, aMat);
+              aLines.renderOrder = 999;
+              ghostMod.add(aLines);
+            }
+
+            // 4. Luminous Moving Face Highlight + Bold White-Cyan Rim on the exact edge being stretched
+            let faceW = targetD;
+            let faceH = targetH;
+            let facePos: [number, number, number] = [targetW, targetH / 2, targetD / 2];
+            let faceRotY = Math.PI / 2;
+            let faceRotX = 0;
+            const activeFaceRodMat = new THREE.MeshBasicMaterial({
+              color: 0xe0f2fe,
+              transparent: true,
+              opacity: 0.98,
+              depthTest: false,
+              toneMapped: false,
+            });
+            if (rAxis === "width_right") {
+              add3DRod(ghostMod, c100, c101, 5.5, activeFaceRodMat);
+              add3DRod(ghostMod, c110, c111, 5.5, activeFaceRodMat);
+              add3DRod(ghostMod, c101, c111, 5.5, activeFaceRodMat);
+              add3DRod(ghostMod, c100, c110, 5.5, activeFaceRodMat);
+            } else if (rAxis === "width_left") {
+              facePos = [0, targetH / 2, targetD / 2];
+              faceRotY = Math.PI / 2;
+              add3DRod(ghostMod, c000, c001, 5.5, activeFaceRodMat);
+              add3DRod(ghostMod, c010, c011, 5.5, activeFaceRodMat);
+              add3DRod(ghostMod, c001, c011, 5.5, activeFaceRodMat);
+              add3DRod(ghostMod, c000, c010, 5.5, activeFaceRodMat);
+            } else if (rAxis === "height_top") {
+              faceW = targetW;
+              faceH = targetD;
+              facePos = [targetW / 2, targetH, targetD / 2];
+              faceRotY = 0;
+              faceRotX = -Math.PI / 2;
+              add3DRod(ghostMod, c010, c110, 5.5, activeFaceRodMat);
+              add3DRod(ghostMod, c011, c111, 5.5, activeFaceRodMat);
+              add3DRod(ghostMod, c010, c011, 5.5, activeFaceRodMat);
+              add3DRod(ghostMod, c110, c111, 5.5, activeFaceRodMat);
+            } else if (rAxis === "depth_front") {
+              faceW = targetW;
+              faceH = targetH;
+              facePos = [targetW / 2, targetH / 2, targetD];
+              faceRotY = 0;
+              add3DRod(ghostMod, c001, c101, 5.5, activeFaceRodMat);
+              add3DRod(ghostMod, c011, c111, 5.5, activeFaceRodMat);
+              add3DRod(ghostMod, c001, c011, 5.5, activeFaceRodMat);
+              add3DRod(ghostMod, c101, c111, 5.5, activeFaceRodMat);
+            }
+            const faceGeo = new THREE.PlaneGeometry(faceW, faceH);
+            const faceMat = new THREE.MeshBasicMaterial({
+              color: 0x38bdf8,
+              transparent: true,
+              opacity: 0.22,
+              depthWrite: false,
+              depthTest: false,
+              side: THREE.DoubleSide,
+              toneMapped: false,
+            });
+            const faceMesh = new THREE.Mesh(faceGeo, faceMat);
+            faceMesh.position.set(facePos[0], facePos[1], facePos[2]);
+            faceMesh.rotation.set(faceRotX, faceRotY, 0);
+            faceMesh.renderOrder = 996;
+            ghostMod.add(faceMesh);
+
+            gGroup.add(ghostMod);
+          };
+
+          // Helper: glide ONLY the dragged handle sprite position along the wireframe edge (anc scale stays 1,1,1 -> ZERO wobble!)
+          const glideDraggedHandleSprite = (
+            targetW: number,
+            targetH: number,
+            targetD: number,
+            targetX: number
+          ) => {
+            if (!activeModFrameGroupRef.current) return;
+            activeModFrameGroupRef.current.visible = true;
+            const dxLocal = targetX - rMod.position.x;
+            activeModFrameGroupRef.current.traverse((obj) => {
+              if (obj.userData?.isResizeEdgeGuide) {
+                obj.visible = false;
+              } else if (obj instanceof THREE.Sprite && obj.userData?.isResizeSprite && obj.userData.resizeAxis === rAxis) {
+                if (!obj.userData.baseLocalPos) {
+                  obj.userData.baseLocalPos = obj.position.clone();
+                }
+                const baseP = obj.userData.baseLocalPos as THREE.Vector3;
+                if (rAxis === "width_right") {
+                  obj.position.set(baseP.x + (targetW - rMod.dimensions.width), baseP.y, baseP.z);
+                } else if (rAxis === "width_left") {
+                  obj.position.set(baseP.x + dxLocal, baseP.y, baseP.z);
+                } else if (rAxis === "height_top") {
+                  obj.position.set(baseP.x, baseP.y + (targetH - rMod.dimensions.height), baseP.z);
+                } else if (rAxis === "depth_front") {
+                  obj.position.set(baseP.x, baseP.y, baseP.z + (targetD - rMod.dimensions.depth));
+                }
+              }
+            });
+            applyResizeHoverVisuals(rAxis, "dragging");
+          };
+
           if (rAxis === "height_top") {
             let nextH = Math.max(300, Math.min(2800, Math.round((activeDrag3D.startValueMm + worldDelta.y) / 10) * 10));
             const ceilH = state.project.space.ceilingHeight || 2700;
@@ -816,24 +1174,10 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
               }
             });
             activeDrag3D.liveResizeH = nextH;
-            const modObjH = meshGroupRef.current?.children.find((ch) => ch.userData?.moduleIndex === activeDrag3D?.modIdx);
-            const sy = Math.max(0.15, nextH / Math.max(1, rMod.dimensions.height));
-            if (modObjH) {
-              modObjH.scale.set(1, sy, 1);
-              const propObjH = interiorPropsGroupRef.current?.children.find((ch) => ch.userData?.moduleId === rMod.id || ch.userData?.moduleIndex === activeDrag3D?.modIdx);
-              if (propObjH) propObjH.scale.set(1, sy, 1);
-              const dimObjH = dimGroupRef.current?.children.find((ch) => ch.userData?.isActiveModuleDim);
-              if (dimObjH) dimObjH.scale.set(1, sy, 1);
-              if (activeModFrameGroupRef.current) {
-                activeModFrameGroupRef.current.visible = true;
-                const ancH = activeModFrameGroupRef.current.children[0];
-                if (ancH) ancH.scale.set(1, sy, 1);
-                applyResizeHoverVisuals("height_top", "dragging");
-              }
-              if (selectionFrameGroupRef.current) selectionFrameGroupRef.current.visible = false;
-              syncShadowThrottledDuringResize(curRenderer);
-              needsRenderRef.current = true;
-            }
+            renderWireframeResizeGhost(rMod.dimensions.width, nextH, rMod.dimensions.depth, rMod.position.x);
+            glideDraggedHandleSprite(rMod.dimensions.width, nextH, rMod.dimensions.depth, rMod.position.x);
+            if (selectionFrameGroupRef.current) selectionFrameGroupRef.current.visible = false;
+            needsRenderRef.current = true;
             setSnapBannerDedup(`↕ Yükseklik: ${nextH} mm`);
           } else if (rAxis === "depth_front") {
             const localFront = new THREE.Vector3(Math.sin(rotRad), 0, Math.cos(rotRad));
@@ -846,7 +1190,6 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
               state.project.modules.forEach((other, oi) => {
                 if (oi === activeDrag3D?.modIdx || other.category === "complementary") return;
                 if (Math.abs((other.rotation?.y || 0) - (rMod.rotation?.y || 0)) > 5) return;
-                // Kitchen wall cabinets snap depth to other wall cabinets, not deep base cabinets
                 if (rIsWall !== isKitchenWallModule(other)) return;
                 const dDist = Math.abs(nextD - other.dimensions.depth);
                 if (dDist <= 30 && dDist < bestDepthDist) {
@@ -857,28 +1200,14 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
               });
             }
             activeDrag3D.liveResizeD = nextD;
-            const modObjD = meshGroupRef.current?.children.find((ch) => ch.userData?.moduleIndex === activeDrag3D?.modIdx);
-            const sz = Math.max(0.2, nextD / Math.max(1, rMod.dimensions.depth));
-            if (modObjD) {
-              modObjD.scale.set(1, 1, sz);
-              const propObjD = interiorPropsGroupRef.current?.children.find((ch) => ch.userData?.moduleId === rMod.id || ch.userData?.moduleIndex === activeDrag3D?.modIdx);
-              if (propObjD) propObjD.scale.set(1, 1, sz);
-              const dimObjD = dimGroupRef.current?.children.find((ch) => ch.userData?.isActiveModuleDim);
-              if (dimObjD) dimObjD.scale.set(1, 1, sz);
-              if (activeModFrameGroupRef.current) {
-                activeModFrameGroupRef.current.visible = true;
-                const ancD = activeModFrameGroupRef.current.children[0];
-                if (ancD) ancD.scale.set(1, 1, sz);
-                applyResizeHoverVisuals("depth_front", "dragging");
-              }
-              if (selectionFrameGroupRef.current) selectionFrameGroupRef.current.visible = false;
-              syncShadowThrottledDuringResize(curRenderer);
-              needsRenderRef.current = true;
-            }
+            renderWireframeResizeGhost(rMod.dimensions.width, rMod.dimensions.height, nextD, rMod.position.x);
+            glideDraggedHandleSprite(rMod.dimensions.width, rMod.dimensions.height, nextD, rMod.position.x);
+            if (selectionFrameGroupRef.current) selectionFrameGroupRef.current.visible = false;
+            needsRenderRef.current = true;
             setSnapBannerDedup(
               snappedDepthName
                 ? `🧲 Derinlik ${snappedDepthName} ile Eşitlendi: ${nextD} mm`
-                : `↔ Derinlik: ${nextD} mm`
+                : `⤢ Derinlik: ${nextD} mm`
             );
           } else if (rAxis === "width_right" || rAxis === "width_left") {
             const startW = activeDrag3D.startValueMm;
@@ -898,7 +1227,10 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
             });
             const nextW = widthSnap.width;
             const nextX = widthSnap.positionX;
-            // Render live 3D Vertical Magnetic Snap Laser Lines during 3D width resize
+            activeDrag3D.liveResizeW = nextW;
+            if (rAxis === "width_left") activeDrag3D.liveResizeX = nextX;
+
+            // Render magnetic snap laser lines + wireframe ghost cabinet with live bay/divider preview lines
             if (ghostSnapGroupRef.current) {
               const gGroup = ghostSnapGroupRef.current;
               disposeObject3DTree(gGroup);
@@ -923,80 +1255,17 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
                   isLocked ? snapSlotActiveRodMat : snapSlotIdleRodMat
                 );
               });
-              needsRenderRef.current = true;
             }
-            activeDrag3D.liveResizeW = nextW;
-            if (rAxis === "width_left") activeDrag3D.liveResizeX = nextX;
-            const modObjW = meshGroupRef.current?.children.find((ch) => ch.userData?.moduleIndex === activeDrag3D?.modIdx);
-            const propObjW = interiorPropsGroupRef.current?.children.find((ch) => ch.userData?.moduleId === rMod.id || ch.userData?.moduleIndex === activeDrag3D?.modIdx);
-            const dimObjW = dimGroupRef.current?.children.find((ch) => ch.userData?.isActiveModuleDim);
+            renderWireframeResizeGhost(nextW, rMod.dimensions.height, rMod.dimensions.depth, nextX, true);
+            glideDraggedHandleSprite(nextW, rMod.dimensions.height, rMod.dimensions.depth, nextX);
+            if (selectionFrameGroupRef.current) selectionFrameGroupRef.current.visible = false;
+            needsRenderRef.current = true;
 
-            // Live parametric topology checkpoint: when width crosses a bay/door leaf threshold (or >= 180mm delta),
-            // commit parametrically right away so new bays, dividers & doors appear LIVE during the drag, while all
-            // intermediate frames stay at pure 60 FPS GPU scale!
             const estTargetBays = Math.max(1, Math.min(6, Math.round(nextW / 560)));
-            const nowTopoMs = performance.now();
-            const crossedTopologyBoundary =
-              estTargetBays !== rMod.bays.length &&
-              Math.abs(nextW - rMod.dimensions.width) >= 50 &&
-              nowTopoMs - lastLiveTopologyCommitMs >= 220;
-
-            if (crossedTopologyBoundary) {
-              lastLiveTopologyCommitMs = nowTopoMs;
-              if (modObjW) modObjW.scale.set(1, 1, 1);
-              if (propObjW) propObjW.scale.set(1, 1, 1);
-              if (dimObjW) dimObjW.scale.set(1, 1, 1);
-              const ancReset = activeModFrameGroupRef.current?.children[0];
-              if (ancReset) ancReset.scale.set(1, 1, 1);
-              const resLive =
-                rAxis === "width_left"
-                  ? state.resizeModuleParametric(activeDrag3D.modIdx, nextW, nextX)
-                  : state.resizeModuleParametric(activeDrag3D.modIdx, nextW);
-              if (activeModFrameGroupRef.current) {
-                activeModFrameGroupRef.current.visible = true;
-                applyResizeHoverVisuals(rAxis, "dragging");
-              }
-              if (widthSnap.snapBanner) {
-                setSnapBannerDedup(widthSnap.snapBanner);
-              } else if (resLive) {
-                setSnapBannerDedup(
-                  `📐 Parametrik Genişlik: ${nextW} mm → ${resLive.bayCount} Bölme (${Math.max(0, resLive.bayCount - 1)} Dikme) • ${resLive.totalLeafCount} Kapak`
-                );
-              } else {
-                setSnapBannerDedup(`↔ Genişlik: ${nextW} mm`);
-              }
-            } else if (modObjW) {
-              const sx = Math.max(0.15, nextW / Math.max(1, rMod.dimensions.width));
-              const baseOriginW = calculateModulePlacement(rMod).origin;
-              const dxShift = rAxis === "width_left" ? nextX - rMod.position.x : 0;
-              modObjW.scale.set(sx, 1, 1);
-              modObjW.position.set(
-                baseOriginW.x + Math.cos(rotRad) * dxShift,
-                baseOriginW.y,
-                baseOriginW.z - Math.sin(rotRad) * dxShift
-              );
-              if (propObjW) {
-                propObjW.scale.set(sx, 1, 1);
-                propObjW.position.copy(modObjW.position);
-              }
-              if (dimObjW) {
-                dimObjW.scale.set(sx, 1, 1);
-                dimObjW.position.copy(modObjW.position);
-              }
-              if (activeModFrameGroupRef.current) {
-                activeModFrameGroupRef.current.visible = true;
-                const ancW = activeModFrameGroupRef.current.children[0];
-                if (ancW) {
-                  ancW.scale.set(sx, 1, 1);
-                  ancW.position.copy(modObjW.position);
-                }
-                applyResizeHoverVisuals(rAxis, "dragging");
-              }
-              if (selectionFrameGroupRef.current) selectionFrameGroupRef.current.visible = false;
-              syncShadowThrottledDuringResize(curRenderer);
-              needsRenderRef.current = true;
-              setSnapBannerDedup(widthSnap.snapBanner || `↔ Genişlik: ${nextW} mm`);
-            }
+            setSnapBannerDedup(
+              widthSnap.snapBanner ||
+                `↔ Genişlik: ${nextW} mm • ${estTargetBays} Bölme (${Math.max(0, estTargetBays - 1)} Dikme)`
+            );
           }
           return;
         }

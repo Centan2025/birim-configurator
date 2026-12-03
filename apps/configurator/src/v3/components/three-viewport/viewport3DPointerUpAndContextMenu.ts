@@ -188,15 +188,12 @@ export function createViewport3DPointerUpAndContextMenu(ctx: CreateViewport3DPoi
                   if (obj.userData?.isResizeEdgeGuide) {
                     obj.visible = false;
                   } else if (obj instanceof THREE.Sprite && obj.userData?.isResizeSprite) {
+                    if (obj.userData.baseLocalPos) {
+                      obj.position.copy(obj.userData.baseLocalPos);
+                      delete obj.userData.baseLocalPos;
+                    }
                     obj.userData.isHovered = false;
                     obj.userData.visualState = "idle";
-                    const kind = (obj.userData.resizeKind as "width" | "height" | "depth") || "width";
-                    const idleTex = getResizeHandleSpriteTexture(kind, Boolean(obj.userData.isLightTheme), "idle");
-                    if (idleTex) {
-                      obj.material.map = idleTex;
-                      obj.material.needsUpdate = true;
-                    }
-                    obj.material.opacity = 0.88;
                   }
                 });
               }

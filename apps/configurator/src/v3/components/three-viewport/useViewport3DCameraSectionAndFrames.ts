@@ -86,7 +86,7 @@ function getSharedSectionCapAssets() {
       new THREE.LineBasicMaterial({
         color: 0x2d1f10,
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.78,
         polygonOffset: true,
         polygonOffsetFactor: -3,
         polygonOffsetUnits: -3,
@@ -694,9 +694,9 @@ export function useViewport3DCameraSectionAndFrames(ctx: UseViewport3DCameraSect
                   visualState: "idle",
                   localAxisDir: opts.localAxisDir,
                   localFaceNormal: opts.localFaceNormal,
-                  basePx: 58,
-                  hoverPx: 72,
-                  dragPx: 76,
+                  basePx: 64,
+                  hoverPx: 74,
+                  dragPx: 74,
                   isHovered: false,
                 };
                 modAnchor.add(sprite);

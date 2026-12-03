@@ -1605,6 +1605,7 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
           }
         }
         const shouldRender = Boolean(needsRenderRef.current || updated || isFlying || isWallPulsing);
+        let isMorphingHandles = false;
         if (shouldRender) {
           idleTickStreak = 0;
           const t0 = performance.now();
@@ -1660,7 +1661,7 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
                 }
               }
             }
-            syncResizeHandleScreenScales(activeModFrameGroupRef.current, cam, curRenderer.domElement.clientHeight || 800, curRenderer.domElement.clientWidth || 1200);
+            isMorphingHandles = syncResizeHandleScreenScales(activeModFrameGroupRef.current, cam, curRenderer.domElement.clientHeight || 800, curRenderer.domElement.clientWidth || 1200);
             curRenderer.render(curScene, cam);
             if (!isOrbitingRef.current || t0 - lastDimSyncMs >= 24) {
               lastDimSyncMs = t0;
@@ -1715,13 +1716,13 @@ export function attachViewport3DStudioRenderAndLoop(ctx: AttachViewport3DStudioR
             });
           }
           if (onPerformanceSample) onPerformanceSample({ lastRenderMs: dt });
-          needsRenderRef.current = false;
+          needsRenderRef.current = isMorphingHandles;
         } else {
           idleTickStreak += 1;
         }
 
         // On-demand sleep: stop 60Hz rAF once scene & OrbitControls damping settle (0% idle CPU/battery)
-        if (shouldRender || isOrbitingRef.current || idleTickStreak < 4) {
+        if (shouldRender || isMorphingHandles || isOrbitingRef.current || idleTickStreak < 4) {
           scheduleNextFrame();
         }
       };

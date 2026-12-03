@@ -582,7 +582,7 @@ export function getResizeHandleSpriteTexture(
   visualState: ResizeHandleVisualState = "idle"
 ): THREE.CanvasTexture | null {
   if (typeof document === "undefined") return null;
-  const key = `${kind}_${isLight ? "L" : "D"}_${visualState}_capsule_v2`;
+  const key = `${kind}_${isLight ? "L" : "D"}_${visualState}_pill_v3`;
   const existing = cachedResizeSpriteTextures.get(key);
   if (existing) return existing;
 
@@ -595,17 +595,11 @@ export function getResizeHandleSpriteTexture(
 
   const cx = size / 2;
   const cy = size / 2;
-  const accent =
-    kind === "width"
-      ? (isLight ? "#10b981" : "#34d399")
-      : kind === "height"
-      ? (isLight ? "#0ea5e9" : "#38bdf8")
-      : (isLight ? "#f59e0b" : "#fbbf24");
 
-  const drawRoundedPill = (w: number, h: number) => {
+  const drawRoundedPill = (w: number, h: number, yCenter = cy) => {
     const x = cx - w / 2;
-    const y = cy - h / 2;
-    const r = h / 2;
+    const y = yCenter - h / 2;
+    const r = Math.min(w, h) / 2;
     ctx.beginPath();
     ctx.moveTo(x + r, y);
     ctx.lineTo(x + w - r, y);
@@ -620,113 +614,111 @@ export function getResizeHandleSpriteTexture(
   ctx.clearRect(0, 0, size, size);
 
   if (visualState === "idle") {
-    // Sleek minimal frosted-glass capsule (no arrows until hover)
+    // 1. BOŞTA: İnce, %75 opaklıkta buzlu cam (bg-slate-900/60) + zarif 1px beyaz kenarlık + iki ince tutma çizgisi (||)
+    // Local +X = drag axis, Local +Y = panel edge. Width/height use slim perpendicular capsule (w-5 h-11 -> 44x96).
+    const pillW = kind === "depth" ? 62 : 44;
+    const pillH = kind === "depth" ? 62 : 96;
+
     ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
-    ctx.shadowBlur = 12;
-    ctx.shadowOffsetY = 3;
-    drawRoundedPill(120, 54);
-    ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.32)";
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 2;
+    drawRoundedPill(pillW, pillH);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.68)";
     ctx.fill();
     ctx.restore();
 
-    // Subtle glass top highlight
-    const sheen = ctx.createLinearGradient(cx, cy - 27, cx, cy + 27);
-    sheen.addColorStop(0, "rgba(255, 255, 255, 0.24)");
-    sheen.addColorStop(0.5, "rgba(255, 255, 255, 0.04)");
-    sheen.addColorStop(1, "rgba(0, 0, 0, 0.12)");
-    drawRoundedPill(116, 50);
+    // Subtle frosted top sheen
+    const sheen = ctx.createLinearGradient(cx, cy - pillH / 2, cx, cy + pillH / 2);
+    sheen.addColorStop(0, "rgba(255, 255, 255, 0.16)");
+    sheen.addColorStop(1, "rgba(255, 255, 255, 0.02)");
+    drawRoundedPill(pillW - 2, pillH - 2);
     ctx.fillStyle = sheen;
     ctx.fill();
 
-    // Crisp accent border
-    drawRoundedPill(116, 50);
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 4.5;
+    // Crisp 1px-style border-white/25
+    drawRoundedPill(pillW - 2, pillH - 2);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.30)";
+    ctx.lineWidth = 2.4;
     ctx.stroke();
 
-    // 3 subtle tactile grip dots inside the capsule
-    ctx.fillStyle = accent;
-    [-20, 0, 20].forEach((dx) => {
-      ctx.beginPath();
-      ctx.arc(cx + dx, cy, 5.2, 0, Math.PI * 2);
-      ctx.fill();
-    });
+    // Two crisp thin grip lines (||) parallel to the panel edge
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx - 5.5, cy - 15);
+    ctx.lineTo(cx - 5.5, cy + 15);
+    ctx.moveTo(cx + 5.5, cy - 15);
+    ctx.lineTo(cx + 5.5, cy + 15);
+    ctx.stroke();
   } else if (visualState === "hover") {
-    // Hover state: expanded glowing capsule + crisp directional arrows on both sides
+    // 2. HOVER: Yatayda genişleyen koyu antrasit kapsül (bg-slate-900/90) + net buz mavisi çerçeve (border-sky-400/90) + gömülü yön okları (‹ | ›)
+    const pillW = kind === "depth" ? 86 : 124;
+    const pillH = 62;
+
     ctx.save();
-    ctx.shadowColor = accent;
-    ctx.shadowBlur = 14;
-    drawRoundedPill(82, 48);
-    ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+    ctx.shadowColor = "rgba(56, 189, 248, 0.42)";
+    ctx.shadowBlur = 18;
+    drawRoundedPill(pillW, pillH);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
     ctx.fill();
     ctx.restore();
 
-    drawRoundedPill(78, 44);
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 4;
+    drawRoundedPill(pillW - 2, pillH - 2);
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.92)";
+    ctx.lineWidth = 2.8;
     ctx.stroke();
 
-    // Inner bright grip bar
-    ctx.strokeStyle = "#f8fafc";
-    ctx.lineWidth = 4;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(cx - 18, cy);
-    ctx.lineTo(cx + 18, cy);
-    ctx.stroke();
+    if (kind === "depth") {
+      // ⤢ diagonal double arrow inside capsule
+      ctx.strokeStyle = "#7DD3FC";
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - 14, cy + 14);
+      ctx.lineTo(cx + 14, cy - 14);
+      ctx.moveTo(cx + 3, cy - 14);
+      ctx.lineTo(cx + 14, cy - 14);
+      ctx.lineTo(cx + 14, cy - 3);
+      ctx.moveTo(cx - 14, cy + 3);
+      ctx.lineTo(cx - 14, cy + 14);
+      ctx.lineTo(cx - 3, cy + 14);
+      ctx.stroke();
+    } else {
+      // Embedded sky-blue chevrons ‹ and › + center white grip bar |
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 14);
+      ctx.lineTo(cx, cy + 14);
+      ctx.stroke();
 
-    // Crisp outward directional arrows on both ends of the capsule
-    ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
-    ctx.shadowBlur = 6;
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 6;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    // Left arrow
-    ctx.beginPath();
-    ctx.moveTo(cx - 52, cy - 15);
-    ctx.lineTo(cx - 68, cy);
-    ctx.lineTo(cx - 52, cy + 15);
-    // Right arrow
-    ctx.moveTo(cx + 52, cy - 15);
-    ctx.lineTo(cx + 68, cy);
-    ctx.lineTo(cx + 52, cy + 15);
-    ctx.stroke();
-    ctx.restore();
+      ctx.strokeStyle = "#7DD3FC";
+      ctx.lineWidth = 4.0;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      // Left chevron ‹
+      ctx.moveTo(cx - 18, cy - 11);
+      ctx.lineTo(cx - 31, cy);
+      ctx.lineTo(cx - 18, cy + 11);
+      // Right chevron ›
+      ctx.moveTo(cx + 18, cy - 11);
+      ctx.lineTo(cx + 31, cy);
+      ctx.lineTo(cx + 18, cy + 11);
+      ctx.stroke();
+    }
   } else {
-    // Dragging state: solid glowing active accent pill + bold double stretch chevrons (« ━ »)
-    ctx.save();
-    ctx.shadowColor = accent;
-    ctx.shadowBlur = 22;
-    drawRoundedPill(146, 54);
-    ctx.fillStyle = accent;
+    // Fallback dragging state (static sky-500/90 active pill)
+    drawRoundedPill(134, 62);
+    ctx.fillStyle = "rgba(14, 165, 233, 0.92)";
     ctx.fill();
-    ctx.restore();
-
-    // Crisp outer white rim
-    drawRoundedPill(142, 50);
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    // High-contrast dark arrows + active stretch bar inside solid pill
-    ctx.strokeStyle = "#0f172a";
-    ctx.lineWidth = 5.5;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    ctx.moveTo(cx - 48, cy);
-    ctx.lineTo(cx + 48, cy);
-    // Left chevron
-    ctx.moveTo(cx - 34, cy - 11);
-    ctx.lineTo(cx - 48, cy);
-    ctx.lineTo(cx - 34, cy + 11);
-    // Right chevron
-    ctx.moveTo(cx + 34, cy - 11);
-    ctx.lineTo(cx + 48, cy);
-    ctx.lineTo(cx + 34, cy + 11);
+    drawRoundedPill(132, 60);
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.92)";
+    ctx.lineWidth = 2.8;
     ctx.stroke();
   }
 
@@ -735,6 +727,184 @@ export function getResizeHandleSpriteTexture(
   tex.needsUpdate = true;
   cachedResizeSpriteTextures.set(key, tex);
   return tex;
+}
+
+// Continuous 60 FPS animated morph renderer (Idle <-> Hover <-> Dragging) on a reusable 320x160 canvas per handle sprite
+function lerpNum(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function lerpAngleShortest(a: number, b: number, t: number): number {
+  let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return a + diff * t;
+}
+
+function renderMorphedResizeHandleCanvas(
+  ctx: CanvasRenderingContext2D,
+  kind: "width" | "height" | "depth",
+  hoverT: number,
+  dragT: number
+): void {
+  const S = 160;
+  const cx = S / 2;
+  const cy = S / 2;
+  ctx.clearRect(0, 0, S, S);
+
+  const drawRoundRect = (x: number, y: number, w: number, h: number, r: number) => {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.arcTo(x + w, y, x + w, y + rad, rad);
+    ctx.arcTo(x + w, y + h, x + w - rad, y + h, rad);
+    ctx.lineTo(x + rad, y + h);
+    ctx.arcTo(x, y + h, x, y + h - rad, rad);
+    ctx.arcTo(x, y, x + rad, y, rad);
+    ctx.closePath();
+  };
+
+  // Smooth pill geometry: Idle (slim 44x96 or 62x62) -> Hover (122x58 or 82x58) -> Dragging (compact 126x58 active pill — zero jump!)
+  const idleW = kind === "depth" ? 62 : 44;
+  const idleH = kind === "depth" ? 62 : 96;
+  const hoverW = kind === "depth" ? 82 : 122;
+  const hoverH = 58;
+  const dragW = kind === "depth" ? 86 : 126;
+  const dragH = 58;
+
+  const pillW = lerpNum(lerpNum(idleW, hoverW, hoverT), dragW, dragT);
+  const pillH = lerpNum(lerpNum(idleH, hoverH, hoverT), dragH, dragT);
+
+  // Morph fill color: frosted slate-900/68 -> dark anthracite slate-900/92 -> crisp active sky-500/94
+  const fillR = Math.round(lerpNum(15, 14, dragT));
+  const fillG = Math.round(lerpNum(23, 165, dragT));
+  const fillB = Math.round(lerpNum(42, 233, dragT));
+  const fillA = lerpNum(lerpNum(0.68, 0.92, hoverT), 0.94, dragT);
+
+  // Morph border color: white/30 -> sky-400/92 -> crisp white/95
+  const brdR = Math.round(lerpNum(lerpNum(255, 56, hoverT), 240, dragT));
+  const brdG = Math.round(lerpNum(lerpNum(255, 189, hoverT), 249, dragT));
+  const brdB = Math.round(lerpNum(lerpNum(255, 248, hoverT), 255, dragT));
+  const brdA = lerpNum(lerpNum(0.30, 0.92, hoverT), 0.95, dragT);
+
+  // Main capsule body + soft sky-blue glow
+  const px = cx - pillW / 2;
+  const py = cy - pillH / 2;
+  ctx.save();
+  const glowA = lerpNum(lerpNum(0.0, 0.42, hoverT), 0.58, dragT);
+  if (glowA > 0.02) {
+    ctx.shadowColor = `rgba(56, 189, 248, ${glowA.toFixed(3)})`;
+    ctx.shadowBlur = lerpNum(14, 20, dragT);
+  } else {
+    ctx.shadowColor = "rgba(0, 0, 0, 0.32)";
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 2;
+  }
+  drawRoundRect(px, py, pillW, pillH, pillH / 2);
+  ctx.fillStyle = `rgba(${fillR}, ${fillG}, ${fillB}, ${fillA.toFixed(3)})`;
+  ctx.fill();
+  ctx.restore();
+
+  // Subtle frosted glass top highlight
+  const sheen = ctx.createLinearGradient(cx, py, cx, py + pillH);
+  sheen.addColorStop(0, `rgba(255, 255, 255, ${lerpNum(0.16, 0.24, dragT).toFixed(3)})`);
+  sheen.addColorStop(1, "rgba(255, 255, 255, 0.02)");
+  drawRoundRect(px + 1, py + 1, pillW - 2, pillH - 2, (pillH - 2) / 2);
+  ctx.fillStyle = sheen;
+  ctx.fill();
+
+  // Crisp outer border
+  drawRoundRect(px + 1, py + 1, pillW - 2, pillH - 2, (pillH - 2) / 2);
+  ctx.strokeStyle = `rgba(${brdR}, ${brdG}, ${brdB}, ${brdA.toFixed(3)})`;
+  ctx.lineWidth = lerpNum(2.4, 2.8, hoverT);
+  ctx.stroke();
+
+  // Inner icons: Idle (||) smoothly morphs into Hover (‹ | ›) and lights up crisp white on Dragging (‹ | ›)
+  const chevR = Math.round(lerpNum(125, 255, dragT));
+  const chevG = Math.round(lerpNum(211, 255, dragT));
+  const chevB = Math.round(lerpNum(252, 255, dragT));
+
+  if (kind === "depth") {
+    const idleOnlyA = Math.max(0, 1 - hoverT * 1.4);
+    if (idleOnlyA > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = idleOnlyA;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - 5.5, cy - 14);
+      ctx.lineTo(cx - 5.5, cy + 14);
+      ctx.moveTo(cx + 5.5, cy - 14);
+      ctx.lineTo(cx + 5.5, cy + 14);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (hoverT > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = hoverT;
+      const s = lerpNum(0.65, 1.0, hoverT);
+      ctx.strokeStyle = `rgb(${chevR}, ${chevG}, ${chevB})`;
+      ctx.lineWidth = lerpNum(4.0, 4.6, dragT);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - 14 * s, cy + 14 * s);
+      ctx.lineTo(cx + 14 * s, cy - 14 * s);
+      ctx.moveTo(cx + 3 * s, cy - 14 * s);
+      ctx.lineTo(cx + 14 * s, cy - 14 * s);
+      ctx.lineTo(cx + 14 * s, cy - 3 * s);
+      ctx.moveTo(cx - 14 * s, cy + 3 * s);
+      ctx.lineTo(cx - 14 * s, cy + 14 * s);
+      ctx.lineTo(cx - 3 * s, cy + 14 * s);
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else {
+    // Two idle grip lines (||) smoothly converge to center (|) as hoverT: 0 -> 1
+    const barOff = lerpNum(5.5, 0, hoverT);
+    const barHalfH = lerpNum(15, 13, hoverT);
+    ctx.strokeStyle = `rgba(255, 255, 255, ${lerpNum(0.85, 0.92, dragT).toFixed(3)})`;
+    ctx.lineWidth = lerpNum(3.2, 3.6, dragT);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx - barOff, cy - barHalfH);
+    ctx.lineTo(cx - barOff, cy + barHalfH);
+    if (barOff > 0.4) {
+      ctx.moveTo(cx + barOff, cy - barHalfH);
+      ctx.lineTo(cx + barOff, cy + barHalfH);
+    }
+    ctx.stroke();
+
+    // Directional chevrons ‹ and › slide outward on hover and turn crisp bright white on drag
+    if (hoverT > 0.04) {
+      ctx.save();
+      ctx.globalAlpha = hoverT;
+      const chevInner = lerpNum(10, 18, hoverT) + lerpNum(0, 3, dragT);
+      const chevOuter = lerpNum(19, 31, hoverT) + lerpNum(0, 4, dragT);
+      ctx.strokeStyle = `rgb(${chevR}, ${chevG}, ${chevB})`;
+      ctx.lineWidth = lerpNum(4.0, 4.6, dragT);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - chevInner, cy - 11);
+      ctx.lineTo(cx - chevOuter, cy);
+      ctx.lineTo(cx - chevInner, cy + 11);
+      ctx.moveTo(cx + chevInner, cy - 11);
+      ctx.lineTo(cx + chevOuter, cy);
+      ctx.lineTo(cx + chevInner, cy + 11);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
+export function getDraggingResizeHandleSpriteTexture(
+  kind: "width" | "height" | "depth",
+  _valueMm: number,
+  _deltaMm: number
+): THREE.CanvasTexture | null {
+  return getResizeHandleSpriteTexture(kind, false, "dragging");
 }
 
 const _rhWorldPos = new THREE.Vector3();
@@ -748,17 +918,23 @@ const _rhAxisVec = new THREE.Vector3();
 const _rhToCam = new THREE.Vector3();
 const _rhCamDir = new THREE.Vector3();
 
+let _lastResizeMorphMs = 0;
+
 export function syncResizeHandleScreenScales(
   actModGroup: THREE.Object3D | null,
   cam: THREE.Camera | null,
   viewportHeightPx: number,
   viewportWidthPx?: number
-): void {
-  if (!actModGroup || !actModGroup.visible || !cam || viewportHeightPx <= 0) return;
-  actModGroup.updateMatrixWorld(false);
+): boolean {
+  if (!actModGroup || !actModGroup.visible || !cam || viewportHeightPx <= 0) return false;
+  actModGroup.updateMatrixWorld(true);
   const isPersp = (cam as THREE.PerspectiveCamera).isPerspectiveCamera;
   const isOrtho = (cam as THREE.OrthographicCamera).isOrthographicCamera;
-  if (!isPersp && !isOrtho) return;
+  if (!isPersp && !isOrtho) return false;
+
+  const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+  const dtSec = _lastResizeMorphMs > 0 ? Math.min(0.05, Math.max(0.004, (nowMs - _lastResizeMorphMs) / 1000)) : 0.016;
+  _lastResizeMorphMs = nowMs;
 
   const vpW = viewportWidthPx && viewportWidthPx > 0 ? viewportWidthPx : viewportHeightPx * 1.5;
   const perspTan = isPersp
@@ -780,6 +956,8 @@ export function syncResizeHandleScreenScales(
       draggingAxis = String(obj.userData.resizeAxis || "");
     }
   });
+
+  let anyMorphing = false;
 
   actModGroup.traverse((obj) => {
     if (!(obj instanceof THREE.Sprite) || !obj.userData?.isResizeSprite) return;
@@ -816,7 +994,76 @@ export function syncResizeHandleScreenScales(
     obj.visible = isFacingCam;
     if (!isFacingCam) return;
 
-    // 2. Dynamic 3D-to-2D projected axis rotation so capsule & arrows ALWAYS align with true 3D stretch direction!
+    // 2. True time-based 60 FPS cubic-bezier morph (260ms idle<->hover, 220ms hover<->drag) with zero Frame-1 jump!
+    const vState = (obj.userData.visualState as ResizeHandleVisualState) || (obj.userData.isHovered ? "hover" : "idle");
+    const targetHoverT = vState === "hover" || vState === "dragging" ? 1 : 0;
+    const targetDragT = vState === "dragging" ? 1 : 0;
+
+    let curHoverT = typeof obj.userData.animHoverT === "number" ? obj.userData.animHoverT : targetHoverT;
+    let curDragT = typeof obj.userData.animDragT === "number" ? obj.userData.animDragT : targetDragT;
+
+    if (obj.userData.hoverTarget !== targetHoverT) {
+      obj.userData.hoverTarget = targetHoverT;
+      obj.userData.hoverFrom = curHoverT;
+      obj.userData.hoverStartMs = nowMs;
+    }
+    if (obj.userData.dragTarget !== targetDragT) {
+      obj.userData.dragTarget = targetDragT;
+      obj.userData.dragFrom = curDragT;
+      obj.userData.dragStartMs = nowMs;
+    }
+
+    const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+    if (curHoverT !== targetHoverT) {
+      const pH = Math.min(1, Math.max(0, (nowMs - (Number(obj.userData.hoverStartMs) || nowMs)) / 260));
+      curHoverT = lerpNum(Number(obj.userData.hoverFrom) || 0, targetHoverT, easeOutCubic(pH));
+      if (pH >= 1) curHoverT = targetHoverT;
+      else anyMorphing = true;
+    }
+    if (curDragT !== targetDragT) {
+      const pD = Math.min(1, Math.max(0, (nowMs - (Number(obj.userData.dragStartMs) || nowMs)) / 220));
+      curDragT = lerpNum(Number(obj.userData.dragFrom) || 0, targetDragT, easeOutCubic(pD));
+      if (pD >= 1) curDragT = targetDragT;
+      else anyMorphing = true;
+    }
+
+    obj.userData.animHoverT = curHoverT;
+    obj.userData.animDragT = curDragT;
+
+    // Ensure per-handle reusable 320x160 morph canvas texture
+    if (typeof document !== "undefined") {
+      let mCanvas = obj.userData.morphCanvas as HTMLCanvasElement | undefined;
+      let mTex = obj.userData.morphTex as THREE.CanvasTexture | undefined;
+      if (!mCanvas || !mTex) {
+        mCanvas = document.createElement("canvas");
+        mCanvas.width = 160;
+        mCanvas.height = 160;
+        mTex = new THREE.CanvasTexture(mCanvas);
+        mTex.colorSpace = THREE.SRGBColorSpace;
+        obj.userData.morphCanvas = mCanvas;
+        obj.userData.morphTex = mTex;
+      }
+      if (obj.material.map !== mTex) {
+        obj.material.map = mTex;
+        obj.material.needsUpdate = true;
+      }
+      const kind = (obj.userData.resizeKind as "width" | "height" | "depth") || "width";
+      const morphSig = `${kind}_${Math.round(curHoverT * 120)}_${Math.round(curDragT * 120)}`;
+      if (obj.userData.lastMorphSig !== morphSig) {
+        const ctx = mCanvas.getContext("2d");
+        if (ctx) {
+          renderMorphedResizeHandleCanvas(ctx, kind, curHoverT, curDragT);
+          mTex.needsUpdate = true;
+          obj.userData.lastMorphSig = morphSig;
+        }
+      }
+    }
+
+    // Smooth opacity interpolation (0.78 idle -> 1.0 hover/dragging)
+    obj.material.opacity = lerpNum(0.78, 1.0, Math.max(curHoverT, curDragT));
+
+    // 3. Smooth 3D-axis-aligned rotation that gracefully un-rotates to 0° upright during dragging
+    let axisAngle = 0;
     const ax = obj.userData.localAxisDir as [number, number, number] | undefined;
     if (ax) {
       _rhAxisVec.set(ax[0], ax[1], ax[2]).applyQuaternion(_rhWorldQuat).normalize();
@@ -826,19 +1073,16 @@ export function syncResizeHandleScreenScales(
       const dxPx = (_rhNdc1.x - _rhNdc0.x) * (vpW * 0.5);
       const dyPx = (_rhNdc1.y - _rhNdc0.y) * (viewportHeightPx * 0.5);
       if (Math.hypot(dxPx, dyPx) > 1.5) {
-        obj.material.rotation = Math.atan2(dyPx, dxPx);
+        axisAngle = Math.atan2(dyPx, dxPx);
       }
     }
+    obj.material.rotation = axisAngle;
 
-    // 3. Constant screen-space size (idle: 44px canvas -> ~20px capsule, hover: 58px with arrows, dragging: 64px active pill)
-    // Compensate for parent scale so stretching modAnchor during live drag never distorts the sprite!
-    const vState = (obj.userData.visualState as ResizeHandleVisualState) || (obj.userData.isHovered ? "hover" : "idle");
-    const targetPx =
-      vState === "dragging"
-        ? (Number(obj.userData.dragPx) || 76)
-        : vState === "hover"
-        ? (Number(obj.userData.hoverPx) || 72)
-        : (Number(obj.userData.basePx) || 58);
+    // 4. Rock-solid constant screen-space 1:1 size (hover === drag size so handle NEVER bounces or grows/shrinks mid-drag!)
+    const basePx = Number(obj.userData.basePx) || 64;
+    const hoverPx = Number(obj.userData.hoverPx) || 74;
+    const targetPx = lerpNum(basePx, hoverPx, Math.max(curHoverT, curDragT));
+
     let worldSize = 56;
     if (isPersp) {
       const dist = Math.max(80, cam.position.distanceTo(_rhWorldPos));
@@ -866,4 +1110,6 @@ export function syncResizeHandleScreenScales(
       }
     });
   }
+
+  return anyMorphing;
 }
