@@ -1005,8 +1005,7 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
 
               // D) Front Doors & Architectural Opening Direction / Handle Indicators
               const doorCfg = srcBay.door;
-              const hasDoor = Boolean(doorCfg && doorCfg.type && doorCfg.type !== "none");
-              if (hasDoor) {
+              if (doorCfg && doorCfg.type && doorCfg.type !== "open") {
                 const isDoubleLeaf = doorCfg.type === "double" || bayClearW >= 650;
                 const dBotY = plH + 4;
                 const dTopY = targetH - 4;
