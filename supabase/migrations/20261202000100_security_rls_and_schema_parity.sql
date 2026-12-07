@@ -93,3 +93,9 @@ CREATE POLICY modul_invitations_tenant_isolation
     tenant_id = app_public.current_tenant_id()
     AND app_public.has_tenant_role(tenant_id, ARRAY['platform_admin', 'org_owner', 'org_admin', 'dealer_admin'])
   );
+
+-- 4. Ensure ENABLE & FORCE ROW LEVEL SECURITY on root catalog/tenant tables
+ALTER TABLE public.modul_organizations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.modul_organizations FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.modul_plans ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.modul_plans FORCE ROW LEVEL SECURITY;
