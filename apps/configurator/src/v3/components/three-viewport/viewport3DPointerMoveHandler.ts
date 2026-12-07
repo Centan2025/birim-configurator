@@ -1005,7 +1005,8 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
 
               // D) Front Doors & Architectural Opening Direction / Handle Indicators
               const doorCfg = srcBay.door;
-              if (doorCfg && doorCfg.type && doorCfg.type !== "open") {
+              const hasDoor = Boolean(doorCfg && doorCfg.type && doorCfg.type !== "none");
+              if (hasDoor) {
                 const isDoubleLeaf = doorCfg.type === "double" || bayClearW >= 650;
                 const dBotY = plH + 4;
                 const dTopY = targetH - 4;
@@ -1126,6 +1127,108 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
             faceMesh.renderOrder = 996;
             ghostMod.add(faceMesh);
 
+            // 5. Crisp 3D Live Dimension Rod & High-Contrast Measurement Badge right on the wireframe box!
+            const isWidthAxis = rAxis === "width_right" || rAxis === "width_left";
+            const isHeightAxis = rAxis === "height_top";
+            const liveValMm = Math.round(isWidthAxis ? targetW : isHeightAxis ? targetH : targetD);
+            const startValMm = Math.round(
+              isWidthAxis ? rMod.dimensions.width : isHeightAxis ? rMod.dimensions.height : rMod.dimensions.depth
+            );
+            const deltaMm = liveValMm - startValMm;
+            const deltaStr = deltaMm > 0 ? `+${deltaMm}` : deltaMm < 0 ? `${deltaMm}` : "";
+            const subTag = isWidthAxis ? `• ${estBays} Bölme` : "";
+            const mainDimStr = `${liveValMm} mm`;
+
+            const dimRodMat = new THREE.MeshBasicMaterial({
+              color: 0xe0f2fe,
+              transparent: true,
+              opacity: 0.96,
+              depthTest: false,
+              toneMapped: false,
+            });
+
+            let badgePos = new THREE.Vector3(targetW / 2, targetH + 135, targetD);
+            if (isWidthAxis) {
+              const dy = targetH + 78;
+              add3DRod(ghostMod, new THREE.Vector3(0, dy, targetD), new THREE.Vector3(targetW, dy, targetD), 3.6, dimRodMat);
+              add3DRod(ghostMod, new THREE.Vector3(0, targetH + 10, targetD), new THREE.Vector3(0, dy + 22, targetD), 2.4, dimRodMat);
+              add3DRod(ghostMod, new THREE.Vector3(targetW, targetH + 10, targetD), new THREE.Vector3(targetW, dy + 22, targetD), 2.4, dimRodMat);
+              badgePos = new THREE.Vector3(targetW / 2, dy + 62, targetD);
+            } else if (isHeightAxis) {
+              const rx = targetW + 84;
+              add3DRod(ghostMod, new THREE.Vector3(rx, 0, targetD), new THREE.Vector3(rx, targetH, targetD), 3.6, dimRodMat);
+              add3DRod(ghostMod, new THREE.Vector3(targetW + 10, 0, targetD), new THREE.Vector3(rx + 22, 0, targetD), 2.4, dimRodMat);
+              add3DRod(ghostMod, new THREE.Vector3(targetW + 10, targetH, targetD), new THREE.Vector3(rx + 22, targetH, targetD), 2.4, dimRodMat);
+              badgePos = new THREE.Vector3(rx + 140, targetH / 2, targetD);
+            } else {
+              const dzY = targetH + 72;
+              add3DRod(ghostMod, new THREE.Vector3(0, dzY, 0), new THREE.Vector3(0, dzY, targetD), 3.6, dimRodMat);
+              add3DRod(ghostMod, new THREE.Vector3(0, targetH + 10, 0), new THREE.Vector3(0, dzY + 22, 0), 2.4, dimRodMat);
+              add3DRod(ghostMod, new THREE.Vector3(0, targetH + 10, targetD), new THREE.Vector3(0, dzY + 22, targetD), 2.4, dimRodMat);
+              badgePos = new THREE.Vector3(0, dzY + 62, targetD / 2);
+            }
+
+            if (typeof document !== "undefined") {
+              const canvas = document.createElement("canvas");
+              canvas.width = 440;
+              canvas.height = 112;
+              const ctx = canvas.getContext("2d");
+              if (ctx) {
+                const drawPill = (x: number, y: number, w: number, h: number, r: number) => {
+                  ctx.beginPath();
+                  ctx.moveTo(x + r, y);
+                  ctx.lineTo(x + w - r, y);
+                  ctx.arcTo(x + w, y, x + w, y + r, r);
+                  ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+                  ctx.lineTo(x + r, y + h);
+                  ctx.arcTo(x, y + h, x, y + h - r, r);
+                  ctx.arcTo(x, y, x + r, y, r);
+                  ctx.closePath();
+                };
+                const fullText = [mainDimStr, deltaStr ? `(${deltaStr})` : "", subTag].filter(Boolean).join("  ");
+                ctx.font = "800 34px Inter, ui-monospace, system-ui, sans-serif";
+                const textW = ctx.measureText(fullText).width;
+                const pw = Math.min(426, Math.max(210, Math.ceil(textW) + 46));
+                const ph = 78;
+                const px = (440 - pw) / 2;
+                const py = (112 - ph) / 2;
+
+                ctx.save();
+                ctx.shadowColor = "rgba(2, 132, 199, 0.55)";
+                ctx.shadowBlur = 18;
+                drawPill(px, py, pw, ph, 20);
+                ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+                ctx.fill();
+                ctx.restore();
+
+                drawPill(px + 1.5, py + 1.5, pw - 3, ph - 3, 18.5);
+                ctx.strokeStyle = "#38BDF8";
+                ctx.lineWidth = 3.5;
+                ctx.stroke();
+
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = "#FFFFFF";
+                ctx.fillText(fullText, 220, 58);
+
+                const tex = new THREE.CanvasTexture(canvas);
+                tex.colorSpace = THREE.SRGBColorSpace;
+                tex.needsUpdate = true;
+                const spMat = new THREE.SpriteMaterial({
+                  map: tex,
+                  transparent: true,
+                  depthTest: false,
+                  depthWrite: false,
+                  toneMapped: false,
+                });
+                const sp = new THREE.Sprite(spMat);
+                sp.position.copy(badgePos);
+                sp.scale.set(420, 108, 1);
+                sp.renderOrder = 1005;
+                ghostMod.add(sp);
+              }
+            }
+
             gGroup.add(ghostMod);
           };
 
@@ -1182,30 +1285,90 @@ export function createViewport3DPointerMoveHandler(ctx: CreateViewport3DPointerM
             const localFront = new THREE.Vector3(Math.sin(rotRad), 0, Math.cos(rotRad));
             const deltaAlongZ = worldDelta.dot(localFront);
             let nextD = Math.max(240, Math.min(1200, Math.round((activeDrag3D.startValueMm + deltaAlongZ) / 10) * 10));
-            const rIsWall = isKitchenWallModule(rMod);
-            let bestDepthDist = 31;
+            let bestDepthDist = 29;
             let snappedDepthName: string | null = null;
+            let snappedNeighborMod: typeof rMod | null = null;
+            const rawD = nextD;
             if (!e.altKey) {
+              // 1. Magnetic snap to any neighbor module's front face or exact depth (same orientation)
               state.project.modules.forEach((other, oi) => {
                 if (oi === activeDrag3D?.modIdx || other.category === "complementary") return;
                 if (Math.abs((other.rotation?.y || 0) - (rMod.rotation?.y || 0)) > 5) return;
-                if (rIsWall !== isKitchenWallModule(other)) return;
-                const dDist = Math.abs(nextD - other.dimensions.depth);
-                if (dDist <= 30 && dDist < bestDepthDist) {
-                  bestDepthDist = dDist;
+                const alignedFrontD = Math.round(other.position.z + other.dimensions.depth - rMod.position.z);
+                const distFront = Math.abs(rawD - alignedFrontD);
+                if (alignedFrontD >= 240 && alignedFrontD <= 1200 && distFront <= 28 && distFront < bestDepthDist) {
+                  bestDepthDist = distFront;
+                  nextD = alignedFrontD;
+                  snappedDepthName = other.name;
+                  snappedNeighborMod = other;
+                }
+                const distSameD = Math.abs(rawD - other.dimensions.depth);
+                if (distSameD <= 28 && distSameD < bestDepthDist) {
+                  bestDepthDist = distSameD;
                   nextD = Math.max(240, Math.min(1200, other.dimensions.depth));
                   snappedDepthName = other.name;
+                  snappedNeighborMod = other;
                 }
               });
+              // 2. Fallback magnetic snap to standard architectural furniture depths
+              if (!snappedDepthName) {
+                const stdDepths = [300, 350, 400, 450, 500, 560, 600, 650];
+                let bestStd = 16;
+                for (const sd of stdDepths) {
+                  const dDist = Math.abs(rawD - sd);
+                  if (dDist <= 15 && dDist < bestStd) {
+                    bestStd = dDist;
+                    nextD = sd;
+                    snappedDepthName = `Standart ${sd} mm`;
+                  }
+                }
+              }
             }
             activeDrag3D.liveResizeD = nextD;
-            renderWireframeResizeGhost(rMod.dimensions.width, rMod.dimensions.height, nextD, rMod.position.x);
+
+            // Render 3D Magnetic Depth Alignment Laser Line when snapped!
+            if (ghostSnapGroupRef.current) {
+              const gGroup = ghostSnapGroupRef.current;
+              disposeObject3DTree(gGroup);
+              gGroup.clear();
+              if (snappedDepthName) {
+                const baseOriginD = calculateModulePlacement(rMod).origin;
+                const laserGrp = new THREE.Group();
+                laserGrp.position.copy(baseOriginD);
+                laserGrp.rotation.set(0, rotRad, 0);
+                let xMinL = -160;
+                let xMaxL = rMod.dimensions.width + 160;
+                if (snappedNeighborMod) {
+                  const nb = snappedNeighborMod as typeof rMod;
+                  const nbRelX0 = nb.position.x - rMod.position.x;
+                  const nbRelX1 = nbRelX0 + nb.dimensions.width;
+                  xMinL = Math.min(xMinL, nbRelX0 - 40);
+                  xMaxL = Math.max(xMaxL, nbRelX1 + 40);
+                }
+                add3DRod(
+                  laserGrp,
+                  new THREE.Vector3(xMinL, 14, nextD),
+                  new THREE.Vector3(xMaxL, 14, nextD),
+                  6,
+                  snapSlotActiveRodMat
+                );
+                add3DRod(
+                  laserGrp,
+                  new THREE.Vector3(xMinL, rMod.dimensions.height, nextD),
+                  new THREE.Vector3(xMaxL, rMod.dimensions.height, nextD),
+                  6,
+                  snapSlotActiveRodMat
+                );
+                gGroup.add(laserGrp);
+              }
+            }
+            renderWireframeResizeGhost(rMod.dimensions.width, rMod.dimensions.height, nextD, rMod.position.x, true);
             glideDraggedHandleSprite(rMod.dimensions.width, rMod.dimensions.height, nextD, rMod.position.x);
             if (selectionFrameGroupRef.current) selectionFrameGroupRef.current.visible = false;
             needsRenderRef.current = true;
             setSnapBannerDedup(
               snappedDepthName
-                ? `🧲 Derinlik ${snappedDepthName} ile Eşitlendi: ${nextD} mm`
+                ? `🧲 Derinlik Mıknatısı: ${nextD} mm (${snappedDepthName})`
                 : `⤢ Derinlik: ${nextD} mm`
             );
           } else if (rAxis === "width_right" || rAxis === "width_left") {

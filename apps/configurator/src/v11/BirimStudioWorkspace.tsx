@@ -1784,8 +1784,10 @@ export const BirimStudioWorkspace: React.FC<BirimStudioWorkspaceProps> = ({
           handleProfiles={handleProfiles}
           engineeringFindings={allFindings}
           facadeGrainContinuity={
-            Boolean(project.facadeGrainContinuity) ||
-            activeModule.carcass.grainContinuityMode === "facade_continuous"
+            project.facadeGrainContinuity === true ||
+            activeModule.carcass.grainContinuityMode === "facade_continuous" ||
+            (project.facadeGrainContinuity === undefined &&
+              activeModule.carcass.grainContinuityMode === undefined)
           }
           onToggleFacadeGrainContinuity={handleToggleFacadeGrainContinuity}
           onRunAutoFillersAndCrown={handleRunAutoFillersAndCrown}

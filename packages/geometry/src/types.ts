@@ -61,6 +61,10 @@ export interface ComponentGeometry {
   supportStemHeightMm?: number;
   /** Exact drawer open travel (mm) for 3-stage telescopic runner kinematics (outer 0%, middle 50%, inner 100%) */
   drawerPullExtensionMm?: number;
+  /** Exact signed X distance (mm) from door pivot X to the inner surface of the carcass side panel / divider */
+  hingeInnerWallOffsetX?: number;
+  /** Exact signed Z distance (mm) from door pivot Z to the front edge of the carcass side panel / divider */
+  hingeCarcassFrontOffsetZ?: number;
   crossSectionProfile?: import("@birim/core").DoorCrossSectionProfile;
   jPullEdge?: "top" | "bottom" | "left" | "right";
   customCadPolygon?: { x: number; y: number }[];

@@ -978,18 +978,8 @@ export function syncResizeHandleScreenScales(
       _rhParentScale.set(1, 1, 1);
     }
 
-    // 1. Back-face culling (always keep visible while actively dragging that axis)
-    const fn = obj.userData.localFaceNormal as [number, number, number] | undefined;
-    let isFacingCam = true;
-    if (fn && !draggingAxis) {
-      _rhFaceNormal.set(fn[0], fn[1], fn[2]).applyQuaternion(_rhWorldQuat).normalize();
-      if (isPersp) {
-        _rhToCam.subVectors(cam.position, _rhWorldPos).normalize();
-      } else {
-        _rhToCam.copy(_rhCamDir).negate().normalize();
-      }
-      isFacingCam = _rhFaceNormal.dot(_rhToCam) > -0.10;
-    }
+    // 1. Keep all front-silhouette resize handles visible at all angled views (only hide non-dragged axes during active drag)
+    const isFacingCam = true;
     if (axisKey) visibleAxisMap.set(axisKey, isFacingCam);
     obj.visible = isFacingCam;
     if (!isFacingCam) return;

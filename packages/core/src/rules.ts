@@ -1178,17 +1178,18 @@ function validateProjectUncached(project: DesignProject): ValidationIssue[] {
 
       const a = calculateModulePlacement(m1),
         b = calculateModulePlacement(m2);
+      const collisionTolMm = 2.0;
       const xOverlap =
-        m1.position.x < m2.position.x + b.width - 0.001 &&
-        m1.position.x + a.width > m2.position.x + 0.001;
+        m1.position.x < m2.position.x + b.width - collisionTolMm &&
+        m1.position.x + a.width > m2.position.x + collisionTolMm;
       const yOverlap =
-        m1.position.y < m2.position.y + m2.dimensions.height &&
-        m1.position.y + m1.dimensions.height > m2.position.y;
+        m1.position.y < m2.position.y + m2.dimensions.height - collisionTolMm &&
+        m1.position.y + m1.dimensions.height > m2.position.y + collisionTolMm;
       const zOverlap =
-        m1.position.z < m2.position.z + b.depth - 0.001 &&
-        m1.position.z + a.depth > m2.position.z + 0.001;
+        m1.position.z < m2.position.z + b.depth - collisionTolMm &&
+        m1.position.z + a.depth > m2.position.z + collisionTolMm;
 
-      if (xOverlap && yOverlap && zOverlap && doModulesOverlapOBB2D(m1, m2, 0.05)) {
+      if (xOverlap && yOverlap && zOverlap && doModulesOverlapOBB2D(m1, m2, collisionTolMm)) {
         issues.push({
           severity: "error",
           code: "ERR_MODULE_COLLISION",

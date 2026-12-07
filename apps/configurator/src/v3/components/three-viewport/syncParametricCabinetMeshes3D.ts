@@ -134,13 +134,18 @@ export function syncParametricCabinetMeshes3D(ctx: SyncParametricCabinetMeshes3D
             }
             if (comp.role === "door_hinge") {
               const doorYaw = comp.rotation?.[1] || 0;
-              const carcassFixed = sub.userData?.hingeCarcassFixed;
-              if (carcassFixed instanceof THREE.Object3D) {
-                carcassFixed.rotation.y = -doorYaw;
-              }
-              const linkGroup = sub.userData?.hingeLinkGroup;
-              if (linkGroup instanceof THREE.Object3D) {
-                linkGroup.rotation.y = -doorYaw * 0.48;
+              const updateKin = sub.userData?.updateHingeKinematics as ((yaw: number) => void) | undefined;
+              if (typeof updateKin === "function") {
+                updateKin(doorYaw);
+              } else {
+                const carcassFixed = sub.userData?.hingeCarcassFixed;
+                if (carcassFixed instanceof THREE.Object3D) {
+                  carcassFixed.rotation.y = -doorYaw;
+                }
+                const linkGroup = sub.userData?.hingeLinkGroup;
+                if (linkGroup instanceof THREE.Object3D) {
+                  linkGroup.rotation.y = -doorYaw * 0.48;
+                }
               }
             }
             const aventosHousing = sub.userData?.aventosHousingGroup;
@@ -1627,8 +1632,16 @@ function syncEngineeringBeacons3D(ctx: SyncParametricCabinetMeshes3DCtx): void {
         const storeIssues = useConfiguratorStore.getState().validationIssues || [];
         storeIssues.forEach((vi) => {
           const viCompat = vi as typeof vi & { moduleId?: string; targetId?: string; suggestion?: string };
-          const matchModId = viCompat.moduleId || viCompat.targetId;
-          const modIdxFound = project.modules.findIndex((m) => m.id === matchModId);
+          const matchModId = String(viCompat.moduleId || viCompat.targetId || "");
+          let modIdxFound = project.modules.findIndex((m) => m.id === matchModId);
+          if (modIdxFound < 0 && matchModId) {
+            // Composite targetId (e.g. `${m1.id}_${m2.id}` for ERR_MODULE_COLLISION or `${m.id}_bay_0`):
+            // anchor beacon on the actual colliding module, never an unrelated active base cabinet!
+            modIdxFound = project.modules.findIndex((m) => matchModId.endsWith(`_${m.id}`));
+            if (modIdxFound < 0) {
+              modIdxFound = project.modules.findIndex((m) => matchModId.startsWith(`${m.id}_`));
+            }
+          }
           const safeModIdx = modIdxFound >= 0 ? modIdxFound : activeModuleIndex;
           const hostMod = project.modules[safeModIdx] || project.modules[0];
           if (!hostMod) return;

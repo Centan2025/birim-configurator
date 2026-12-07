@@ -671,9 +671,11 @@ export const CeilingAndEngineeringQuickPopover: React.FC<{
 
   const ceilCfg = resolveSpaceCeilingConfig(project.space);
   const mhSpec = resolveMultiHoleSpec(activeModule);
-  const grainMode: GrainContinuityMode = project.facadeGrainContinuity
-    ? "facade_continuous"
-    : activeModule.carcass.grainContinuityMode || "none";
+  const grainMode: GrainContinuityMode =
+    project.facadeGrainContinuity === true
+      ? "facade_continuous"
+      : activeModule.carcass.grainContinuityMode ||
+        (project.facadeGrainContinuity === false ? "none" : "facade_continuous");
 
   return (
     <div className="relative pointer-events-auto">

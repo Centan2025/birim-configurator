@@ -766,7 +766,7 @@ export function useViewport3DCameraSectionAndFrames(ctx: UseViewport3DCameraSect
             // Left side panel face (centered at z = dM * 0.5, facing -X)
             addPushPullFaceHandle({
               axis: "width_left",
-              knobPos: [-32, hM * 0.5, dM * 0.5],
+              knobPos: [-34, hM * 0.5, dM + 8],
               accentHex: widthColor,
               kind: "width",
               localAxisDir: [1, 0, 0],
@@ -780,7 +780,7 @@ export function useViewport3DCameraSectionAndFrames(ctx: UseViewport3DCameraSect
             // Right side panel face (centered at z = dM * 0.5, facing +X)
             addPushPullFaceHandle({
               axis: "width_right",
-              knobPos: [wM + 32, hM * 0.5, dM * 0.5],
+              knobPos: [wM + 34, hM * 0.5, dM + 8],
               accentHex: widthColor,
               kind: "width",
               localAxisDir: [1, 0, 0],
@@ -794,7 +794,7 @@ export function useViewport3DCameraSectionAndFrames(ctx: UseViewport3DCameraSect
             // Top panel face (centered at z = dM * 0.5 so it never collides with front bay badges, facing +Y)
             addPushPullFaceHandle({
               axis: "height_top",
-              knobPos: [wM * 0.5, hM + 34, dM * 0.5],
+              knobPos: [wM * 0.5, hM + 34, dM + 8],
               accentHex: heightColor,
               kind: "height",
               localAxisDir: [0, 1, 0],

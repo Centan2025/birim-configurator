@@ -154,6 +154,23 @@ export function finalizeHandlesIslandAndHardwareGeometry(
           ? [95, Math.round(leafOwnH - 95)]
           : [95, Math.round(leafOwnH * 0.5), Math.round(leafOwnH - 95)]
         : leafSpec.hingePositionsY;
+      // Exact inner surface X of the carcass side panel / divider that hosts this hinge mounting plate
+      const pivotX =
+        front.pivot?.x ??
+        (isRightHinge ? front.position.x + front.dimensions.width : front.position.x);
+      const pivotZ = front.pivot?.z ?? front.position.z + front.dimensions.depth;
+      const carcassFrontZ = carcassMeta?.closedZ0 ?? depth;
+      const bayInnerWallX =
+        typeof carcassMeta?.bayStartX === "number" && typeof carcassMeta?.bayW === "number"
+          ? isRightHinge
+            ? carcassMeta.bayStartX + carcassMeta.bayW
+            : carcassMeta.bayStartX
+          : isRightHinge
+          ? front.position.x + front.dimensions.width - Math.max(8, T - 2)
+          : front.position.x + Math.max(8, T - 2);
+      const hingeInnerWallOffsetX = Number((bayInnerWallX - pivotX).toFixed(2));
+      const hingeCarcassFrontOffsetZ = Number((carcassFrontZ - pivotZ).toFixed(2));
+
       effectiveHingeYs.forEach((hy, hIdx) => {
         const hingeW = 28;
         const hingeH = 64;
@@ -172,6 +189,8 @@ export function finalizeHandlesIslandAndHardwareGeometry(
           position: { x: hx, y: absY, z: hz },
           rotation: front.rotation,
           pivot: front.pivot,
+          hingeInnerWallOffsetX,
+          hingeCarcassFrontOffsetZ,
           parentComponentId: front.id,
           materialId: "mat_metal_chrome",
           isManufacturablePanel: false,

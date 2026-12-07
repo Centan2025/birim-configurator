@@ -708,9 +708,11 @@ export function computeProjectGrainContinuityMap(
 
   sortedModules.forEach((mod, modOrderIdx) => {
     if (mod.isOpenFront || mod.category === "complementary") return;
-    const mode: GrainContinuityMode = project.facadeGrainContinuity
-      ? "facade_continuous"
-      : mod.carcass.grainContinuityMode || "none";
+    const mode: GrainContinuityMode =
+      project.facadeGrainContinuity === true
+        ? "facade_continuous"
+        : mod.carcass.grainContinuityMode ||
+          (project.facadeGrainContinuity === false ? "none" : "facade_continuous");
 
     const T = mod.carcass.panelThickness || 18;
     const plinthH = mod.carcass.plinthHeight || 0;

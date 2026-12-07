@@ -1251,7 +1251,7 @@ export function createDefaultWardrobeModule(id = "module_1"): ModuleInstance {
       bodyMaterialId: "mat_melamine_white",
       doorMaterialId: "mat_veneer_oak",
       jointType: "minifix_dowel",
-      grainContinuityMode: "module_4way",
+      grainContinuityMode: "facade_continuous",
     },
     isOpenFront: false,
     bays: [
@@ -1389,6 +1389,7 @@ export function createInitialProject(): DesignProject {
       },
       elements: [],
     },
+    facadeGrainContinuity: true,
     modules: [mod],
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

@@ -86,10 +86,25 @@ export function tryBuildHardwareOrFittingMesh(ctx: ComponentMeshBuildContext): T
     const dirSign = isRightHinge ? -1 : 1;
     const doorYaw = comp.rotation?.[1] || 0;
     // NOTE: group origin is at door pivot (z_local = 0 is OUTER face of 18mm door, z_local = -18 is INNER back face of door).
-    // All hinge parts stay strictly at z_local <= -15 so NOTHING pokes through the front face of the door!
-    const cupX = dirSign * 21.5;
+    // Exact inner surface of the carcass side panel / divider facing into this bay (never buried inside 18mm panel!):
+    const innerWallX =
+      typeof comp.hingeInnerWallOffsetX === "number" && Number.isFinite(comp.hingeInnerWallOffsetX)
+        ? comp.hingeInnerWallOffsetX
+        : isDiag45Hinge
+        ? -20
+        : dirSign * 16;
+    const carcassFrontZ =
+      typeof comp.hingeCarcassFrontOffsetZ === "number" && Number.isFinite(comp.hingeCarcassFrontOffsetZ)
+        ? comp.hingeCarcassFrontOffsetZ
+        : -20;
 
-    // PART A (ROTATES WITH DOOR): Flush Ø35mm Cylindrical Hinge Cup + Flange + Connected Cup-to-Pivot Bridge
+    // Hinge cup sits cleanly on the door back face strictly inside the bay (at least innerWallX + 8mm inward or 22mm from door edge)
+    const cupX =
+      dirSign > 0
+        ? Math.max(22.5, innerWallX + 8.5)
+        : Math.min(-22.5, innerWallX - 8.5);
+
+    // PART A (ROTATES WITH DOOR): Flush Ø35mm Cylindrical Hinge Cup + Flange + Two Screw Bosses
     const cupMesh = new THREE.Mesh(cylinder, chromeHardwareMat);
     cupMesh.scale.set(35, 35, 4.5);
     cupMesh.position.set(cupX, cy, -16.8);
@@ -97,7 +112,7 @@ export function tryBuildHardwareOrFittingMesh(ctx: ComponentMeshBuildContext): T
     group.add(cupMesh);
 
     const flangeMesh = new THREE.Mesh(box, chromeHardwareMat);
-    flangeMesh.scale.set(22, 56, 2.2);
+    flangeMesh.scale.set(18, 54, 2.2);
     flangeMesh.position.set(cupX, cy, -19.0);
     tagSubMesh(flangeMesh, userData, comp);
     group.add(flangeMesh);
@@ -105,83 +120,112 @@ export function tryBuildHardwareOrFittingMesh(ctx: ComponentMeshBuildContext): T
     [-22.5, 22.5].forEach((dy) => {
       const boss = new THREE.Mesh(cylinder, screwHeadMat);
       boss.scale.set(7.5, 7.5, 2.8);
-      boss.position.set(cupX, cy + dy, -18.8);
+      boss.position.set(cupX, cy + dy, -18.9);
       tagSubMesh(boss, userData, comp);
       group.add(boss);
     });
 
-    // Connected cup knuckle housing bridging continuously from cup center toward pivot axis
-    const cupBridge = new THREE.Mesh(box, chromeHardwareMat);
-    cupBridge.scale.set(14, 15, 6);
-    cupBridge.position.set(dirSign * 14.5, cy, -21.2);
-    tagSubMesh(cupBridge, userData, comp);
-    group.add(cupBridge);
+    // Cup knuckle housing projecting backward from cup toward carcass arm
+    const cupKnuckle = new THREE.Mesh(box, chromeHardwareMat);
+    cupKnuckle.scale.set(12, 14, 7.5);
+    cupKnuckle.position.set(cupX - dirSign * 3.0, cy, -22.2);
+    tagSubMesh(cupKnuckle, userData, comp);
+    group.add(cupKnuckle);
 
-    // PART B (STATIONARY ON CARCASS SIDE PANEL): Cruciform mounting plate bolted FLUSH to inner gable + continuous hinge arm
+    // PART B (STATIONARY ON CARCASS SIDE PANEL / DIVIDER):
+    // Cruciform System 32 mounting plate bolted 100% FLUSH on the inner face (innerWallX) at exact 37mm drilling line!
     const carcassFixedGroup = new THREE.Group();
     carcassFixedGroup.rotation.y = -doorYaw;
 
-    const plateX = isDiag45Hinge ? -20 : dirSign * 1.8;
-    const plateZ = isDiag45Hinge ? -28 : -38;
+    const plateX = isDiag45Hinge ? -20 : innerWallX + dirSign * 1.8;
+    const plateZ = isDiag45Hinge ? -28 : carcassFrontZ - 37;
 
-    // Cruciform vertical mounting wing (flush against inner carcass wall)
+    // Cruciform vertical mounting wing (flush against inner carcass/divider wall, zero penetration!)
     const mountWingVert = new THREE.Mesh(box, chromeHardwareMat);
-    mountWingVert.scale.set(3.6, 52, 14);
+    mountWingVert.scale.set(3.4, 52, 13);
     mountWingVert.position.set(plateX, cy, plateZ);
     tagSubMesh(mountWingVert, userData, comp);
     carcassFixedGroup.add(mountWingVert);
 
-    // Horizontal clip-on base plate
+    // Horizontal clip-on base plate projecting strictly inward into the bay
     const mountWingHoriz = new THREE.Mesh(box, chromeHardwareMat);
-    mountWingHoriz.scale.set(7.5, 16, 28);
-    mountWingHoriz.position.set(plateX + dirSign * 3.2, cy, plateZ + 4);
+    mountWingHoriz.scale.set(6.8, 15, 26);
+    mountWingHoriz.position.set(plateX + dirSign * 3.4, cy, plateZ + 4);
     tagSubMesh(mountWingHoriz, userData, comp);
     carcassFixedGroup.add(mountWingHoriz);
 
-    // Two Euro-screw heads on cruciform plate
+    // Two System 32 Euro-screw heads (exact ±16mm = 32mm pitch, aligned with 37mm drill holes!)
     [-16, 16].forEach((dy) => {
       const mountScrew = new THREE.Mesh(sphere, screwHeadMat);
-      mountScrew.scale.set(5.5, 5.5, 5.5);
+      mountScrew.scale.set(5.2, 5.2, 5.2);
       mountScrew.position.set(plateX + dirSign * 2.2, cy + dy, plateZ);
       tagSubMesh(mountScrew, userData, comp);
       carcassFixedGroup.add(mountScrew);
     });
 
-    // Continuous sleek CLIP top hinge arm reaching all the way forward to the pivot knuckle (zero floating gap!)
+    // Continuous sleek CLIP top hinge arm running forward from 37mm plate to carcass front edge
+    const armX = plateX + dirSign * 7.2;
+    const armBackZ = plateZ - 4;
+    const armFrontZ = carcassFrontZ - 2;
+    const armLen = Math.max(28, armFrontZ - armBackZ);
+    const armMidZ = (armBackZ + armFrontZ) / 2;
+
     const armBody = new THREE.Mesh(box, chromeHardwareMat);
-    armBody.scale.set(11.5, 13.5, 30);
-    armBody.position.set(plateX + dirSign * 6.5, cy, plateZ + 11);
+    armBody.scale.set(11.0, 13.0, armLen);
+    armBody.position.set(armX, cy, armMidZ);
     tagSubMesh(armBody, userData, comp);
     carcassFixedGroup.add(armBody);
 
-    // Integrated top BLUMOTION cover cap
+    // Integrated BLUMOTION damper cap on top of arm
     const damperMesh = new THREE.Mesh(box, darkDamperMat);
-    damperMesh.scale.set(9.5, 3.2, 22);
-    damperMesh.position.set(plateX + dirSign * 6.5, cy + 7.2, plateZ + 10);
+    damperMesh.scale.set(9.0, 2.8, Math.max(18, armLen - 8));
+    damperMesh.position.set(armX, cy + 7.0, armMidZ - 1);
     tagSubMesh(damperMesh, userData, comp);
     carcassFixedGroup.add(damperMesh);
 
     group.add(carcassFixedGroup);
 
-    // PART C (CONNECTED ARTICULATED TWIN-LINK SCISSOR KNUCKLE): Bridges arm nose to cup bridge seamlessly
+    // PART C (EXACT 2-POINT ARTICULATED SCISSOR LINK): Continuously spans from stationary arm nose to rotating cup knuckle at EVERY angle (0°..115°), ZERO gap!
     const linkGroup = new THREE.Group();
-    linkGroup.rotation.y = -doorYaw * 0.5;
 
     const neckLink = new THREE.Mesh(box, chromeHardwareMat);
-    neckLink.scale.set(12, 12, 11);
-    neckLink.position.set(dirSign * 10.5, cy, -22.5);
     tagSubMesh(neckLink, userData, comp);
     linkGroup.add(neckLink);
 
-    const pivotPin = new THREE.Mesh(cylinderY, screwHeadMat);
-    pivotPin.scale.set(5.2, 16, 5.2);
-    pivotPin.position.set(dirSign * 8.5, cy, -21.5);
-    tagSubMesh(pivotPin, userData, comp);
-    linkGroup.add(pivotPin);
+    const pivotPinArm = new THREE.Mesh(cylinderY, screwHeadMat);
+    pivotPinArm.scale.set(5.0, 15.5, 5.0);
+    tagSubMesh(pivotPinArm, userData, comp);
+    linkGroup.add(pivotPinArm);
+
+    const pivotPinCup = new THREE.Mesh(cylinderY, screwHeadMat);
+    pivotPinCup.scale.set(4.6, 15.0, 4.6);
+    tagSubMesh(pivotPinCup, userData, comp);
+    linkGroup.add(pivotPinCup);
+
+    const cupAnchorX = cupX - dirSign * 2.5;
+    const cupAnchorZ = -21.2;
+    const updateHingeKinematics = (nextDoorYaw: number) => {
+      carcassFixedGroup.rotation.y = -nextDoorYaw;
+      const cosA = Math.cos(-nextDoorYaw);
+      const sinA = Math.sin(-nextDoorYaw);
+      // Exact arm nose position in door-local space after counter-rotating carcassFixedGroup by -nextDoorYaw
+      const armLocalX = armX * cosA + armFrontZ * sinA;
+      const armLocalZ = -armX * sinA + armFrontZ * cosA;
+      const dx = cupAnchorX - armLocalX;
+      const dz = cupAnchorZ - armLocalZ;
+      const span = Math.hypot(dx, dz);
+      neckLink.position.set((armLocalX + cupAnchorX) * 0.5, cy, (armLocalZ + cupAnchorZ) * 0.5);
+      neckLink.rotation.set(0, Math.atan2(dx, dz), 0);
+      neckLink.scale.set(8.8, 11.5, Math.max(8, span + 7.5));
+      pivotPinArm.position.set(armLocalX, cy, armLocalZ);
+      pivotPinCup.position.set(cupAnchorX, cy, cupAnchorZ);
+    };
+    updateHingeKinematics(doorYaw);
 
     group.add(linkGroup);
     group.userData.hingeCarcassFixed = carcassFixedGroup;
     group.userData.hingeLinkGroup = linkGroup;
+    group.userData.updateHingeKinematics = updateHingeKinematics;
     return group;
   }
 
