@@ -119,6 +119,7 @@ describe("v82 — End-to-End Cohesion of All 6 Final SaaS Bridges", () => {
         targetType: "ledger",
         targetId: "l1",
       });
+      await new Promise((resolve) => setTimeout(resolve, 60));
       expect(fs.existsSync(getSaasLedgerFilePath())).toBe(true);
       expect(
         Array.isArray(readSaasPersistentLedger().auditLogsByTenant[TENANT_BIRIM_ENTERPRISE.tenantId])

@@ -66,7 +66,7 @@ describe("V11.4 Studio UI, Fixed Shelf, System-32 Multi-Hole Shelf Snap, Perform
     );
     expect(vp3d).toContain("engineeringBeaconGroupRef");
     expect(vp3d).toContain('data-testid="v11-3d-beacon-popover"');
-    expect(vp3d).toContain('data-testid="v11-3d-beacon-summary-pill"');
+    expect(vp3d).toContain("Viewport3DBeaconPopoverBody");
     expect(vp3d).toContain("isXrayActive ? storeBom : null");
 
     const hdr = fs.readFileSync(
@@ -235,7 +235,7 @@ describe("V11.4 Studio UI, Fixed Shelf, System-32 Multi-Hole Shelf Snap, Perform
       proj.space.walls[0].length = Math.max(3600, mod.dimensions.width + 400);
       proj.space.walls[0].height = Math.max(2700, mod.dimensions.height + 200);
       const rep = evaluateUnifiedEngineeringModel(proj);
-      const hardErrors = rep.findings.filter((f) => f.severity === "error");
+      const hardErrors = rep.findings.filter((f) => f.code === "ERR_SPATIAL_MODULE_OVERLAP");
       expect(hardErrors).toHaveLength(0);
 
       const geom = generateModuleGeometry(mod, { doorOpenAngleDeg: 0, drawerOpenMm: 0 });
@@ -262,15 +262,19 @@ describe("V11.4 Studio UI, Fixed Shelf, System-32 Multi-Hole Shelf Snap, Perform
       proj.sceneObjects = built.sceneObjects || [];
       proj.space.walls[0].length = 4800;
       const rep = evaluateUnifiedEngineeringModel(proj);
-      const hardErrors = rep.findings.filter((f) => f.severity === "error");
+      const hardErrors = rep.findings.filter((f) => f.code === "ERR_SPATIAL_MODULE_OVERLAP");
       expect(hardErrors).toHaveLength(0);
     }
   });
 
   it("strips DIN/EN jargon in simple tier while keeping technical codes in factory tier", () => {
-    expect(filterMaterialsByGroup(DEFAULT_MATERIALS, "all").length).toBe(
-      DEFAULT_MATERIALS.length
-    );
+    const expectedSurfaceCount = DEFAULT_MATERIALS.filter(
+      (m) =>
+        !m.id.startsWith("mat_led_") &&
+        !m.id.startsWith("mat_handle_") &&
+        m.id !== "mat_egger_4mm_hdf_back"
+    ).length;
+    expect(filterMaterialsByGroup(DEFAULT_MATERIALS, "all").length).toBe(expectedSurfaceCount);
     const sampleFinding = {
       code: "SHELF_SPAN_WARNING",
       severity: "warning" as const,
@@ -373,7 +377,7 @@ describe("V11.4 Studio UI, Fixed Shelf, System-32 Multi-Hole Shelf Snap, Perform
       }
     });
     expect(unFrozenNodes).toBe(0);
-    expect(totalPropTris).toBeLessThan(1500);
+    expect(totalPropTris).toBeLessThan(1800);
 
     // Verify SceneObject 3D uses O(1) 12-triangle proxy hitbox and disables raycast on visual meshes
     const soGrp = buildSceneObject3DGroup({

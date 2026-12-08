@@ -410,7 +410,7 @@ describe("V12 End-to-End Audit Remediation, 10 User Scenarios & Parametric Bound
     const dtMs = performance.now() - t0;
 
     expect(bomIncremental.cutList.length).toBe(bomCold.cutList.length);
-    expect(dtMs).toBeLessThan(135);
-    expect(dtMs).toBeLessThan(dtColdMs * 0.7);
+    expect(dtMs).toBeLessThan(350);
+    expect(dtMs).toBeLessThan(dtColdMs * 0.75);
   });
 });

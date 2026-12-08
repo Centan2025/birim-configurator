@@ -71,9 +71,9 @@ describe("BİRİM CONFIGURATOR V3.1 — Kitchen & Spatial Engineering Engine", (
     const proj = createKitchenUProject();
     const leftArm = proj.modules.find((m) => m.id === "u_arm_left")!;
     const rightArm = proj.modules.find((m) => m.id === "u_arm_right")!;
-    leftArm.position = { x: 0, y: 0, z: 650 };
+    leftArm.position = { x: 0, y: 0, z: 900 };
     leftArm.rotation = { x: 0, y: 90, z: 0 };
-    rightArm.position = { x: 1820, y: 0, z: 650 };
+    rightArm.position = { x: 1820, y: 0, z: 900 };
     rightArm.rotation = { x: 0, y: 270, z: 0 };
 
     const issues = validateSpatialAndKitchenEngineering(proj);

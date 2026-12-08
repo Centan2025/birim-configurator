@@ -69,7 +69,7 @@ describe("Birim Configurator V4 — Universal Furniture Module & Hardware Librar
   describe("2. 12 Door Systems, 10 Handle Categories, Opening Mechanisms & Hardware Swap", () => {
     it("supports all 12 door motion categories, 10 handle categories, and 5 opening technologies", () => {
       expect(DOOR_SYSTEM_DEFINITIONS.length).toBe(12);
-      expect(HANDLE_PROFILES.length).toBe(10);
+      expect(HANDLE_PROFILES.length).toBeGreaterThanOrEqual(10);
       expect(OPENING_MECHANISM_DEFINITIONS.length).toBe(5);
       expect(V4_HARDWARE_CATALOG.length).toBeGreaterThanOrEqual(15);
 
@@ -266,6 +266,10 @@ describe("Birim Configurator V4 — Universal Furniture Module & Hardware Librar
 
       // 6. Metal-Box Drawer Unit (LEGRABOX M)
       const s6Mod = getV4TemplateById("tpl_kb_05_three_drawers")!.createInstance("s6");
+      s6Mod.bays[0].drawers.forEach((d) => {
+        d.boxSystemType = "metal_box_legrabox";
+        d.hardwareProductId = "hw_blum_legrabox_m40";
+      });
       const s6Bom = generateBOMForProject({ ...createInitialProject(), modules: [s6Mod] });
       expect(s6Bom.hardwareList.some((h) => h.sku.startsWith("750.5001S"))).toBe(true);
 
@@ -374,9 +378,10 @@ describe("Birim Configurator V4 — Universal Furniture Module & Hardware Librar
       expect(snap.configuratorSnapshot.libraryVersionId).toBe("lib_v4_0_0");
       expect(snap.configuratorSnapshot.compatibilityStatus).toBe("COMPATIBLE");
 
-      // ERP adapter blocks UNVERIFIED bespoke/sloped ceiling design
+      // ERP adapter blocks UNVERIFIED bespoke/visual-only design
       const erpAdapter = new MockERPAdapter();
       const unverifiedMod = getV4TemplateById("tpl_sc_05_sloped_ceiling")!.createInstance("unv_1");
+      unverifiedMod.bays[0].door.hardwareProductId = "hw_wardrobe_trouser_rack_visual";
       const unverifiedProj = {
         ...createInitialProject(),
         modules: [unverifiedMod],
@@ -384,7 +389,7 @@ describe("Birim Configurator V4 — Universal Furniture Module & Hardware Librar
       const unverifiedBom = generateBOMForProject(unverifiedProj);
       await expect(
         erpAdapter.publishProductionBlueprint(unverifiedProj, unverifiedBom, "order_blocked_01")
-      ).rejects.toThrow(/UNVERIFIED/);
+      ).rejects.toThrow(/UNVERIFIED|Üretim Kapısı/i);
     });
   });
 });

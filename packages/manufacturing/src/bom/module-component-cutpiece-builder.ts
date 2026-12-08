@@ -1676,6 +1676,7 @@ export function appendModuleComponentCutPiecesAndHardware(ctx: ModuleComponentCu
         drawerBottomGrooveDepthMm: hasDrawerBottomGroove ? 6 : undefined,
         wallHangerCornerNotches,
         polygonContourMm: comp.polygonContourMm,
+        surfaceMillingZones: comp.surfaceMillingZones,
         kerfBendingMeta: comp.kerfBendingMeta,
         tambourTrackGrooveSpec: comp.tambourTrackGrooveSpec,
       });

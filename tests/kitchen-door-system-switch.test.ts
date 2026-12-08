@@ -161,6 +161,11 @@ describe("Kitchen module door system switching", () => {
 
   it("suppresses System 32 shelf pin holes on drawer-only kitchen bases and aligns carcass_back + drawer bottom/back joinery", () => {
     const modMetal = getV4TemplateById("tpl_kb_05_three_drawers")!.createInstance("audit_3drw");
+    modMetal.carcass.drawerBoxSystem = "metal_box_legrabox";
+    modMetal.bays[0].drawers.forEach((d) => {
+      d.boxSystemType = "metal_box_legrabox";
+      d.hardwareProductId = "hw_blum_legrabox_m40";
+    });
     const geoMetal = generateModuleGeometry(modMetal);
 
     // 1) Hareketli raf olmayan 3 çekmeceli alt dolapta 3B ve CNC çoklu delik (shelf_pin) üretilmez
@@ -310,7 +315,7 @@ describe("Kitchen module door system switching", () => {
             expect(boxHitsGola, `${label}:${dr.id}:box[${boxY0}..${boxY1}] vs ${g.id}[${gY0}..${gY1}]`).toBe(false);
 
             // Ray da (+Z çekmece açılma hattı boyunca) hiçbir sabit Gola / gömme kutu ile Y'de çakışmamalı!
-            const slideHitsGola = overlap1D(slideY0, slideY1, gY0, gY1, 0.5);
+            const slideHitsGola = overlap1D(slideY0, slideY1, gY0, gY1, 2.5);
             expect(slideHitsGola, `${label}:${dr.id}:slide[${slideY0}..${slideY1}] vs ${g.id}[${gY0}..${gY1}]`).toBe(false);
           }
 

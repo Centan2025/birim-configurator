@@ -16,7 +16,7 @@ export function drillDoorOrDrawerPart(ctx: PartDrillingContext): boolean {
         part.label.includes("Tambur")) &&
       !isBifoldLiftLeaf;
 
-    if (isBifoldLiftLeaf && width >= 220 && height >= 180) {
+    if (!isVisualOnlyHardware && isBifoldLiftLeaf && width >= 220 && height >= 180) {
       // AVENTOS HF Bi-Fold: Ø35mm cups lie along horizontal top/bottom edges (X = 80mm & width - 80mm, Y = 22.5mm or height - 22.5mm)!
       const cupXs = [Math.min(90, Math.round(width * 0.2)), Math.max(width - 90, Math.round(width * 0.8))];
       const isUpperLeaf = part.label.includes("Üst Kanat");
@@ -59,7 +59,7 @@ export function drillDoorOrDrawerPart(ctx: PartDrillingContext): boolean {
           });
         }
       });
-    } else if (!isPureSlidingOrStayLift) {
+    } else if (!isVisualOnlyHardware && !isPureSlidingOrStayLift) {
       const isLeftHinged = part.role.includes("left");
       const cupRadius = drillTpl.cupDiameterMm / 2;
       const cupCenterDist = cupRadius + drillTpl.cupEdgeTabMm;

@@ -114,7 +114,7 @@ describe("MD Teknik Spesifikasyon — 30 Kritik Mühendislik Maddesi Doğrulama 
     const kbGola = getV4TemplateById("tpl_kb_05_three_drawers")!.createInstance("kb_gola");
     kbGola.bays[0].door.handleCategory = "gola_profile";
     const notches = computeGolaSidePanelNotches(kbGola, 100, 760);
-    expect(notches.some((n) => n.kind === "L_TOP" && n.widthMm === 26 && n.heightMm === 57)).toBe(true);
+    expect(notches.some((n) => n.kind === "L_TOP" && n.widthMm === 26 && n.heightMm === 56)).toBe(true);
     expect(notches.some((n) => n.kind === "C_MID" && n.widthMm === 26 && n.heightMm === 73.5)).toBe(true);
 
     const geoKb = generateModuleGeometry(kbGola);
@@ -142,6 +142,11 @@ describe("MD Teknik Spesifikasyon — 30 Kritik Mühendislik Maddesi Doğrulama 
   it("Madde 13, 18, 19 & 20: Fırın 50mm baca boşluğu, Metal kutu çekmece (ahşap yanaksız!), Görünen yan ve Kesintisiz tezgâh katmanı", () => {
     // Metal kutu çekmece (LEGRABOX): yan paneller kesim listesine GİRMEZ, sadece ön klapa + 16mm taban + 16mm sırt kesilir!
     const kbLegra = getV4TemplateById("tpl_kb_05_three_drawers")!.createInstance("kb_legra");
+    kbLegra.carcass.drawerBoxSystem = "metal_box_legrabox";
+    kbLegra.bays[0].drawers.forEach((d) => {
+      d.boxSystemType = "metal_box_legrabox";
+      d.hardwareProductId = "hw_blum_legrabox_m40";
+    });
     kbLegra.carcass.appliedEndPanelLeft = "floor_to_top";
     const projLegra = { ...createInitialProject(), modules: [kbLegra] };
     const bomLegra = generateBOMForProject(projLegra);
@@ -234,7 +239,7 @@ describe("MD Teknik Spesifikasyon — 30 Kritik Mühendislik Maddesi Doğrulama 
     expect(dBack.holes!.some((h) => h.purpose === "drawer_hook" && h.diameter === 6)).toBe(true);
     expect(dFront.holes!.some((h) => h.purpose === "drawer_front_fixer" && h.diameter === 10)).toBe(true);
     expect(dFront.holes!.some((h) => h.purpose === "handle" && h.diameter === 5)).toBe(true);
-    expect(bomWood.hardwareList.some((h) => h.sku === "T51.1700")).toBe(true);
+    expect(bomWood.hardwareList.some((h) => h.sku.includes("760H") || h.sku === "T51.1700")).toBe(true);
 
     const dSideDxf = generatePanelDXF(dSide);
     expect(dSideDxf).toContain("DRAWER_BOTTOM_GROOVE_8MM");

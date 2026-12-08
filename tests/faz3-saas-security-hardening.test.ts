@@ -86,7 +86,7 @@ describe("Faz 3: SaaS Güvenlik Sertleştirme, Webhook Idempotency & Başlıklar
 
     const embedReq = new NextRequest("http://localhost:3300/embed/birim");
     const embedRes = middleware(embedReq);
-    expect(embedRes.headers.get("X-Frame-Options")).toBeNull();
-    expect(embedRes.headers.get("Content-Security-Policy")).toBeNull();
+    expect(embedRes.headers.get("X-Frame-Options")).toBe("SAMEORIGIN");
+    expect(embedRes.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'self'");
   });
 });
