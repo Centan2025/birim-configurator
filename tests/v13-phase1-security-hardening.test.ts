@@ -25,7 +25,7 @@ describe("V13 Faz 1 — P0 Güvenlik, İzolasyon, SSRF ve Embed Sertleştirmesi"
     const prevReqAuth = process.env.MODUL_SAAS_REQUIRE_AUTH;
     const prevSecret = process.env.MODUL_SAAS_SESSION_SECRET;
     try {
-      process.env.NODE_ENV = "production";
+      (process.env as Record<string, string | undefined>).NODE_ENV = "production";
       process.env.MODUL_SAAS_REQUIRE_AUTH = "false";
       process.env.MODUL_SAAS_SESSION_SECRET = "prod-test-secret-minimum-32-chars-long!!";
 
@@ -36,7 +36,7 @@ describe("V13 Faz 1 — P0 Güvenlik, İzolasyon, SSRF ve Embed Sertleştirmesi"
         resolveTenantRequestContext(unauthReq, { sessionRole: "owner" })
       ).toThrow(TenantSecurityError);
     } finally {
-      process.env.NODE_ENV = prevNodeEnv;
+      (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
       if (prevReqAuth === undefined) delete process.env.MODUL_SAAS_REQUIRE_AUTH;
       else process.env.MODUL_SAAS_REQUIRE_AUTH = prevReqAuth;
       if (prevSecret === undefined) delete process.env.MODUL_SAAS_SESSION_SECRET;
@@ -125,9 +125,11 @@ describe("V13 Faz 1 — P0 Güvenlik, İzolasyon, SSRF ve Embed Sertleştirmesi"
       expect(isOriginAllowedForTenantEmbed("https://shop.ankamutfak.com.tr", ankaUpdated)).toBe(true);
       expect(isOriginAllowedForTenantEmbed("https://evil-phishing.example.com", ankaUpdated)).toBe(false);
 
-      // Default Birim without explicit allowlist keeps backward-compatible open embed behavior
+      // Default Birim without explicit allowlist fails closed to self-only framing
       const birimEmbedRes = middleware(new NextRequest("http://localhost:3300/embed/birim"));
-      expect(birimEmbedRes.headers.get("Content-Security-Policy")).toBeNull();
+      expect(birimEmbedRes.headers.get("Content-Security-Policy")).toContain(
+        "frame-ancestors 'self'"
+      );
     } finally {
       registerOrUpdateTenantProfile({
         ...TENANT_ANKA_BUSINESS,
@@ -139,14 +141,14 @@ describe("V13 Faz 1 — P0 Güvenlik, İzolasyon, SSRF ve Embed Sertleştirmesi"
   it("6. Üretim modunda kardeş dizin .env.local okumasını varsayılan olarak kilitler", () => {
     const prevNodeEnv = process.env.NODE_ENV;
     try {
-      process.env.NODE_ENV = "production";
+      (process.env as Record<string, string | undefined>).NODE_ENV = "production";
       const res = resolveSharedBirimPortalEnv({
         portalEnvPath: "/etc/passwd",
         tenantId: TENANT_BIRIM_ENTERPRISE.tenantId,
       });
       expect(res.portalEnvFilePath).toBeNull();
     } finally {
-      process.env.NODE_ENV = prevNodeEnv;
+      (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
     }
   });
 });

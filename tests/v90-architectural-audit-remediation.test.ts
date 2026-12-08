@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createDefaultProject, parseCadDxfText, MAX_FLOORPLAN_ENTITIES } from "@birim/core";
+import { createInitialProject, parseCadDxfText, MAX_FLOORPLAN_ENTITIES } from "@birim/core";
 import {
   generateBOMForProject,
   generateBiesseCixProgram,
@@ -10,7 +10,7 @@ import {
   validateBlumBxfXmlStructure,
   mapCutPieceToCncPieceInput,
   resolveCanonicalCncGrooveAndPocketOps,
-  simulateProjectCncExecution,
+  simulateCncPostProcessorBundle,
 } from "@birim/manufacturing";
 import { calculateProjectPrice, DEFAULT_PRICING_PARAMS } from "@birim/pricing";
 import { modulPostgresRepo } from "../apps/configurator/src/lib/modul-postgres-repository";
@@ -115,13 +115,15 @@ describe("V90 Principal Architectural Audit Remediation Suite", () => {
   });
 
   it("emits Gola notches, LED grooves, drawer bottom grooves, siphon cutouts, wall-hanger notches, and 45-deg bevels across MPR, CIX, XCS, and CNCSim", () => {
-    const proj = createDefaultProject();
+    const proj = createInitialProject();
     const bom = generateBOMForProject(proj);
     const sampleSide = {
       ...bom.cutList[0],
       componentRole: "carcass_side_left" as const,
       lengthMm: 2100,
       widthMm: 580,
+      netCutLengthMm: 2100,
+      netCutWidthMm: 580,
       thicknessMm: 18,
       hasBackGroove: true,
       ledGrooveSpec: { enabled: true, widthMm: 12, depthMm: 8, offsetFromFrontMm: 75 },
@@ -161,28 +163,31 @@ describe("V90 Principal Architectural Audit Remediation Suite", () => {
     expect(xcs).toContain("NOTCH_GOLA_L");
     expect(xcs).toContain("CUTOUT_SIPHON_U");
 
-    const sim = simulateProjectCncExecution(proj, { ...bom, cutList: [sampleSide] }, "homag_mpr", true);
+    const sim = simulateCncPostProcessorBundle(proj, { ...bom, cutList: [sampleSide] }, {
+      postProcessorFormat: "homag_mpr",
+      postProcessorCalibratedOnMachine: true,
+    } as Parameters<typeof simulateCncPostProcessorBundle>[2]);
     expect(sim.pieces[0].grooveCount).toBe(ir.grooves.length);
     expect(sim.pieces[0].golaNotchCount).toBe(1);
   });
 
   it("preserves 2D nested board gross area in pricing even when tenant customizes wasteFactorPercent", () => {
-    const proj = createDefaultProject();
+    const proj = createInitialProject();
     const bom = generateBOMForProject(proj);
     const customParams = { ...DEFAULT_PRICING_PARAMS, wasteFactorPercent: 10 };
     const price = calculateProjectPrice(bom, customParams);
     expect(price.materialCostEur).toBeGreaterThan(0);
-    expect(price.materialAlternatives.length).toBeGreaterThan(0);
+    expect((price.materialAlternatives ?? []).length).toBeGreaterThan(0);
   });
 
   it("validates Blum BXF XML schema structure and caps oversized DXF entity floods", () => {
-    const proj = createDefaultProject();
+    const proj = createInitialProject();
     const bom = generateBOMForProject(proj);
     const bxf = generateBlumBxfXml(proj, bom);
     const check = validateBlumBxfXmlStructure(bxf);
     expect(check.valid).toBe(true);
     expect(MAX_FLOORPLAN_ENTITIES).toBe(50000);
     const parsedDxf = parseCadDxfText("0\nLINE\n8\nWALL\n10\n0\n20\n0\n11\n1200\n21\n0\n0\nEOF");
-    expect(parsedDxf.polylines.length).toBe(1);
+    expect((parsedDxf.polylines ?? []).length).toBe(1);
   });
 });
