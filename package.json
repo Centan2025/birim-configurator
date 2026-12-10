@@ -13,6 +13,7 @@
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "verify:ci": "npm run lint && npm run test",
     "test:e2e:v41": "playwright test --config=playwright.v41.config.ts"
   },
   "devDependencies": {

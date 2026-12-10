@@ -19,7 +19,10 @@ import {
   evaluateFreestandingTipOverRisk,
   evaluateLongTermShelfDeflection,
 } from "./engineering-validation/stability-and-deflection";
-import { runPerModuleEngineeringAudits } from "./engineering-validation/module-engineering-audits";
+import {
+  runPerModuleEngineeringAudits,
+  type CachedModuleEngineeringSlice,
+} from "./engineering-validation/module-engineering-audits";
 import { runStackedAndCustomVerificationAudits } from "./engineering-validation/stacked-and-custom-audits";
 import {
   applyApprovedRemediationProposal,
@@ -45,7 +48,7 @@ const unifiedEngineeringLruCache = new BoundedLruCache<
   string,
   ReturnType<typeof evaluateUnifiedEngineeringModelUncached>
 >(64);
-const moduleEngineeringSliceCache = new BoundedLruCache<string, EngineeringValidationFinding[]>(512);
+const moduleEngineeringSliceCache = new BoundedLruCache<string, CachedModuleEngineeringSlice>(512);
 
 export function evaluateUnifiedEngineeringModel(
   project: DesignProject,

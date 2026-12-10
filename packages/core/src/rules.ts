@@ -1170,14 +1170,34 @@ function validateProjectUncached(project: DesignProject): ValidationIssue[] {
       }
     });
 
-  for (let i = 0; i < project.modules.length; i++) {
-    for (let j = i + 1; j < project.modules.length; j++) {
-      const m1 = project.modules[i];
-      const m2 = project.modules[j];
-      if (m1.category === "complementary" || m2.category === "complementary") continue;
+  const modCount = project.modules.length;
+  const cachedPlacements = new Array<ReturnType<typeof calculateModulePlacement> | null>(modCount);
+  const cachedSweeps = new Array<ReturnType<typeof getModuleFrontSweepBounds>>(modCount);
+  const cachedRots = new Array<number>(modCount);
+  for (let i = 0; i < modCount; i++) {
+    const m = project.modules[i];
+    if (m.category === "complementary") {
+      cachedPlacements[i] = null;
+      cachedSweeps[i] = null;
+      cachedRots[i] = 0;
+    } else {
+      cachedPlacements[i] = calculateModulePlacement(m);
+      cachedSweeps[i] = getModuleFrontSweepBounds(m);
+      cachedRots[i] = (((m.rotation?.y ?? 0) % 360) + 360) % 360;
+    }
+  }
 
-      const a = calculateModulePlacement(m1),
-        b = calculateModulePlacement(m2);
+  for (let i = 0; i < modCount; i++) {
+    const a = cachedPlacements[i];
+    if (!a) continue;
+    const m1 = project.modules[i];
+    const sweep1 = cachedSweeps[i];
+    const rot1 = cachedRots[i];
+    for (let j = i + 1; j < modCount; j++) {
+      const b = cachedPlacements[j];
+      if (!b) continue;
+      const m2 = project.modules[j];
+
       const collisionTolMm = 2.0;
       const xOverlap =
         m1.position.x < m2.position.x + b.width - collisionTolMm &&
@@ -1200,10 +1220,8 @@ function validateProjectUncached(project: DesignProject): ValidationIssue[] {
         continue;
       }
 
-      const sweep1 = getModuleFrontSweepBounds(m1);
-      const sweep2 = getModuleFrontSweepBounds(m2);
-      const rot1 = (((m1.rotation?.y ?? 0) % 360) + 360) % 360;
-      const rot2 = (((m2.rotation?.y ?? 0) % 360) + 360) % 360;
+      const sweep2 = cachedSweeps[j];
+      const rot2 = cachedRots[j];
 
       const s1HitsM2Body =
         sweep1 &&

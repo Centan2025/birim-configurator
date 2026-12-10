@@ -26,7 +26,11 @@ import {
   isSinkModule,
 } from "../parametric-spec-engine";
 import { computeEffectiveCeilingClearHeight } from "../ceiling-and-grain-engine";
-import { BoundedLruCache, computeModuleStructuralSignature } from "../lru-cache";
+import {
+  BoundedLruCache,
+  computeModuleIntrinsicSignature,
+  computeModuleStructuralSignature,
+} from "../lru-cache";
 import {
   EngineeringValidationFinding,
   RemediationProposal,
@@ -34,13 +38,19 @@ import {
   resolveCoreHandleSpacingCcMm,
 } from "./stability-and-deflection";
 
+export interface CachedModuleEngineeringSlice {
+  baseX: number;
+  baseZ: number;
+  findings: EngineeringValidationFinding[];
+}
+
 export interface ModuleEngineeringAuditParams {
   project: DesignProject;
   ergProfile: ReturnType<typeof getErgonomicProfile>;
   allObstacles: ArchitecturalElement[];
   roomWidthMm: number;
   spaceEnvSig: string;
-  moduleEngineeringSliceCache: BoundedLruCache<string, EngineeringValidationFinding[]>;
+  moduleEngineeringSliceCache: BoundedLruCache<string, CachedModuleEngineeringSlice>;
   addProjectFinding: (f: EngineeringValidationFinding) => void;
 }
 
@@ -83,11 +93,46 @@ export function runPerModuleEngineeringAudits(params: ModuleEngineeringAuditPara
           bm.position.x + bm.dimensions.width > mod.position.x + 20
       );
 
-    const modSliceKey = `${computeModuleStructuralSignature(mod)}|ERG:${ergProfile.id}|SP:${spaceEnvSig}|LF:${hasLeftFillerMod ? 1 : 0}|RF:${hasRightFillerMod ? 1 : 0}|SB:${hasLowerBaseSupportMod ? 1 : 0}`;
-    const cachedModFindings = moduleEngineeringSliceCache.get(modSliceKey);
-    if (cachedModFindings) {
-      for (let i = 0; i < cachedModFindings.length; i++) {
-        addProjectFinding(cachedModFindings[i]);
+    const ceilCfg = project.space?.ceilingConfig;
+    const isUniformCeilingType = !ceilCfg?.enabled || ceilCfg.ceilingType !== "sloped_attic";
+    const minUniformCeilH =
+      (project.space?.ceilingHeight || 2600) - (ceilCfg?.enabled ? ceilCfg.dropHeightMm || 0 : 0);
+    const canUseIntrinsicSliceKey =
+      allObstacles.length === 0 &&
+      isUniformCeilingType &&
+      mod.position.y + mod.dimensions.height <= minUniformCeilH - 20;
+    const roomDepthForKey = project.space?.walls?.[1]?.length || 3200;
+    const nearWallBoundSig = canUseIntrinsicSliceKey
+      ? `|RY:${Math.round(mod.rotation?.y ?? 0)}|WL:${mod.position.x <= 15 || mod.position.z <= 15 ? 1 : 0}|WR:${
+          mod.position.x + mod.dimensions.width >= roomWidthMm - 15 ||
+          mod.position.z + mod.dimensions.width >= roomDepthForKey - 15
+            ? 1
+            : 0
+        }`
+      : "";
+    const modSliceKey = `${
+      canUseIntrinsicSliceKey
+        ? computeModuleIntrinsicSignature(mod)
+        : computeModuleStructuralSignature(mod)
+    }${nearWallBoundSig}|ERG:${ergProfile.id}|SP:${spaceEnvSig}|LF:${hasLeftFillerMod ? 1 : 0}|RF:${hasRightFillerMod ? 1 : 0}|SB:${hasLowerBaseSupportMod ? 1 : 0}`;
+    const cachedModSlice = moduleEngineeringSliceCache.get(modSliceKey);
+    if (cachedModSlice) {
+      const dx = mod.position.x - cachedModSlice.baseX;
+      const dz = mod.position.z - cachedModSlice.baseZ;
+      for (let i = 0; i < cachedModSlice.findings.length; i++) {
+        const f = cachedModSlice.findings[i];
+        if ((dx !== 0 || dz !== 0) && f.worldPositionMm) {
+          addProjectFinding({
+            ...f,
+            worldPositionMm: {
+              x: roundGeometryMm(f.worldPositionMm.x + dx),
+              y: f.worldPositionMm.y,
+              z: roundGeometryMm(f.worldPositionMm.z + dz),
+            },
+          });
+        } else {
+          addProjectFinding(f);
+        }
       }
       continue;
     }
@@ -1949,7 +1994,11 @@ export function runPerModuleEngineeringAudits(params: ModuleEngineeringAuditPara
         ],
       });
     }
-    moduleEngineeringSliceCache.set(modSliceKey, modFindings);
+    moduleEngineeringSliceCache.set(modSliceKey, {
+      baseX: mod.position.x,
+      baseZ: mod.position.z,
+      findings: modFindings,
+    });
   }
 
   void addFinding;

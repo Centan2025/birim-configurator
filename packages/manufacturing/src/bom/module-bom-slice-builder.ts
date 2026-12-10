@@ -45,6 +45,22 @@ export function populateModuleBomSlices(params: ModuleBomLoopParams): {
   let totalDrillingHolesCount = 0;
   let allDimensionChainsClosed = true;
   let activeModuleHardwareSink: ModuleHardwareCallRecord[] | null = null;
+  // Pre-index grain continuity entries per moduleId once in O(M) instead of O(N*M)
+  type GrainEntry = NonNullable<ReturnType<typeof grainContinuityMap.get>>;
+  const grainEntriesByModule = new Map<string, GrainEntry[]>();
+  if (grainContinuityMap.size > 0) {
+    grainContinuityMap.forEach((gv, gk) => {
+      if (gk === `${gv.moduleId}::${gv.componentId}`) {
+        let list = grainEntriesByModule.get(gv.moduleId);
+        if (!list) {
+          list = [];
+          grainEntriesByModule.set(gv.moduleId, list);
+        }
+        list.push(gv);
+      }
+    });
+  }
+
   project.modules.forEach((module: ModuleInstance) => {
     if (module.includeInProduction === false) return;
     const isCountertopMod = module.category === "complementary" && module.complementaryRole === "countertop";
@@ -60,21 +76,55 @@ export function populateModuleBomSlices(params: ModuleBomLoopParams): {
           bm.position.x < module.position.x + module.dimensions.width - 20 &&
           bm.position.x + bm.dimensions.width > module.position.x + 20
       );
-    let modGrainSig = "";
-    if (grainContinuityMap.size > 0) {
-      grainContinuityMap.forEach((gv, gk) => {
-        if (gv.moduleId === module.id && gk === `${gv.moduleId}::${gv.componentId}`) {
-          modGrainSig += `${gv.componentId}:${gv.grainGroupId}:${gv.sequenceLabel}:${gv.offsetXMm}:${gv.offsetYMm};`;
-        }
-      });
+    const modGrainEntries = grainEntriesByModule.get(module.id);
+    // Only grain direction affects cut dimensions (vertical vs horizontal drawer fronts);
+    // world-space offsetXMm / sequenceLabel are metadata stamped in O(1) on cache hits.
+    let modGrainDirSig = "";
+    if (modGrainEntries) {
+      for (let i = 0; i < modGrainEntries.length; i++) {
+        const gv = modGrainEntries[i];
+        modGrainDirSig += `${gv.componentId}:${gv.grainDirection};`;
+      }
     }
     const sliceCacheKey = !isCountertopMod
-      ? `${computeModuleIntrinsicSignature(module)}|BS:${hasBelowSupport ? 1 : 0}|SP:${spaceCeilingH}:${spaceWallsCount}|GR:${modGrainSig}|MM:${matsFingerprint}`
+      ? `${computeModuleIntrinsicSignature(module)}|BS:${hasBelowSupport ? 1 : 0}|SP:${spaceCeilingH}:${spaceWallsCount}|GD:${modGrainDirSig}|MM:${matsFingerprint}`
       : null;
     if (sliceCacheKey) {
       const cachedSlice = moduleBomSliceCache.get(sliceCacheKey);
       if (cachedSlice) {
-        for (let i = 0; i < cachedSlice.cutPieces.length; i++) cutList.push(cachedSlice.cutPieces[i]);
+        if (modGrainEntries && modGrainEntries.length > 0) {
+          for (let i = 0; i < cachedSlice.cutPieces.length; i++) {
+            const p = cachedSlice.cutPieces[i];
+            const ga = grainContinuityMap.get(`${module.id}::${p.id}`) || grainContinuityMap.get(p.id);
+            if (
+              ga &&
+              (p.grainGroupId !== ga.grainGroupId ||
+                p.grainOffsetXMm !== ga.offsetXMm ||
+                p.grainOffsetYMm !== ga.offsetYMm ||
+                p.grainSequenceLabel !== ga.sequenceLabel)
+            ) {
+              const updatedNotes =
+                p.notes && p.grainSequenceLabel
+                  ? p.notes.replace(
+                      `Desen Takibi: ${p.grainSequenceLabel}`,
+                      `Desen Takibi: ${ga.sequenceLabel}`
+                    )
+                  : p.notes;
+              cutList.push({
+                ...p,
+                grainGroupId: ga.grainGroupId,
+                grainOffsetXMm: ga.offsetXMm,
+                grainOffsetYMm: ga.offsetYMm,
+                grainSequenceLabel: ga.sequenceLabel,
+                notes: updatedNotes,
+              });
+            } else {
+              cutList.push(p);
+            }
+          }
+        } else {
+          for (let i = 0; i < cachedSlice.cutPieces.length; i++) cutList.push(cachedSlice.cutPieces[i]);
+        }
         for (let i = 0; i < cachedSlice.hardwareCalls.length; i++) {
           const hc = cachedSlice.hardwareCalls[i];
           addHardware(hc.sku, hc.name, hc.category, hc.quantity, hc.unit, hc.unitPrice);
