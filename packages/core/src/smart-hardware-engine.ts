@@ -10,6 +10,7 @@ import {
   calculateRecommendedHingesPerLeaf,
   inferDoorSystemIdFromType,
 } from "./v4-profiles";
+import { BoundedLruCache, computeModuleIntrinsicSignature } from "./lru-cache";
 
 /**
  * Versioned rule engine identifier so every technical calculation is traceable and testable.
@@ -920,6 +921,19 @@ export interface ProjectHardwareGateResult {
  *   or fails parametric dimension/clearance validation.
  * - Flags `review_required` items as advisories for engineering sign-off.
  */
+interface CachedModuleHardwareGateSlice {
+  visualOnlyCount: number;
+  reviewRequiredCount: number;
+  incompatibleCount: number;
+  blockingReasonsTr: string[];
+  advisoryNotesTr: string[];
+}
+
+const hardwareGateCacheByLookup = new WeakMap<
+  (id?: string) => HardwareSmartSpecInput | undefined,
+  BoundedLruCache<string, CachedModuleHardwareGateSlice>
+>();
+
 export function evaluateProjectHardwareProductionGate(
   modules: ModuleInstance[],
   catalogLookup: (id?: string) => HardwareSmartSpecInput | undefined,
@@ -931,48 +945,84 @@ export function evaluateProjectHardwareProductionGate(
   const blockingReasonsTr: string[] = [];
   const advisoryNotesTr: string[] = [];
 
+  let modCache = hardwareGateCacheByLookup.get(catalogLookup);
+  if (!modCache) {
+    modCache = new BoundedLruCache<string, CachedModuleHardwareGateSlice>(512);
+    hardwareGateCacheByLookup.set(catalogLookup, modCache);
+  }
+  const catalogSizeSig = allCatalogItems.length;
+
   modules.forEach((mod) => {
-    const resizeReport = evaluateHardwareAfterModuleResize(mod, catalogLookup, allCatalogItems);
-    resizeReport.findings.forEach((f) => {
-      incompatibleCount += 1;
-      blockingReasonsTr.push(
-        `[${mod.name} • Bölme ${f.bayIndex + 1}] ${f.currentHardwareName}: ${f.reasonTr}`
-      );
-    });
+    const modKey = `${computeModuleIntrinsicSignature(mod)}|N:${mod.name}|C:${catalogSizeSig}`;
+    let slice = modCache.get(modKey);
+    if (!slice) {
+      let modVisualOnly = 0;
+      let modReviewReq = 0;
+      let modIncompat = 0;
+      const modBlocking: string[] = [];
+      const modAdvisory: string[] = [];
 
-    mod.bays.forEach((bay, bIdx) => {
-      const assignedIds: Array<{ label: string; id?: string }> = [];
-      if (bay.door && bay.door.type !== "open" && bay.door.hardwareProductId) {
-        assignedIds.push({ label: "Kapak", id: bay.door.hardwareProductId });
-      }
-      (bay.drawers || []).forEach((d, dIdx) => {
-        if (!d.isHidden && d.hardwareProductId) {
-          assignedIds.push({ label: `Çekmece #${dIdx + 1}`, id: d.hardwareProductId });
-        }
-      });
-      (bay.specialFittings || []).forEach((sf) => {
-        if (!sf.isHidden && sf.hardwareProductId) {
-          assignedIds.push({ label: "Aksesuar", id: sf.hardwareProductId });
-        }
+      const resizeReport = evaluateHardwareAfterModuleResize(mod, catalogLookup, allCatalogItems);
+      resizeReport.findings.forEach((f) => {
+        modIncompat += 1;
+        modBlocking.push(
+          `[${mod.name} • Bölme ${f.bayIndex + 1}] ${f.currentHardwareName}: ${f.reasonTr}`
+        );
       });
 
-      assignedIds.forEach(({ label, id }) => {
-        const hw = catalogLookup(id);
-        if (!hw) return;
-        const st = resolveHardwareProductionStatus(hw);
-        if (st === "visual_only") {
-          visualOnlyCount += 1;
-          blockingReasonsTr.push(
-            `[${mod.name} • Bölme ${bIdx + 1} ${label}] "${hw.name}" yalnızca görsel durumundadır; CNC/üretim çıktısına otomatik aktarılamaz.`
-          );
-        } else if (st === "review_required") {
-          reviewRequiredCount += 1;
-          advisoryNotesTr.push(
-            `[${mod.name} • Bölme ${bIdx + 1} ${label}] "${hw.name}" kontrol gerekli durumundadır; delik/montaj planı onaylanmalıdır.`
-          );
+      mod.bays.forEach((bay, bIdx) => {
+        const assignedIds: Array<{ label: string; id?: string }> = [];
+        if (bay.door && bay.door.type !== "open" && bay.door.hardwareProductId) {
+          assignedIds.push({ label: "Kapak", id: bay.door.hardwareProductId });
         }
+        (bay.drawers || []).forEach((d, dIdx) => {
+          if (!d.isHidden && d.hardwareProductId) {
+            assignedIds.push({ label: `Çekmece #${dIdx + 1}`, id: d.hardwareProductId });
+          }
+        });
+        (bay.specialFittings || []).forEach((sf) => {
+          if (!sf.isHidden && sf.hardwareProductId) {
+            assignedIds.push({ label: "Aksesuar", id: sf.hardwareProductId });
+          }
+        });
+
+        assignedIds.forEach(({ label, id }) => {
+          const hw = catalogLookup(id);
+          if (!hw) return;
+          const st = resolveHardwareProductionStatus(hw);
+          if (st === "visual_only") {
+            modVisualOnly += 1;
+            modBlocking.push(
+              `[${mod.name} • Bölme ${bIdx + 1} ${label}] "${hw.name}" yalnızca görsel durumundadır; CNC/üretim çıktısına otomatik aktarılamaz.`
+            );
+          } else if (st === "review_required") {
+            modReviewReq += 1;
+            modAdvisory.push(
+              `[${mod.name} • Bölme ${bIdx + 1} ${label}] "${hw.name}" kontrol gerekli durumundadır; delik/montaj planı onaylanmalıdır.`
+            );
+          }
+        });
       });
-    });
+
+      slice = {
+        visualOnlyCount: modVisualOnly,
+        reviewRequiredCount: modReviewReq,
+        incompatibleCount: modIncompat,
+        blockingReasonsTr: modBlocking,
+        advisoryNotesTr: modAdvisory,
+      };
+      modCache.set(modKey, slice);
+    }
+
+    visualOnlyCount += slice.visualOnlyCount;
+    reviewRequiredCount += slice.reviewRequiredCount;
+    incompatibleCount += slice.incompatibleCount;
+    for (let i = 0; i < slice.blockingReasonsTr.length; i++) {
+      blockingReasonsTr.push(slice.blockingReasonsTr[i]);
+    }
+    for (let i = 0; i < slice.advisoryNotesTr.length; i++) {
+      advisoryNotesTr.push(slice.advisoryNotesTr[i]);
+    }
   });
 
   return {

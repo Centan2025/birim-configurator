@@ -374,8 +374,9 @@ describe("V12 End-to-End Audit Remediation, 10 User Scenarios & Parametric Bound
     const proj50 = createInitialProject();
     proj50.modules = Array.from({ length: 50 }, (_, idx) => {
       const m = createDefaultWardrobeModule(`mod_perf_${idx}`);
-      m.position = { x: idx * 900, y: 0, z: 0 };
-      m.dimensions = { width: 900, height: 2400, depth: 600 };
+      m.position = { x: idx * 1200, y: 0, z: 0 };
+      // Distinct intrinsic width per module so the cold run genuinely incurs 50 cache misses
+      m.dimensions = { width: 600 + idx * 10, height: 2400, depth: 600 };
       return m;
     });
 
@@ -385,19 +386,19 @@ describe("V12 End-to-End Audit Remediation, 10 User Scenarios & Parametric Bound
     shiftedClone.position.x += 120;
     expect(computeModuleIntrinsicSignature(shiftedClone)).toBe(sigBefore);
 
-    // Cold run on 50 modules (skipSyncNesting: true, matching interactive store updates)
+    // Cold run on 50 distinct modules (50 cache misses)
     const tCold0 = performance.now();
     const bomCold = generateBOMForProject(proj50, undefined, { skipSyncNesting: true });
     for (const m of proj50.modules) generateModuleGeometry(m);
     const dtColdMs = performance.now() - tCold0;
 
-    // Edit Module #0 width (900 -> 1000mm) and shift Modules #1..#49 by +100mm along X
+    // Edit Module #0 width (600 -> 1150mm) and shift Modules #1..#49 by +100mm along X (1 miss + 49 cache hits)
     const projEdited: typeof proj50 = {
       ...proj50,
       version: proj50.version + 1,
       modules: proj50.modules.map((m, idx) =>
         idx === 0
-          ? { ...m, dimensions: { ...m.dimensions, width: 1000 } }
+          ? { ...m, dimensions: { ...m.dimensions, width: 1150 } }
           : { ...m, position: { ...m.position, x: m.position.x + 100 } }
       ),
     };
